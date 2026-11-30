@@ -7,11 +7,14 @@ tasks:
     cmds: [{task: check}]
 
   check:
-    desc: Checks of a design-and-plan repository
+    desc: The repository gate (files, no Python, the plan, fmt, clippy and the tests)
     cmds:
       - task: files
       - task: no-python
       - task: plan
+      - task: fmt
+      - task: clippy
+      - task: test
 
   files:
     desc: The required files exist and CLAUDE.md points to AGENTS.md
@@ -32,3 +35,35 @@ tasks:
     desc: The AEP planning store is valid
     cmds:
       - aep plan artifact validate
+
+  fmt:
+    desc: The Rust sources are formatted
+    cmds:
+      - cargo fmt --all --check
+
+  clippy:
+    desc: Clippy finds nothing in any target, warnings denied
+    cmds:
+      - cargo clippy --workspace --locked --all-targets -- -D warnings
+
+  test:
+    desc: >-
+      The tests under cargo-nextest. The build runs first; the run itself fails over 120 s, and
+      nextest kills a test at 60 s (.config/nextest.toml). Prints the ten slowest tests.
+    cmds:
+      - cargo nextest run --workspace --locked --no-run
+      - silent: true
+        cmd: |
+          junit=target/nextest/default/junit.xml
+          rm -f "$junit"
+          status=0
+          timeout 120 cargo nextest run --workspace --locked || status=$?
+          if [ "$status" -eq 124 ]; then echo "test: the test step ran over 120 s"; fi
+          echo "test: the ten slowest tests (seconds)"
+          if [ -f "$junit" ]; then
+            sed -n 's/.*<testcase name="\([^"]*\)" classname="\([^"]*\)".* time="\([0-9.]*\)".*/\3 \2 \1/p' "$junit" |
+              sort -rn | head -10
+          else
+            echo "test: no $junit"
+          fi
+          exit "$status"

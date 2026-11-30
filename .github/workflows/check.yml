@@ -1,0 +1,76 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  AEP_REV: af11af152de1732383a5edee0da723bb72d9acb4
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the Rust toolchain rust-toolchain.toml names
+        id: toolchain
+        run: |
+          set -eu
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          [ -n "$channel" ]
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          rustc --version
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - name: The aep pin of .engineering/project.yaml is the one installed here
+        run: |
+          set -eu
+          grep -q "^protocols: git+https://github.com/beyond10x/aep#$AEP_REV\$" .engineering/project.yaml
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+
+      - uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: taiki-e/install-action@9983c65e42da123ff25d1f78505eb6de315aa172
+        with:
+          tool: cargo-nextest@0.9.143
+
+      - name: Cache the aep CLI
+        id: aep-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/aep-tool
+          key: aep-cli-${{ runner.os }}-${{ steps.toolchain.outputs.channel }}-${{ env.AEP_REV }}
+
+      - name: Install the aep CLI
+        if: steps.aep-cache.outputs.cache-hit != 'true'
+        run: |
+          set -eu
+          cargo install --git https://github.com/beyond10x/aep --rev "$AEP_REV" \
+            --locked --root "$RUNNER_TEMP/aep-tool" --bin aep aep-cli
+
+      - name: Put the aep CLI on PATH
+        run: |
+          set -eu
+          echo "$RUNNER_TEMP/aep-tool/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/aep-tool/bin/aep" --version
+
+      - name: Run the gate
+        run: task check

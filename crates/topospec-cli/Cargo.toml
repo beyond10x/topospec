@@ -1,0 +1,22 @@
+[package]
+name = "topospec-cli"
+description = "The topospec command: a thin entry point over topospec-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+autotests = false
+
+[[bin]]
+name = "topospec"
+path = "src/main.rs"
+test = false
+
+[dependencies]
+topospec-core.workspace = true
+serde_json.workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
