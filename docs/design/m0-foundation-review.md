@@ -1,7 +1,7 @@
 # M0: foundation review of ESS and MetaSpec for TopoSpec
 
-**Status:** review written 2026-11-30; the choice of option is the owner's and is recorded in
-[`topospec-v0.1.md`](topospec-v0.1.md) § 22 once taken. Story `story:foundation-review`, epic
+**Status:** decided 2026-11-30: option A, recorded in
+[`topospec-v0.1.md`](topospec-v0.1.md) § 22 R6–R8. Story `story:foundation-review`, epic
 `epic:m0-foundation-review`.
 
 Answers design § 20 items 1 and 2: which existing ESS and MetaSpec primitives express the TopoSpec

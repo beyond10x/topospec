@@ -20,7 +20,7 @@ scope:
   path: fixtures/b10x/policies
 - confidence: cited
   path: fixtures/policy
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":2}}}
 ---
@@ -40,6 +40,8 @@ report mode a run may exit 0 while findings remain.
   `fixtures/policy/`, `fixtures/b10x/policies/`; policy evaluation added to
   `crates/topospec-cli/src/cmd/validate.rs` (after `story:build-graph`).
 - Policy documents with ID, selector, predicate, severity and mode (§ 9.1).
+- Predicates are called through the `GraphPredicates` trait of `story:build-graph` (design § 22
+  R7); this story adds no graph algorithm of its own.
 - Built-in predicates: `graph: acyclic` (TS003, from `story:build-graph`), `target_layers` (TS004,
   the matrix of § 9.3), foundation independence over configured reachability (TS005).
 - `topospec validate` evaluates the policies of the topology: in `mode: report` it prints each

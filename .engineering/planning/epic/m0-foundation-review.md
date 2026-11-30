@@ -2,13 +2,14 @@
 format: aep.planning-md/3
 id: epic:m0-foundation-review
 kind: epic
-status: proposed
+status: active
 title: 'M0: foundation review and reuse decision for ESS and MetaSpec'
 relations:
 - serves: vision:topospec
-revision: 2
+revision: 3
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 2}
+- {from: "proposed", to: "active", at: "2026-11-30T01:30:02Z", actor: "human:operator", revision: 3}
 ---
 ## Outcome
 

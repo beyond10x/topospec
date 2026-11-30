@@ -22,7 +22,7 @@ scope:
   path: fixtures/b10x/generated/build.mmd
 - confidence: cited
   path: fixtures/graph
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":2}}}
 ---
@@ -42,6 +42,10 @@ self-loop check. § 18.1: render a graph of the modelled systems.
   `crates/topospec-core/tests/graph.rs`, `fixtures/graph/`, `fixtures/b10x/generated/build.mmd`;
   a TS003 call added to `crates/topospec-cli/src/cmd/validate.rs` (after `story:load-and-resolve`).
 - Typed projections by edge type; strongly connected components over the build projection.
+- The predicates sit behind a trait `GraphPredicates` in `crates/topospec-core/src/graph.rs`
+  (cycles, reachability with a witness path, reverse reachability, layer matrix, containment tree,
+  graph diff), with one implementation in topospec until the shared library requested from
+  MetaSpec lands (design § 22 R7); callers use the trait only.
 - TS003 as a built-in check of `topospec validate`: each cycle reported once, as its sorted
   member list; a self-loop is a cycle of one; exit 1.
 - `topospec graph --spec <file> --view build --format mermaid`.

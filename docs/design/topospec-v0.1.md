@@ -682,8 +682,12 @@ project come from the owner.
 | R4 | 2026-11-30 | Specifications first: TopoSpec's nouns get a typed home (ESS or MetaSpec, per the M0 decision) before code. Tests are written in Rust and as ESS scenarios; no shell, AWK or jq tests, and no Python in anything committed. | maintainers |
 | R5 | 2026-11-30 | The test step of the gate ends within 120 s and no test runs over 60 s. The § 16 performance target (1,000 systems, 20,000 edges) is measured in a separate `slow` lane, not in the test step. | maintainers |
 
-Open, and decided by the owner: § 20 items 1–2 (reuse of ESS and MetaSpec, the M0 decision), item 8 (who
-approves cross-system changes, exceptions and graduation) and item 10 (name and trademark clearance).
+| R6 | 2026-11-30 | § 20 items 1–2, the M0 decision: TopoSpec is an ESS system for its nouns, lifecycle and change operations (`spec/`), plus a Rust library and thin CLI for graph checks, canonical digest and verdicts; documents follow MetaSpec's parts/links shape so MetaSpec can render them. The review behind it is [`m0-foundation-review.md`](m0-foundation-review.md), option A there. | owner |
+| R7 | 2026-11-30 | Graph predicates (cycles, reachability, layer matrix, containment tree, graph diff) are written behind a trait in `topospec-core`, not as one more private copy beside those in other specification repositories. A shared graph-predicate library is requested from MetaSpec; TopoSpec moves to it when it lands, and its own implementation of the trait is then removed. | owner |
+| R8 | 2026-11-30 | The vocabulary is the mapping in § 6 of the M0 review: TopoSpec nouns are ESS entities and MetaSpec parts; a relationship is an ESS entity (it carries attributes) and a MetaSpec link. | maintainers |
+
+Open, and decided by the owner: § 20 item 8 (who approves cross-system changes, exceptions and graduation)
+and item 10 (name and trademark clearance).
 
 ## Appendix A. Glossary
 
