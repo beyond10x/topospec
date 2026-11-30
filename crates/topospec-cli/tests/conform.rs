@@ -112,34 +112,42 @@ fn each_conform_fixture_exits_with_its_verdict_and_prints_its_expected_document(
 }
 
 /// `fixtures/conform/error-stale-projection/`: a projection whose `source.digest` is not the digest
-/// of its `ecosystem.yaml` is refused with exit 2 and `{"error": …}`, found beside it or named by
-/// `--spec`.
+/// of its `ecosystem.yaml` is refused with exit 2 and `{"error": …}`, run in that directory: found
+/// beside it, `expected.json`, or named by `--spec`, `expected-spec.json`.
 #[test]
 fn a_stale_projection_exits_2_printing_its_expected_error() {
-    let dir = conform().join("error-stale-projection");
-    let expected = std::fs::read_to_string(dir.join("expected.json")).expect("expected.json");
-    let projection = arg(&dir.join("projection.yaml"));
-    let spec = arg(&dir.join("ecosystem.yaml"));
-    for args in [
-        vec![
-            "check",
-            "--strict",
-            "--format",
-            "json",
-            "--projection",
-            &projection,
-        ],
-        vec![
-            "check",
-            "--format",
-            "json",
-            "--spec",
-            &spec,
-            "--projection",
-            &projection,
-        ],
+    let dir = std::fs::canonicalize(conform().join("error-stale-projection")).expect("the fixture");
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).expect(name);
+    for (expected, args) in [
+        (
+            read("expected.json"),
+            vec![
+                "check",
+                "--strict",
+                "--format",
+                "json",
+                "--projection",
+                "projection.yaml",
+            ],
+        ),
+        (
+            read("expected-spec.json"),
+            vec![
+                "check",
+                "--format",
+                "json",
+                "--spec",
+                "ecosystem.yaml",
+                "--projection",
+                "projection.yaml",
+            ],
+        ),
     ] {
-        let output = topospec(&args);
+        let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
+            .current_dir(&dir)
+            .args(&args)
+            .output()
+            .expect("run topospec");
         assert_eq!(
             output.status.code(),
             Some(2),

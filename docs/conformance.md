@@ -14,10 +14,22 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
 - `--projection`: a `topospec-graph/1` projection ([`projection.md`](projection.md)). Its source is
   `--spec`, or else the first that exists of: `<dir>/src/<name>.yaml` for a projection
   `<dir>/<name>.topospec-graph.yaml`, the `ecosystem.yaml` in the projection's directory, the one in
-  the directory above it (design § 22 R26). With none of them the run is refused naming all of them
-  (exit 2). A projection whose `source.digest` is not the digest of its source is refused (exit 2):
-  as the wrong source, naming the file, when the source is of another ecosystem than the
-  projection's `ecosystem` member, and else as stale. A current one is checked as its source is.
+  the directory above it (design § 22 R26). The first that exists is taken even when it does not
+  load. With none of them the run is refused naming all of them (exit 2). A projection whose
+  `source.digest` is not the digest of its source is refused (exit 2): as the wrong source when the
+  source is of another ecosystem than the projection's `ecosystem` member, and else as stale. A
+  current one is checked as its source is.
+
+  Every refusal about the source names the file: relative to the working directory (`..` for each
+  directory above it; a `..` in the path stays as written), followed by `found by the lookup` or
+  `given by --spec`. The texts, with `<file>` that path and `<taken>` one of the two phrases:
+
+  | case | text |
+  |---|---|
+  | no candidate exists | `the projection has no source: none of <candidates> exists, and no --spec` |
+  | another ecosystem | `the wrong source: the projection is of the ecosystem "<projection's>", and <file>, <taken>, is of the ecosystem "<source's>"` |
+  | stale | `the projection is stale: its source.digest <digest> is not the digest of its source, <digest>; its source is <file>, <taken>` |
+  | the source the lookup took does not load or resolve | the line `the lookup took <file> as the projection's source, and it does not load or resolve:`, then the diagnostics, as `--spec` gives them for that file |
   This is the form a MetaSpec pack's `tool` section runs, which passes the document's path last.
 - `--observations`: one or more files, each `topospec-observations/0.1`
   ([`observations.md`](observations.md)) or `topospec-cargo-evidence/0.1`
@@ -147,7 +159,9 @@ run <rule>` per rule that did not run.
 `expected.json`, the answer of `topospec check --strict --format json` over them, and `reordered/`,
 the same two inputs with lists and keys in another order, which give the same bytes.
 `error-stale-projection/` holds `ecosystem.yaml`, a `projection.yaml` made before the system's
-purpose changed, and `expected.json`, the error of `topospec check --format json --projection`.
+purpose changed, `expected.json`, the error of `topospec check --format json --projection
+projection.yaml` run in that directory, and `expected-spec.json`, the error when `--spec
+ecosystem.yaml` names the source.
 The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`;
 where `--projection` finds a source, and the wrong-source refusal, are tested in
 `crates/topospec-cli/tests/projection_source.rs` over the examples of `fixtures/pack/`.

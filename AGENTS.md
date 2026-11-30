@@ -1,10 +1,15 @@
 # AGENTS.md: topospec
 
-TopoSpec specifies the architecture of a software ecosystem as a typed graph of logical systems,
-contracts, capabilities, relationships, ownership and lifecycle, checks it against policies and
-compares it with observed repositories and manifests. Humans start at [`README.md`](README.md);
-the design is [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md), and its § 22 is the
-decision record.
+TopoSpec specifies system compositions in general, on ESS (Executable System Specifications):
+systems and their parts, typed relationships, layers, lifecycle, policies, evidence and
+conformance. Software architecture is one domain pack; others are planned, for example
+organizations, read from orgspec documents. What exists is `topospec/0.1` and the checker for the
+software-architecture domain: repositories, packages, contracts, build and test edges, and the
+GitHub and Cargo readers. The general core and the domain-pack boundary are planned (design v0.2,
+not written yet): do not describe or build a pack mechanism or an orgspec reader as existing.
+Humans start at [`README.md`](README.md); the design is
+[`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md), and its § 22 is the decision
+record.
 
 ## State
 
@@ -33,7 +38,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `fixtures/policy/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the policies of `topospec validate --strict` (`docs/policy.md`) |
 | `fixtures/change/` | `pass-<name>` and `fail-<code>[-<case>]`: a `.yaml` change file that `topospec change validate` reads against `fixtures/b10x/ecosystem.yaml`, or a directory holding its own `ecosystem.yaml` and `change.yaml` (`docs/change.md`) |
 | `fixtures/conform/` | `<verdict>-<type>/`: `ecosystem.yaml`, `observations.json`, `expected.json` (the answer of `topospec check --strict --format json`) and `reordered/`; `error-stale-projection/`, a stale projection `topospec check --projection` refuses |
-| `fixtures/pack/` | the documents of the pack's class `example`: `<case>.topospec-graph.yaml`, the projection of `src/<case>.yaml`, where `topospec check --projection` finds it (R26); `fail-TS003`, a build cycle, and `fail-TS004`, an upward build edge, each marked by the tool on a link, and `pass-layers`, which passes; each in an ecosystem of its own (`docs/metaspec-pack.md`, R24, R26) |
+| `fixtures/pack/` | the documents of the pack's class `example`: `<case>.topospec-graph.yaml`, the projection of `src/<case>.yaml`, where `topospec check --projection` finds it (R26); `fail-TS003`, a build cycle, and `fail-TS004`, an upward build edge, each marked by the tool on a link, and `pass-layers`, which has no violation and answers UNKNOWN without observations; each in an ecosystem of its own (`docs/metaspec-pack.md`, R24, R26) |
 | `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, its three reviewed policies under `policies/`, and the pinned commits and placeholders in its `README.md` |
 | `fixtures/negative/` | `upward-build-edge/`: the b10x fixture with one appended `build_depends_on` from a semantics system to an execution system, which `topospec validate --strict` and `topospec check --strict` refuse with TS004 (`crates/topospec-cli/tests/negative.rs`, design § 22 R25) |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
@@ -41,7 +46,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
 | `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub, Cargo), with a replay of recorded responses for the tests |
 | `ci/` | `prose-paths.txt`, the one list of planning and prose paths, whose lines `!<path>` name the files a test reads and `!<pattern>` the trees the tests read (`crates/`, `fixtures/`, `spec/`), never prose (design § 22 R27; a test derives the files from the Rust sources and fails on one missing, and each pattern must match a file); `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff-baseline.sh` chooses the baseline of `task spec-diff` and `spec-diff.sh` compares `spec/` with it and reads `spec/acknowledgements.yaml` in its one layout (design § 22 R20, both tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test); `task slow`: the slow lane, never run by `task check`, first the § 16 benchmark (`crates/topospec-core/tests/load_speed.rs`, design § 22 R5, R28) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test); `task slow`: the slow lane, never run by `task check`, first the § 16 benchmark (`crates/topospec-core/tests/load_speed.rs`, design § 22 R5, R28), then the ESS mutation audit of `spec/`, compared with the committed result the test step reads (`crates/topospec-core/tests/mutation_audit.rs`, R29) |
 
 ## Owns
 
@@ -66,7 +71,9 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
   committed.
 - Builds and tests go through [`slot`](https://github.com/beyond10x/slot). The test step ends
   within 2 minutes and no test runs over 60 s. The § 16 performance benchmark runs in a `slow`
-  lane, never in the test step.
+  lane, never in the test step; so does the ESS mutation audit, whose committed result the test
+  step holds to `spec/` (§ 22 R29): after a change of `spec/`, run `task slow` and commit the
+  result.
 - **Pure core.** Model, resolver, graph and policy do no network IO (§ 12.1). Adapters do.
 - **Fixtures** describe public repositories only. Anything about non-public repositories waits
   for the owner's decision (§ 22 R2).

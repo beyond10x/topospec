@@ -10,6 +10,7 @@ relations:
 - depends_on: story:audit-once
 - depends_on: story:load-speed
 - depends_on: story:example-sources
+- depends_on: story:declared-lifecycle
 scope:
 - confidence: cited
   path: crates/topospec-core/src/load.rs
@@ -35,7 +36,7 @@ scope:
   path: spec/2-model/system.yaml
 - confidence: cited
   path: spec/4-composition/ecosystem.yaml
-revision: 18
+revision: 19
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:31:07Z", actor: "human:operator", revision: 18}
 ---
@@ -57,7 +58,10 @@ ecosystem's data. Today `topospec.policy.Exception.approval` is free text marked
 (spec/1-governance/policy.yaml), lifecycle transitions name TS013 with no approval evidence
 (spec/2-model/system.yaml), and § 9.4, § 11.4 and § 14 ("independent approval for policy changes,
 broad exceptions and governance transitions") ask for approvals the model cannot hold.
-`epic:m4-boundary-governance` carries this since the owner's decision.
+`epic:m4-boundary-governance` carries this since the owner's decision. The entaxis/topology instance is
+the graduation register (the owner, 2026-11-30): a system moves from the beyond10x incubator into the
+entaxis organization through it, and its last lifecycle step needs an approval; the record this story
+adds is where that approval is held, and its check comes with the graduate operation in M7.
 
 ## Scope
 

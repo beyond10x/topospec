@@ -163,7 +163,7 @@ topospec graph --spec fixtures/pack/src/<name>.yaml --format parts-links
 |---|---|---|---|
 | `fail-TS003` | `example` | two systems, `example:alpha` and `example:beta`, that build-depend on each other | FAIL: TS003 on `example:alpha->example:beta:build_depends_on`, the smaller of the two cycle links (R23 (6)) |
 | `fail-TS004` | `upward` | the primitives system `upward:kernel` builds on the execution system `upward:engine`, under an enforced layer matrix | FAIL: TS004 (rule `upward:layer-matrix`) on `upward:kernel->upward:engine:build_depends_on` |
-| `pass-layers` | `layered` | three systems whose build edges go down the same enforced matrix | UNKNOWN, no finding drawn: a valid page with TS006 and TS017 not run |
+| `pass-layers` | `layered` | three systems whose build edges go down the same enforced matrix | UNKNOWN (exit 3): no violation, but not PASS for want of observations; no finding drawn, a valid page with TS006 and TS017 not run. The name says it has no violation, not that its verdict is PASS (R26 (3)) |
 
 `topospec check --projection` finds each example's own source by the projection's path: for
 `<dir>/<name>.topospec-graph.yaml` the first that exists of `<dir>/src/<name>.yaml`,
@@ -171,7 +171,10 @@ topospec graph --spec fixtures/pack/src/<name>.yaml --format parts-links
 the class runs the adapter's `args` like `ecosystem`, the manifest has no `classes` entry, and the
 class holds any number of examples. A new example is a source under `fixtures/pack/src/` and its
 projection beside it, in an ecosystem of its own: a projection checked against a source of another
-ecosystem is refused as the wrong source, naming that file, and one checked against a changed
-source of its own ecosystem as stale. Rust tests check each example against its own source,
+ecosystem is refused as the wrong source, and one checked against a changed source of its own
+ecosystem as stale; both name the file, relative to the working directory, and say that the
+lookup found it. The lookup takes `src/<name>.yaml` whenever it exists, so one that does not load
+is refused with a line naming it before its diagnostics, even with a valid `ecosystem.yaml` beside
+it ([`conformance.md`](conformance.md) has the texts). Rust tests check each example against its own source,
 through the library and through the command as MetaSpec runs it, and hold that no two examples
 share a source or an ecosystem.
