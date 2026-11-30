@@ -53,7 +53,7 @@ fn a_planning_and_prose_only_set_skips_the_build() {
         prose_only(&[
             ".engineering/planning/stories/x.md",
             ".engineering/project.yaml",
-            "README.md",
+            "AGENTS.md",
             "docs/design/no-test-reads-this.md",
         ]),
         Some(0)
@@ -69,12 +69,13 @@ fn a_markdown_file_a_test_reads_runs_the_build() {
         "docs/format.md",
         "docs/metaspec-pack.md",
         "docs/design/topospec-v0.1.md",
+        "README.md",
     ] {
         assert_eq!(prose_only(&[path]), Some(1), "{path}");
         assert_eq!(
-            prose_only(&["README.md", path]),
+            prose_only(&["AGENTS.md", path]),
             Some(1),
-            "README.md and {path}"
+            "AGENTS.md and {path}"
         );
     }
     assert_eq!(
@@ -380,6 +381,7 @@ fn no_file_a_test_reads_is_prose() {
         "docs/format.md",
         "docs/metaspec-pack.md",
         "docs/design/topospec-v0.1.md",
+        "README.md",
     ] {
         assert!(
             named.iter().any(|n| n == read),

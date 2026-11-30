@@ -9,6 +9,7 @@ mod change;
 mod conform;
 mod conform_adversary;
 mod declared_lifecycle_adversary;
+mod docs_publish;
 mod graph;
 mod graph_adversary;
 mod kpis;
