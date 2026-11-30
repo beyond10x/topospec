@@ -1,6 +1,6 @@
 # Every build edge goes down the layer matrix of design § 9.3: the primitives system layered:kernel
 # builds on the semantics system layered:nouns, and the execution system layered:engine on
-# layered:kernel. The example of the pack's document class `example` that passes:
+# layered:kernel. The example of the pack's document class `example` without a violation:
 # fixtures/pack/pass-layers.topospec-graph.yaml is its projection, and `topospec check` finds no
 # violation; without observations its verdict is UNKNOWN, a valid page (docs/metaspec-pack.md).
 schema: topospec/0.1
