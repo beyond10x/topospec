@@ -1,15 +1,45 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.infra-compiler]
+[dependencies]
+base64 = "=0.22.1"
+fluent-uri = "0.4.1"
+sha2 = "0.11"
+
+[dependencies.ess-gen]
 workspace = true
 
-[dependencies.infra-domain]
+[dependencies.ess-primitives]
 workspace = true
+
+[dependencies.jsonschema]
+default-features = false
+version = "0.52.1"
 
 [dependencies.serde]
 workspace = true
 
 [dependencies.serde_json]
+features = ["raw_value"]
 workspace = true
 
+[dependencies.thiserror]
+workspace = true
+
+[dev-dependencies.ess-compiler]
+workspace = true
+
+[dev-dependencies.ess-domain]
+workspace = true
+
+[dev-dependencies.semver]
+workspace = true
+
+[dev-dependencies.time]
+features = ["formatting", "parsing", "macros"]
+version = "=0.3.45"
+
+[features]
+go-typecheck = []
+typescript-typecheck = []
+
 [package]
-name = "infra-analyze"
+name = "schema-contract"

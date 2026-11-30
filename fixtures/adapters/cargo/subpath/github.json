@@ -1,0 +1,71 @@
+{
+  "schema": "topospec-observations/0.1",
+  "observations": [
+    {
+      "id": "github:sub:a/repository",
+      "subject": {
+        "kind": "system",
+        "id": "sub:a"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "sub:a/repository",
+        "locator": "https://github.com/example-org/mono",
+        "repository": "example-org/mono",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/mono",
+      "revision": "1111111111111111111111111111111111111111",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "ambiguous"
+    },
+    {
+      "id": "github:sub:b/repository",
+      "subject": {
+        "kind": "system",
+        "id": "sub:b"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "sub:b/repository",
+        "locator": "https://github.com/example-org/mono",
+        "repository": "example-org/mono",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/mono",
+      "revision": "1111111111111111111111111111111111111111",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "ambiguous"
+    },
+    {
+      "id": "github:sub:lib/repository",
+      "subject": {
+        "kind": "system",
+        "id": "sub:lib"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "sub:lib/repository",
+        "locator": "https://github.com/example-org/lib",
+        "repository": "example-org/lib",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/lib",
+      "revision": "2222222222222222222222222222222222222222",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    }
+  ]
+}

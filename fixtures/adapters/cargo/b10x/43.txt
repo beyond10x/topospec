@@ -1,17 +1,8 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.ess-compiler]
+[dependencies.ess-yaml]
 workspace = true
 
-[dependencies.ess-conformance]
-workspace = true
-
-[dependencies.ess-domain]
-workspace = true
-
-[dependencies.ess-gen]
-workspace = true
-
-[dependencies.ess-primitives]
+[dependencies.ryu-js]
 workspace = true
 
 [dependencies.serde]
@@ -21,4 +12,4 @@ workspace = true
 workspace = true
 
 [package]
-name = "ess-diff"
+name = "ess-ui"

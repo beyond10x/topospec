@@ -1,6 +1,69 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies]
-serde_json = "1"
+[dependencies.base64]
+workspace = true
+
+[dependencies.bytes]
+workspace = true
+
+[dependencies.chrono]
+optional = true
+workspace = true
+
+[dependencies.futures-util]
+workspace = true
+
+[dependencies.http-body-util]
+workspace = true
+
+[dependencies.hyper]
+workspace = true
+
+[dependencies.hyper-util]
+workspace = true
+
+[dependencies.rcgen]
+default-features = false
+features = ["aws_lc_rs", "pem"]
+optional = true
+version = "0.14"
+
+[dependencies.rustls]
+workspace = true
+
+[dependencies.rustls-pemfile]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.tokio]
+workspace = true
+
+[dependencies.tokio-rustls]
+workspace = true
+
+[dependencies.tokio-tungstenite]
+workspace = true
+
+[dependencies.url]
+workspace = true
+
+[dependencies.zeroize]
+workspace = true
+
+[dev-dependencies.chrono]
+workspace = true
+
+[dev-dependencies.nix]
+workspace = true
+
+[dev-dependencies.rcgen]
+default-features = false
+features = ["aws_lc_rs", "pem"]
+version = "0.14"
+
+[features]
+fake = ["dep:chrono", "dep:rcgen"]
 
 [package]
-name = "weft-client"
+name = "b10x-substrate-kubernetes-client"

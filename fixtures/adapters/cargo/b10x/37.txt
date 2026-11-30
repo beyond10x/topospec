@@ -1,12 +1,9 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.clap]
-workspace = true
+[dependencies]
+serde_norway = "=0.9.42"
 
-[dependencies.ess-ui]
-path = "../ess-ui"
-
-[dependencies.ess-yaml]
+[dependencies.serde]
 workspace = true
 
 [package]
-name = "ess-ui-docs"
+name = "ess-yaml"

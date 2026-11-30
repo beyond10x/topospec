@@ -1,9 +1,40 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[build-dependencies]
+sha2 = "=0.11.0"
+
+[build-dependencies.serde_json]
+workspace = true
+
 [dependencies]
-jiff-tzdb = "0.1.9"
-sha2 = "0.11"
+proc-macro2 = "=1.0.107"
+quote = "=1.0.47"
+sha2 = "=0.11.0"
+
+[dependencies.anyhow]
+workspace = true
+
+[dependencies.clap]
+workspace = true
 
 [dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-composition]
+workspace = true
+
+[dependencies.ess-conformance]
+workspace = true
+
+[dependencies.ess-deployment]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
+
+[dependencies.ess-primitives]
 workspace = true
 
 [dependencies.ess-realization]
@@ -12,7 +43,11 @@ workspace = true
 [dependencies.ess-yaml]
 workspace = true
 
-[dependencies.semver]
+[dependencies.rustix]
+features = ["fs"]
+version = "=1.1.4"
+
+[dependencies.schemars]
 workspace = true
 
 [dependencies.serde]
@@ -21,11 +56,9 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
-[dependencies.thiserror]
-workspace = true
-
-[dev-dependencies.ess-domain]
-workspace = true
+[dependencies.syn]
+features = ["full", "visit"]
+version = "=2.0.119"
 
 [package]
-name = "ess-deployment"
+name = "ess-xtask"

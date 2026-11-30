@@ -1,4 +1,7 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.ess-primitives]
+workspace = true
+
 [dependencies.ess-yaml]
 workspace = true
 
@@ -9,11 +12,14 @@ workspace = true
 workspace = true
 
 [dependencies.serde_json]
-features = ["float_roundtrip", "raw_value"]
 workspace = true
 
 [dependencies.thiserror]
 workspace = true
 
+[dev-dependencies.jsonschema]
+default-features = false
+version = "0.52.1"
+
 [package]
-name = "ess-primitives"
+name = "ess-domain"

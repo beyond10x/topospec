@@ -1,10 +1,10 @@
 {
   "tree": [
-    {"path": "Cargo.toml", "type": "blob"},
-    {"path": "crates/app-core/Cargo.toml", "type": "blob"},
-    {"path": "crates/app-opt/Cargo.toml", "type": "blob"},
-    {"path": "crates/skip/Cargo.toml", "type": "blob"},
-    {"path": "tests/fixture/Cargo.toml", "type": "blob"}
+    {"path": "Cargo.toml", "type": "blob", "sha": "a100000000000000000000000000000000000001"},
+    {"path": "crates/app-core/Cargo.toml", "type": "blob", "sha": "a100000000000000000000000000000000000002"},
+    {"path": "crates/app-opt/Cargo.toml", "type": "blob", "sha": "a100000000000000000000000000000000000003"},
+    {"path": "crates/skip/Cargo.toml", "type": "blob", "sha": "a100000000000000000000000000000000000004"},
+    {"path": "tests/fixture/Cargo.toml", "type": "blob", "sha": "a100000000000000000000000000000000000005"}
   ],
   "truncated": false
 }

@@ -1,24 +1,24 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.gatepass-server]
-path = "../../generated/rust/gatepass/crates/gatepass-server"
-
-[dependencies.gatepass-system]
-path = "../../generated/rust/gatepass/crates/gatepass-system"
-
-[dependencies.gatepass-types]
-path = "../../generated/rust/gatepass/crates/gatepass-types"
-
-[dependencies.pass-service]
-path = "../../generated/rust/gatepass/crates/pass-service"
-
-[dev-dependencies.ess-conformance]
+[dependencies.ess-compiler]
 workspace = true
 
-[dev-dependencies.ess-primitives]
+[dependencies.ess-conformance]
 workspace = true
 
-[dev-dependencies.serde_json]
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
 workspace = true
 
 [package]
-name = "gatepass-realization"
+name = "ess-diff"

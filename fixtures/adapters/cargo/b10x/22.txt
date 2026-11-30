@@ -1,9 +1,21 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
 [dependencies]
+rustls-pemfile = "2"
 sha2 = "0.11"
+
+[dependencies.clap]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
 
 [dependencies.infra-domain]
 workspace = true
+
+[dependencies.rustls]
+default-features = false
+features = ["ring", "std", "tls12", "logging"]
+version = "0.23"
 
 [dependencies.serde]
 workspace = true
@@ -11,5 +23,8 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
+[dev-dependencies]
+rcgen = "0.13"
+
 [package]
-name = "infra-compiler"
+name = "ess-kubernetes"

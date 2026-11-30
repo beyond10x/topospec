@@ -110,6 +110,7 @@ fn a_dependency_on_one_other_system_is_observed_with_path_and_locator() {
                 ..DependencySource::default()
             },
             conditions: vec![],
+            patch: None,
         }
     );
 
@@ -189,21 +190,43 @@ fn unresolved_and_ambiguous_dependencies_are_listed_not_observed() {
     assert_eq!(coverage.ambiguous.len(), 2, "{:#?}", coverage.ambiguous);
 }
 
-/// Registry dependencies and dependencies behind a feature or target condition are recorded as
-/// unexamined, with their conditions; a path dependency within its own system is no edge.
+/// Registry dependencies are counted per manifest and per section (`dependencies`,
+/// `dev-dependencies`, `build-dependencies`, a `[target.<cfg>]` table's in its section), not listed
+/// by name: a registry name is not mapped to a system. Dependencies behind a feature or target
+/// condition are listed unexamined with their conditions; a path dependency within its own system
+/// is no edge. A system's `unexamined` count is its registry count plus its listed entries.
 #[test]
-fn registry_and_conditional_dependencies_are_unexamined() {
+fn registry_dependencies_are_counted_and_conditional_ones_listed_unexamined() {
     let coverage = run("demo").coverage;
-    let serde = find(&coverage.unexamined, "dependencies.serde");
-    assert_eq!(serde.reason, "registry");
-    assert_eq!(serde.source, DependencySource::default());
-    let cc = find(&coverage.unexamined, "build-dependencies.cc");
-    assert_eq!(cc.reason, "registry");
+    let counts: Vec<(&str, &str, usize, usize, usize)> = coverage
+        .registry
+        .iter()
+        .map(|r| {
+            (
+                r.repository.as_str(),
+                r.path.as_str(),
+                r.dependencies,
+                r.dev_dependencies,
+                r.build_dependencies,
+            )
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        [("example-org/app", "crates/app-core/Cargo.toml", 1, 0, 1)]
+    );
+    assert_eq!(coverage.registry[0].systems, ["demo:app"]);
+
+    assert!(
+        coverage.unexamined.iter().all(|l| l.reason == "condition"),
+        "{:#?}",
+        coverage.unexamined
+    );
     let opt = find(&coverage.unexamined, "dependencies.opt");
     assert_eq!(opt.conditions, ["feature extra"]);
     assert_eq!(opt.dependency, "app-opt");
     assert_eq!(opt.observation, None);
-    assert_eq!(coverage.unexamined.len(), 4, "{:#?}", coverage.unexamined);
+    assert_eq!(coverage.unexamined.len(), 2, "{:#?}", coverage.unexamined);
 
     let app = coverage
         .systems
@@ -212,6 +235,357 @@ fn registry_and_conditional_dependencies_are_unexamined() {
         .expect("demo:app is covered");
     assert_eq!(app.internal, 1, "{app:#?}");
     assert_eq!(app.unexamined, 4, "{app:#?}");
+    for system in &coverage.systems {
+        let Some(repository) = &system.repository else {
+            continue;
+        };
+        let registry: usize = coverage
+            .registry
+            .iter()
+            .filter(|r| &r.repository == repository && r.systems.contains(&system.system))
+            .map(|r| r.dependencies + r.dev_dependencies + r.build_dependencies)
+            .sum();
+        let listed = coverage
+            .unexamined
+            .iter()
+            .filter(|l| &l.repository == repository && l.systems.contains(&system.system))
+            .count();
+        assert_eq!(system.unexamined, registry + listed, "{system:#?}");
+    }
+}
+
+/// Each observation carries `artifact_digest`, the Git blob hash of the manifest it was read
+/// from, as the repository's tree lists it (design § 10.2 "artifact hashes").
+#[test]
+fn each_observation_carries_the_git_blob_hash_of_its_manifest() {
+    let evidence = run("demo");
+    let tree: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(case("demo").join("01.json")).expect("read the tree"),
+    )
+    .expect("the tree is JSON");
+    let blobs: BTreeMap<&str, &str> = tree["tree"]
+        .as_array()
+        .expect("a tree")
+        .iter()
+        .map(|e| {
+            (
+                e["path"].as_str().expect("a path"),
+                e["sha"].as_str().expect("a sha"),
+            )
+        })
+        .collect();
+    let observations = evidence.observations.observations();
+    assert!(!observations.is_empty());
+    for observation in observations {
+        let (_, assertion) = dependency(observation);
+        assert_eq!(
+            observation.artifact_digest,
+            Some(format!("git-blob:{}", blobs[assertion.path.as_str()])),
+            "{}",
+            observation.id
+        );
+    }
+}
+
+/// A manifest under a `repository_subpath` binding (design § 6.6) is attributed to that binding's
+/// system exactly, as a path dependency into the subpath is; a manifest no subpath claims falls
+/// back to the repository bindings, ambiguous when several systems bind the repository. Each
+/// subpath binding has its own coverage entry; a locator of another form is not observed.
+#[test]
+fn a_manifest_under_a_subpath_binding_is_attributed_to_that_system_exactly() {
+    let evidence = run("subpath");
+    let observed: Vec<(&str, &str, &str, Attribution)> = evidence
+        .observations
+        .observations()
+        .iter()
+        .map(|o| {
+            let (_, d) = dependency(o);
+            (
+                o.subject.id.as_str(),
+                d.path.as_str(),
+                d.target.as_str(),
+                o.attribution,
+            )
+        })
+        .collect();
+    assert_eq!(
+        observed,
+        [
+            (
+                "sub:a",
+                "crates/a/Cargo.toml",
+                "sub:lib",
+                Attribution::Exact
+            ),
+            ("sub:b", "crates/b/Cargo.toml", "sub:a", Attribution::Exact),
+            (
+                "sub:c",
+                "crates/c/Cargo.toml",
+                "sub:lib",
+                Attribution::Exact
+            ),
+        ]
+    );
+
+    let coverage = &evidence.coverage;
+    let x = coverage
+        .ambiguous
+        .iter()
+        .find(|l| l.path == "tools/x/Cargo.toml")
+        .expect("tools/x is claimed by no subpath");
+    assert_eq!(x.systems, ["sub:a", "sub:b"]);
+    assert_eq!(x.targets, ["sub:lib"]);
+    assert_eq!(coverage.ambiguous.len(), 1, "{:#?}", coverage.ambiguous);
+
+    let entries: Vec<(&str, Option<&str>, SystemStatus)> = coverage
+        .systems
+        .iter()
+        .map(|s| (s.system.as_str(), s.binding.as_deref(), s.status))
+        .collect();
+    assert_eq!(
+        entries,
+        [
+            ("sub:a", Some("sub:a/repository"), SystemStatus::Observed),
+            ("sub:a", Some("sub:a/subpath"), SystemStatus::Observed),
+            ("sub:b", Some("sub:b/repository"), SystemStatus::Observed),
+            ("sub:b", Some("sub:b/subpath"), SystemStatus::Observed),
+            ("sub:c", Some("sub:c/subpath"), SystemStatus::Observed),
+            (
+                "sub:lib",
+                Some("sub:lib/repository"),
+                SystemStatus::NotObserved
+            ),
+            (
+                "sub:odd",
+                Some("sub:odd/subpath"),
+                SystemStatus::NotObserved
+            ),
+        ]
+    );
+    let c = &coverage.systems[4];
+    assert_eq!(c.manifests, ["crates/c/Cargo.toml"]);
+    assert_eq!(c.observations, 1);
+    assert_eq!(c.repository.as_deref(), Some("example-org/mono"));
+    let odd = &coverage.systems[6];
+    assert!(
+        odd.reason
+            .as_deref()
+            .is_some_and(|r| r.contains("/tree/<ref>/<path>")),
+        "{odd:#?}"
+    );
+}
+
+const APP_TREE: &str = "https://api.github.com/repos/example-org/app/git/trees/1111111111111111111111111111111111111111?recursive=1";
+const APP_RAW: &str =
+    "https://raw.githubusercontent.com/example-org/app/1111111111111111111111111111111111111111";
+const LIB: &str = "https://github.com/example-org/lib";
+
+/// The demo run with the app repository's tree holding exactly `files` (path, manifest text).
+fn app_with(files: &[(&str, &str)]) -> Evidence {
+    let tree: Vec<serde_json::Value> = files
+        .iter()
+        .map(|(path, _)| serde_json::json!({"path": path, "type": "blob"}))
+        .collect();
+    let mut overrides = BTreeMap::from([(
+        APP_TREE.to_string(),
+        response(
+            200,
+            &[],
+            &serde_json::json!({"tree": tree, "truncated": false}).to_string(),
+        ),
+    )]);
+    for (path, text) in files {
+        overrides.insert(format!("{APP_RAW}/{path}"), response(200, &[], text));
+    }
+    let mut transport = Overlay {
+        overrides,
+        replay: Replay::open(&case("demo")).expect("open the recording"),
+    };
+    discover(
+        &topology(&case("demo").join("ecosystem.yaml")),
+        &repositories(&case("demo").join("github.json")),
+        &mut transport,
+        OBSERVED_AT,
+    )
+    .expect("discovery succeeds")
+}
+
+/// `(path, locator)` of each observation of `demo:app` on `demo:lib`.
+fn app_on_lib(evidence: &Evidence) -> Vec<(String, String)> {
+    evidence
+        .observations
+        .observations()
+        .iter()
+        .filter(|o| o.subject.id == "demo:app")
+        .filter_map(|o| {
+            let (_, d) = dependency(o);
+            (d.target == "demo:lib").then(|| (d.path.clone(), d.locator.clone()))
+        })
+        .collect()
+}
+
+/// Cargo builds every path dependency with its own dependencies, from every dependency table
+/// (`dependencies`, `dev-dependencies`, a `[target.<cfg>]` table, a workspace entry), transitively
+/// and into excluded directories; a glob member under an `exclude` entry stays excluded (only a
+/// member named in the list wins over `exclude`), and a manifest nothing reaches stays unread.
+#[test]
+fn every_path_dependency_is_read_with_its_dependencies_from_every_table() {
+    let git = |name: &str| {
+        format!(
+            "[package]\nname = \"{name}\"\n\n[dependencies]\n{name}-lib = {{ git = \"{LIB}\" }}\n"
+        )
+    };
+    let evidence = app_with(&[
+        (
+            "Cargo.toml",
+            "[package]\nname = \"app\"\n\n[dependencies]\nmodel = { path = \"generated/model\" }\n\n\
+             [dev-dependencies]\nfixture = { path = \"tests/fixture\" }\n\n\
+             [target.'cfg(unix)'.dependencies]\nsys = { path = \"platform/sys\" }\n\n\
+             [workspace]\nmembers = [\"crates/*\"]\nexclude = [\"generated\", \"crates/skip\"]\n\n\
+             [workspace.dependencies]\nshared = { path = \"shared\" }\n",
+        ),
+        (
+            "crates/app-core/Cargo.toml",
+            "[package]\nname = \"app-core\"\n\n[dependencies]\nshared.workspace = true\n",
+        ),
+        ("crates/skip/Cargo.toml", &git("skip")),
+        (
+            "generated/model/Cargo.toml",
+            "[package]\nname = \"model\"\n\n[dependencies]\ninner = { path = \"../inner\" }\n",
+        ),
+        ("generated/inner/Cargo.toml", &git("inner")),
+        ("tests/fixture/Cargo.toml", &git("fixture")),
+        ("platform/sys/Cargo.toml", &git("sys")),
+        ("shared/Cargo.toml", &git("shared")),
+        ("unrelated/Cargo.toml", &git("unrelated")),
+    ]);
+    let app = evidence
+        .coverage
+        .systems
+        .iter()
+        .find(|s| s.system == "demo:app")
+        .expect("demo:app is covered");
+    assert_eq!(
+        app.manifests,
+        [
+            "Cargo.toml",
+            "crates/app-core/Cargo.toml",
+            "generated/inner/Cargo.toml",
+            "generated/model/Cargo.toml",
+            "platform/sys/Cargo.toml",
+            "shared/Cargo.toml",
+            "tests/fixture/Cargo.toml",
+        ]
+    );
+    let unread: Vec<(&str, &str)> = app
+        .unread
+        .iter()
+        .map(|u| (u.path.as_str(), u.reason.as_str()))
+        .collect();
+    assert_eq!(
+        unread,
+        [
+            ("crates/skip/Cargo.toml", "excluded from the workspace"),
+            ("unrelated/Cargo.toml", "not a workspace member"),
+        ]
+    );
+    let paths: Vec<String> = app_on_lib(&evidence).into_iter().map(|(p, _)| p).collect();
+    assert_eq!(
+        paths,
+        [
+            "generated/inner/Cargo.toml",
+            "platform/sys/Cargo.toml",
+            "shared/Cargo.toml",
+            "tests/fixture/Cargo.toml",
+        ]
+    );
+}
+
+/// `[patch.<source>]` of the workspace root is read and recorded: a patched dependency carries
+/// the patch's source and the key path of the patch entry, a patch into another system's
+/// repository is attributed as a git dependency is, a path patch is read with its dependencies,
+/// and an unpatched registry dependency stays counted.
+#[test]
+fn a_patch_replaces_the_source_and_is_recorded() {
+    let evidence = app_with(&[
+        (
+            "Cargo.toml",
+            &format!(
+                "[workspace]\nmembers = [\"crates/app-core\"]\n\n\
+                 [patch.crates-io]\nlib-core = {{ git = \"{LIB}\", branch = \"next\" }}\n\n\
+                 [patch.'https://github.com/Example-Org/unknown.git']\nother = {{ path = \"vendor/other\" }}\n"
+            ),
+        ),
+        (
+            "crates/app-core/Cargo.toml",
+            "[package]\nname = \"app-core\"\n\n[dependencies]\nlib-core = \"1\"\nserde = \"1\"\n\
+             other = { git = \"https://github.com/example-org/unknown\" }\n",
+        ),
+        (
+            "vendor/other/Cargo.toml",
+            &format!(
+                "[package]\nname = \"other\"\n\n[dependencies]\nlib-shared = {{ git = \"{LIB}\" }}\n"
+            ),
+        ),
+    ]);
+    let lib_core = evidence
+        .observations
+        .observations()
+        .iter()
+        .map(dependency)
+        .find(|(_, d)| d.locator == "dependencies.lib-core")
+        .expect("lib-core is observed")
+        .1;
+    assert_eq!(lib_core.target, "demo:lib");
+    assert_eq!(
+        lib_core.source,
+        DependencySource {
+            git: Some(LIB.to_string()),
+            branch: Some("next".to_string()),
+            ..DependencySource::default()
+        }
+    );
+    assert_eq!(lib_core.patch.as_deref(), Some("patch.crates-io.lib-core"));
+    assert_eq!(
+        app_on_lib(&evidence),
+        [
+            (
+                "crates/app-core/Cargo.toml".to_string(),
+                "dependencies.lib-core".to_string()
+            ),
+            (
+                "vendor/other/Cargo.toml".to_string(),
+                "dependencies.lib-shared".to_string()
+            ),
+        ]
+    );
+    // `other` is patched to a path in the app's own repository: internal, not unresolved.
+    assert!(
+        evidence.coverage.unresolved.is_empty(),
+        "{:#?}",
+        evidence.coverage.unresolved
+    );
+    let app = evidence
+        .coverage
+        .systems
+        .iter()
+        .find(|s| s.system == "demo:app")
+        .expect("demo:app is covered");
+    assert_eq!(app.internal, 1, "{app:#?}");
+    assert_eq!(
+        app.patches,
+        [
+            "patch.'https://github.com/Example-Org/unknown.git'.other",
+            "patch.crates-io.lib-core",
+        ]
+    );
+    let counts: Vec<(&str, usize)> = evidence
+        .coverage
+        .registry
+        .iter()
+        .map(|r| (r.path.as_str(), r.dependencies))
+        .collect();
+    assert_eq!(counts, [("crates/app-core/Cargo.toml", 1)]);
 }
 
 /// The coverage section names every system, observed or not and why, every manifest read and
@@ -535,12 +909,16 @@ dropped = true
 
 [profile.dev]
 debug = false
+
+[patch.crates-io]
+c = { git = "https://github.com/example-org/c" }
 "#;
     let trimmed = String::from_utf8(trim_for_recording(manifest.as_bytes())).expect("UTF-8");
     assert!(trimmed.starts_with('#'), "{trimmed}");
     let table: toml::Table = toml::from_str(&trimmed).expect("the trim is TOML");
     let keys: Vec<&str> = table.keys().map(String::as_str).collect();
-    assert_eq!(keys, ["dependencies", "package", "target"]);
+    assert_eq!(keys, ["dependencies", "package", "patch", "target"]);
+    assert!(table["patch"]["crates-io"].get("c").is_some(), "{trimmed}");
     assert_eq!(table["package"].as_table().expect("a table").len(), 1);
     assert!(table["target"]["cfg(unix)"].get("lints").is_none());
     for key in table.keys() {
@@ -559,8 +937,8 @@ debug = false
         trimmed,
         serde_json::json!({
             "tree": [
-                {"path": "Cargo.toml", "type": "blob"},
-                {"path": "crates/a/Cargo.toml", "type": "blob"}
+                {"path": "Cargo.toml", "type": "blob", "sha": "1"},
+                {"path": "crates/a/Cargo.toml", "type": "blob", "sha": "4"}
             ],
             "truncated": false
         })

@@ -39,6 +39,7 @@ fn observation(system: &str, name: &str, revision: &str) -> Observation {
         observed_at: "2026-11-30T12:00:00Z".to_string(),
         confidence: "exact-api".to_string(),
         attribution: Attribution::Exact,
+        artifact_digest: None,
     }
 }
 
@@ -166,6 +167,36 @@ fn confidence_and_attribution_are_written_after_observed_at_and_read_back() {
     );
     assert!(json.contains("\"attribution\": \"ambiguous\""), "{json}");
     assert_eq!(ObservationSet::from_json(&json), Ok(set));
+}
+
+/// The optional `artifact_digest` of the ESS `Observation` (design § 10.2 "artifact hashes"):
+/// written after `attribution` when there is one, absent from the JSON form when there is none,
+/// read back either way; an empty or blank digest is refused with its path.
+#[test]
+fn an_artifact_digest_is_written_after_attribution_only_when_there_is_one() {
+    let mut digested = observation("demo:beta", "beta", COMMIT_B);
+    digested.artifact_digest = Some(format!("git-blob:{COMMIT_A}"));
+    let set = ObservationSet::new(vec![observation("demo:alpha", "alpha", COMMIT_A), digested])
+        .expect("a valid set");
+    let json = set.to_json();
+    assert!(
+        json.contains(&format!(
+            "\"attribution\": \"exact\",\n      \"artifact_digest\": \"git-blob:{COMMIT_A}\"\n"
+        )),
+        "{json}"
+    );
+    assert_eq!(json.matches("artifact_digest").count(), 1, "{json}");
+    assert_eq!(ObservationSet::from_json(&json), Ok(set));
+
+    for bad in ["", " ", "git-blob: x"] {
+        let mut observation = observation("demo:alpha", "alpha", COMMIT_A);
+        observation.artifact_digest = Some(bad.to_string());
+        let refusal = ObservationSet::new(vec![observation]).expect_err(bad);
+        assert_eq!(
+            refusal.path, "$.observations[0].artifact_digest",
+            "{bad:?}: {refusal}"
+        );
+    }
 }
 
 #[test]

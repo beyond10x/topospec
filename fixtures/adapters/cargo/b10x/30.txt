@@ -17,10 +17,5 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
-[dependencies.sha2]
-workspace = true
-
-[dev-dependencies]
-
 [package]
-name = "ess-http"
+name = "ess-composition"
