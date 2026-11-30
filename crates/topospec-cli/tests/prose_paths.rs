@@ -291,8 +291,9 @@ fn prose_files_read(root: &std::path::Path, sources: &[(PathBuf, String)]) -> Ve
         .collect()
 }
 
-/// Every file under `root` as a path relative to it, `/`-separated; directories named `.git` or
-/// `target` are skipped.
+/// Every file under `root` as a path relative to it, `/`-separated; directories named `.git`,
+/// `target` or `node_modules` (the dependencies of the documentation site under `website/`) are
+/// skipped.
 fn tree_paths(root: &std::path::Path) -> Vec<String> {
     let mut paths = Vec::new();
     let mut dirs = vec![root.to_path_buf()];
@@ -302,7 +303,7 @@ fn tree_paths(root: &std::path::Path) -> Vec<String> {
             if path.is_dir() {
                 if path
                     .file_name()
-                    .is_some_and(|n| n != ".git" && n != "target")
+                    .is_some_and(|n| n != ".git" && n != "target" && n != "node_modules")
                 {
                     dirs.push(path);
                 }
@@ -320,8 +321,16 @@ fn tree_paths(root: &std::path::Path) -> Vec<String> {
 }
 
 /// Whether the `case` pattern `pattern` matches one of `paths`, decided by `sh` with the
-/// matching `ci/prose-only.sh` uses, so a `*` matches across `/`.
+/// matching `ci/prose-only.sh` uses, so a `*` matches across `/`. The paths go to `sh` in chunks,
+/// so that no tree is too large for the argument list of one process.
 fn pattern_matches_a_path(pattern: &str, paths: &[String]) -> bool {
+    paths
+        .chunks(1000)
+        .any(|chunk| pattern_matches_one_of(pattern, chunk))
+}
+
+/// Whether the `case` pattern `pattern` matches one of `paths`, in one run of `sh`.
+fn pattern_matches_one_of(pattern: &str, paths: &[String]) -> bool {
     let status = Command::new("sh")
         .arg("-c")
         .arg("pattern=$1; shift; for path do case $path in $pattern) exit 0 ;; esac; done; exit 1")
