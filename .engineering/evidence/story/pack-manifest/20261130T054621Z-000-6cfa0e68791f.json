@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T05:46:21Z",
+  "actor": "human:operator",
+  "artifact": "story:pack-manifest",
+  "kind": "story",
+  "revision": 11,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "CI check on integration/slice-1 b0e567b, task check 256 tests; MetaSpec 0.2.0 pack check recorded in docs/pack-check.json, docs build 21 pages",
+    "reference": "https://github.com/beyond10x/topospec/actions/runs/46360795058/job/141655261641"
+  }
+}
