@@ -1,0 +1,125 @@
+{
+  "schema": "topospec-observations/0.1",
+  "observations": [
+    {
+      "id": "github:b10x:cloudspec/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:cloudspec/repository",
+        "locator": "https://github.com/beyond10x/cloudspec",
+        "repository": "beyond10x/cloudspec",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    },
+    {
+      "id": "github:b10x:cortex/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cortex"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:cortex/repository",
+        "locator": "https://github.com/beyond10x/cortex",
+        "repository": "beyond10x/cortex",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/cortex",
+      "revision": "f01fd550bc8d19bfefe323d37cef2a940b52b87f",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    },
+    {
+      "id": "github:b10x:ess/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:ess"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:ess/repository",
+        "locator": "https://github.com/beyond10x/ess",
+        "repository": "beyond10x/ess",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/ess",
+      "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    },
+    {
+      "id": "github:b10x:slot/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:slot"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:slot/repository",
+        "locator": "https://github.com/beyond10x/slot",
+        "repository": "beyond10x/slot",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/slot",
+      "revision": "f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    },
+    {
+      "id": "github:b10x:substrate/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:substrate"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:substrate/repository",
+        "locator": "https://github.com/beyond10x/substrate",
+        "repository": "beyond10x/substrate",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/substrate",
+      "revision": "8f4c90417f513520c29b3680fe65ee7d54a6cf5c",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    },
+    {
+      "id": "github:b10x:weft/repository",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:weft"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "b10x:weft/repository",
+        "locator": "https://github.com/beyond10x/weft",
+        "repository": "beyond10x/weft",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/beyond10x/weft",
+      "revision": "1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T06:07:26Z"
+    }
+  ]
+}

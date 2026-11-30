@@ -68,11 +68,6 @@ fn assert_skeleton(name: &str) {
 }
 
 #[test]
-fn discover_is_a_skeleton() {
-    assert_skeleton("discover");
-}
-
-#[test]
 fn check_is_a_skeleton() {
     assert_skeleton("check");
 }

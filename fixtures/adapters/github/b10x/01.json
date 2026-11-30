@@ -1,0 +1,548 @@
+[
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/a2a",
+    "html_url": "https://github.com/beyond10x/a2a",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/aep",
+    "html_url": "https://github.com/beyond10x/aep",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/aep-service",
+    "html_url": "https://github.com/beyond10x/aep-service",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/agency",
+    "html_url": "https://github.com/beyond10x/agency",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/agent-stack",
+    "html_url": "https://github.com/beyond10x/agent-stack",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/agentic-principles",
+    "html_url": "https://github.com/beyond10x/agentic-principles",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/agenticspec",
+    "html_url": "https://github.com/beyond10x/agenticspec",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/agentide",
+    "html_url": "https://github.com/beyond10x/agentide",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/agentplugins",
+    "html_url": "https://github.com/beyond10x/agentplugins",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/beyond10x.github.io",
+    "html_url": "https://github.com/beyond10x/beyond10x.github.io",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/canon",
+    "html_url": "https://github.com/beyond10x/canon",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/cloudspec",
+    "html_url": "https://github.com/beyond10x/cloudspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/codegate",
+    "html_url": "https://github.com/beyond10x/codegate",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/codespec",
+    "html_url": "https://github.com/beyond10x/codespec",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/commission",
+    "html_url": "https://github.com/beyond10x/commission",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/conductor",
+    "html_url": "https://github.com/beyond10x/conductor",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/connectors",
+    "html_url": "https://github.com/beyond10x/connectors",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/connectors-definitions",
+    "html_url": "https://github.com/beyond10x/connectors-definitions",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/control-plane",
+    "html_url": "https://github.com/beyond10x/control-plane",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/cortex",
+    "html_url": "https://github.com/beyond10x/cortex",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/docs-system",
+    "html_url": "https://github.com/beyond10x/docs-system",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/engineering-protocols",
+    "html_url": "https://github.com/beyond10x/engineering-protocols",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/entity-runtime",
+    "html_url": "https://github.com/beyond10x/entity-runtime",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/epistemic-knowledge-runtime",
+    "html_url": "https://github.com/beyond10x/epistemic-knowledge-runtime",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/ess",
+    "html_url": "https://github.com/beyond10x/ess",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/ess-ui-templates",
+    "html_url": "https://github.com/beyond10x/ess-ui-templates",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/eventlog",
+    "html_url": "https://github.com/beyond10x/eventlog",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/examples",
+    "html_url": "https://github.com/beyond10x/examples",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/extensions",
+    "html_url": "https://github.com/beyond10x/extensions",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/gates",
+    "html_url": "https://github.com/beyond10x/gates",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/gatter",
+    "html_url": "https://github.com/beyond10x/gatter",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/getting-started",
+    "html_url": "https://github.com/beyond10x/getting-started",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/governed-autonomy",
+    "html_url": "https://github.com/beyond10x/governed-autonomy",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/governor",
+    "html_url": "https://github.com/beyond10x/governor",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/harness",
+    "html_url": "https://github.com/beyond10x/harness",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/identity",
+    "html_url": "https://github.com/beyond10x/identity",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/inbox",
+    "html_url": "https://github.com/beyond10x/inbox",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/inference",
+    "html_url": "https://github.com/beyond10x/inference",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/intake",
+    "html_url": "https://github.com/beyond10x/intake",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/llm",
+    "html_url": "https://github.com/beyond10x/llm",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/llm-gateway",
+    "html_url": "https://github.com/beyond10x/llm-gateway",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/loom",
+    "html_url": "https://github.com/beyond10x/loom",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/mandate",
+    "html_url": "https://github.com/beyond10x/mandate",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/mantle",
+    "html_url": "https://github.com/beyond10x/mantle",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/mcp",
+    "html_url": "https://github.com/beyond10x/mcp",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/metaharness",
+    "html_url": "https://github.com/beyond10x/metaharness",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/metaspec",
+    "html_url": "https://github.com/beyond10x/metaspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/modelspec",
+    "html_url": "https://github.com/beyond10x/modelspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/orgspec",
+    "html_url": "https://github.com/beyond10x/orgspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/patchback",
+    "html_url": "https://github.com/beyond10x/patchback",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/ratchet",
+    "html_url": "https://github.com/beyond10x/ratchet",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/repoview",
+    "html_url": "https://github.com/beyond10x/repoview",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/research",
+    "html_url": "https://github.com/beyond10x/research",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/rfcspec",
+    "html_url": "https://github.com/beyond10x/rfcspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/runbook",
+    "html_url": "https://github.com/beyond10x/runbook",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/sandbox",
+    "html_url": "https://github.com/beyond10x/sandbox",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/secrets",
+    "html_url": "https://github.com/beyond10x/secrets",
+    "visibility": "public"
+  },
+  {
+    "archived": true,
+    "default_branch": "main",
+    "full_name": "beyond10x/service-sdk",
+    "html_url": "https://github.com/beyond10x/service-sdk",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/shellspec",
+    "html_url": "https://github.com/beyond10x/shellspec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/slot",
+    "html_url": "https://github.com/beyond10x/slot",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/spindle",
+    "html_url": "https://github.com/beyond10x/spindle",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/substrate",
+    "html_url": "https://github.com/beyond10x/substrate",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/surf",
+    "html_url": "https://github.com/beyond10x/surf",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/swarm",
+    "html_url": "https://github.com/beyond10x/swarm",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/swell",
+    "html_url": "https://github.com/beyond10x/swell",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/takt",
+    "html_url": "https://github.com/beyond10x/takt",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/thalamus",
+    "html_url": "https://github.com/beyond10x/thalamus",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/todo-app-example",
+    "html_url": "https://github.com/beyond10x/todo-app-example",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/tools",
+    "html_url": "https://github.com/beyond10x/tools",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/topospec",
+    "html_url": "https://github.com/beyond10x/topospec",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/uilab",
+    "html_url": "https://github.com/beyond10x/uilab",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/uxui",
+    "html_url": "https://github.com/beyond10x/uxui",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/website",
+    "html_url": "https://github.com/beyond10x/website",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/weft",
+    "html_url": "https://github.com/beyond10x/weft",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/widgets",
+    "html_url": "https://github.com/beyond10x/widgets",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/workflow",
+    "html_url": "https://github.com/beyond10x/workflow",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/workspace",
+    "html_url": "https://github.com/beyond10x/workspace",
+    "visibility": "public"
+  },
+  {
+    "archived": false,
+    "default_branch": "main",
+    "full_name": "beyond10x/worktree",
+    "html_url": "https://github.com/beyond10x/worktree",
+    "visibility": "public"
+  }
+]

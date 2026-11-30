@@ -1,0 +1,75 @@
+{
+  "recorded_at": "2026-11-30T06:07:26Z",
+  "responses": [
+    {
+      "url": "https://api.github.com/users/beyond10x/repos?per_page=100",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "59",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "01.json"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/cloudspec/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "58",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "02.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/cortex/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "57",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "03.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/ess/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "56",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "04.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/slot/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "55",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "05.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/substrate/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "54",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "06.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/beyond10x/weft/commits/main",
+      "status": 200,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "53",
+        "x-ratelimit-reset": "1796022446"
+      },
+      "body": "07.txt"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+//! The one integration-test binary of `topospec-adapters`. Every test replays recorded responses
+//! from `fixtures/adapters/`; none makes a network request.
+
+mod clock;
+mod github;
+mod http;
