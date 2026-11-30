@@ -88,7 +88,7 @@ fn a_path_that_only_contains_md_runs_the_build() {
 
 /// The steps of the job in a workflow `text` whose job's steps sit under `    steps:`, each as
 /// its lines of text.
-fn steps_of(text: &str) -> Vec<String> {
+pub(crate) fn steps_of(text: &str) -> Vec<String> {
     let steps = text
         .split_once("\n    steps:\n")
         .expect("steps: of the check job")
@@ -113,7 +113,7 @@ const SKIP: &str = "if: steps.paths.outputs.prose_only != 'true'";
 
 /// Whether `step` carries [`SKIP`]: an `if:` that is the condition itself, or the condition
 /// joined to others with `&&` only. Any `||` could run the step on a prose-only pull request.
-fn carries_skip(step: &str) -> bool {
+pub(crate) fn carries_skip(step: &str) -> bool {
     let condition = SKIP.strip_prefix("if:").expect("SKIP is an if:").trim();
     step.lines().any(|line| {
         line.trim_start().strip_prefix("if:").is_some_and(|expr| {
@@ -139,7 +139,7 @@ const BUILD_WORDS: [&str; 6] = [
 ];
 
 /// The words of [`BUILD_WORDS`] that `text` names, in any case.
-fn build_words(text: &str) -> Vec<&'static str> {
+pub(crate) fn build_words(text: &str) -> Vec<&'static str> {
     let text = text.to_lowercase();
     BUILD_WORDS
         .into_iter()

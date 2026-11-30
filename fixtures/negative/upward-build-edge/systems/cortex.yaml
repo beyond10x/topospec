@@ -1,0 +1,18 @@
+# Cortex (design § 15 "Knowledge", § 18.1). Kind, layer and lifecycle are placeholders
+# (README.md). No package binding: both workspace members of beyond10x/cortex at
+# f01fd550bc8d19bfefe323d37cef2a940b52b87f set publish = false (Cargo.toml line 7,
+# crates/cortex-docs/Cargo.toml line 7).
+schema: topospec/0.1
+systems:
+  - id: b10x:cortex
+    name: Cortex
+    kind: runtime
+    domain: knowledge
+    layer: composition
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Evidence-backed knowledge systems
+    bindings:
+      - id: b10x:cortex/repository
+        kind: repository
+        locator: https://github.com/beyond10x/cortex
