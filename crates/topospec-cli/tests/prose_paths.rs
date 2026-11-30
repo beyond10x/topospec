@@ -690,3 +690,47 @@ fn the_skip_condition_check_refuses_a_condition_that_widens_it() {
          pull request"
     );
 }
+
+/// Adversary, story `prose-read-by-tests`: design § 22 R27 (3) lets a test name the file it
+/// reads "in one literal, relative to the repository root or to its crate directory". A literal
+/// relative to the crate directory without `../` (`tests/fixtures/notes.md` joined to
+/// `CARGO_MANIFEST_DIR`, or `include_str!` of a path beside the test source) is never looked up
+/// under the crate, so a Markdown file read that way is not found and stays prose.
+#[test]
+fn the_derivation_finds_a_markdown_file_named_relative_to_its_crate() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-crate-relative-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let real = repo_root();
+    std::fs::create_dir_all(dir.join("ci")).expect("ci/ of the planted tree");
+    for file in ["ci/prose-only.sh", "ci/prose-paths.txt"] {
+        std::fs::copy(real.join(file), dir.join(file)).expect("copy the classifier");
+    }
+    for file in [
+        "crates/x/tests/fixtures/notes.md",
+        "crates/x/tests/fixtures/table.md",
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, "x\n").expect("write a planted file");
+    }
+    let planted = concat!(
+        "#[test]\n",
+        "fn reads() {\n",
+        "    let notes = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"tests/fixtures/notes.md\");\n",
+        "    let table = include_str!(\"fixtures/table.md\");\n",
+        "}\n",
+    );
+    let sources = vec![(dir.join("crates/x/tests/reads.rs"), planted.to_string())];
+    let found = prose_files_read(&dir, &sources);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        found,
+        vec![
+            "crates/x/tests/fixtures/notes.md",
+            "crates/x/tests/fixtures/table.md"
+        ],
+        "a Markdown file a test reads by a path relative to its crate is prose to the classifier \
+         and the derivation does not find it"
+    );
+}
