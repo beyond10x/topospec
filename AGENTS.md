@@ -8,14 +8,16 @@ decision record.
 
 ## State
 
-Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; every subcommand of the `topospec` CLI exits 2 "not implemented" until its story lands. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves one declaration file (`docs/format.md`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
 
 ## Map
 
 | path | what |
 |---|---|
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
+| `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
 | `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
+| `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
