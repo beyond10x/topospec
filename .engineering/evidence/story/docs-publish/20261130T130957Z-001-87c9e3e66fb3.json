@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T13:09:57Z",
+  "actor": "human:operator",
+  "artifact": "story:docs-publish",
+  "kind": "story",
+  "revision": 5,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "AGENTS.md row fixed in 5543527, merged in #6",
+    "review": "review-result:adversary-docs-publish",
+    "outcome": "fixed"
+  }
+}
