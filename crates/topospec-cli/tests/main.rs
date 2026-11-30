@@ -13,6 +13,7 @@ mod model;
 mod negative;
 mod observe;
 mod policy;
+mod project;
 mod prose_paths;
 mod resolve;
 mod subcommands;

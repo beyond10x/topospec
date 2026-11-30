@@ -1,8 +1,9 @@
-//! `topospec graph --spec <file> --view build --format mermaid`: loads, normalizes and resolves a
-//! declaration file as `topospec validate` does and prints the projection the view names
-//! (`docs/graph.md`). Exit 0 with the rendering on stdout, also when the projection has a cycle;
-//! exit 2 on bad arguments or with the findings of an invalid file on stderr; exit 4 when the
-//! output cannot be written (design § 12.2).
+//! `topospec graph --spec <file> --view build --format mermaid` and `topospec graph --spec <file>
+//! --format parts-links`: loads, normalizes and resolves a declaration file as `topospec validate`
+//! does and prints the projection the view names (`docs/graph.md`), or the `topospec-graph/1`
+//! projection of the whole topology (`docs/projection.md`). Exit 0 with the rendering on stdout,
+//! also when the projection has a cycle; exit 2 on bad arguments or with the findings of an
+//! invalid file on stderr; exit 4 when the output cannot be written (design § 12.2).
 
 use std::io::{self, Write};
 use std::path::Path;
@@ -10,11 +11,15 @@ use std::process::ExitCode;
 
 use topospec_core::graph::{Projection, View};
 use topospec_core::load::load_and_resolve_file;
+use topospec_core::project::GraphDocument;
 
-const USAGE: &str = "usage: topospec graph --spec <file> --view build --format mermaid";
+const USAGE: &str = "usage: topospec graph --spec <file> --view build --format mermaid\n       topospec graph --spec <file> --format parts-links";
 
-/// The one rendering so far.
+/// The rendering of a view.
 const MERMAID: &str = "mermaid";
+
+/// The `topospec-graph/1` projection of the whole topology; it takes no view.
+const PARTS_LINKS: &str = "parts-links";
 
 /// Writes `text` to stderr; a failed write is exit 4, else `code`.
 fn to_stderr(text: &str, code: u8) -> ExitCode {
@@ -55,21 +60,29 @@ pub fn run(args: &[String]) -> ExitCode {
     let Some(spec) = spec else {
         return usage("--spec is required");
     };
-    let Some(view) = view else {
-        return usage("--view is required");
+    let view = match (format, view) {
+        (None, _) => return usage("--format is required"),
+        (Some(PARTS_LINKS), None) => None,
+        (Some(PARTS_LINKS), Some(_)) => {
+            return usage("--format parts-links projects the whole topology and takes no --view");
+        }
+        (Some(MERMAID), None) => return usage("--view is required"),
+        (Some(MERMAID), Some(view)) => match View::from_wire(view) {
+            Some(view) => Some(view),
+            None => {
+                let known: Vec<&str> = View::ALL.iter().map(|v| v.as_str()).collect();
+                return usage(&format!(
+                    "unknown view {view:?}; known: {}",
+                    known.join(", ")
+                ));
+            }
+        },
+        (Some(other), _) => {
+            return usage(&format!(
+                "unknown format {other:?}; known: {MERMAID}, {PARTS_LINKS}"
+            ));
+        }
     };
-    let Some(view) = View::from_wire(view) else {
-        let known: Vec<&str> = View::ALL.iter().map(|v| v.as_str()).collect();
-        return usage(&format!(
-            "unknown view {view:?}; known: {}",
-            known.join(", ")
-        ));
-    };
-    match format {
-        None => return usage("--format is required"),
-        Some(MERMAID) => {}
-        Some(other) => return usage(&format!("unknown format {other:?}; known: {MERMAID}")),
-    }
 
     let resolved = match load_and_resolve_file(Path::new(spec)) {
         Ok(resolved) => resolved,
@@ -78,7 +91,10 @@ pub fn run(args: &[String]) -> ExitCode {
             return to_stderr(&text, 2);
         }
     };
-    let rendering = Projection::view(&resolved, view).mermaid();
+    let rendering = match view {
+        Some(view) => Projection::view(&resolved, view).mermaid(),
+        None => GraphDocument::project(&resolved, spec).to_yaml(),
+    };
     let mut stdout = io::stdout().lock();
     match stdout
         .write_all(rendering.as_bytes())
