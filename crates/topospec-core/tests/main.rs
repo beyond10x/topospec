@@ -2,6 +2,7 @@
 //! check that the core reaches no network crate.
 
 mod approval;
+mod audit_in_parts_adversary;
 mod audit_lane;
 mod change;
 mod conform;
