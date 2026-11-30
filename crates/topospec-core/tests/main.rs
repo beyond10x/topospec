@@ -13,6 +13,7 @@ mod layout;
 mod load;
 mod load_adversary;
 mod load_speed;
+mod load_speed_adversary;
 mod model;
 mod mutation_audit;
 mod mutation_audit_adversary;

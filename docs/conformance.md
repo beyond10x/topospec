@@ -135,7 +135,7 @@ A finding has, in this order:
 | `code` | the § 9.2 code |
 | `type` | `build-cycle` (TS003), `layer-violation` (TS004), `reach-violation` (TS005), or one of the comparison's types above |
 | `gate` | true for a violation |
-| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's selected system; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system) |
+| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's nearest selected system, where its witness path starts; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system) |
 | `message` | one line of explanation |
 | `entities` | the systems or nodes the finding names |
 | `expected` | what the topology says |

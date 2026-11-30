@@ -53,21 +53,24 @@ edge followed by a `runtime_calls` edge is no build path (§ 7).
 |---|---|---|
 | `graph: acyclic` | `TS003` | each cycle of the projection; takes no `source_layers` |
 | `target_layers` | `TS004` | each edge from a selected system to a system of a layer its row does not allow |
-| `reachable_layers` | `TS005` | each system of a layer outside the list that a selected system reaches |
+| `reachable_layers` | `TS005` | each edge by which the reach of a selected system leaves the listed layers: from a selected system, or from a system of a listed layer or of none that a selected system reaches, to a system of a layer outside the list |
 
 `target_layers` is a list of layers, allowed as targets for every selected source layer (§ 9.1),
 or a mapping from a layer to such a list, one row of the matrix of § 9.3 per source layer; a
 selected layer without a row is not judged. `reachable_layers` judges every system reachable by
 one or more edges, so a foundation that reaches a consumer through a system outside the layer
 scheme, which `target_layers` cannot judge, is found. All predicates are evaluated through the
-trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations` and `reachable`.
+trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations`, `reachable` and `nearest`.
 
 `reachable` takes every selected system of a policy at once and builds the adjacency of the
 projection once for them. It returns one breadth-first tree per start: each node the start
 reaches by one or more edges, in byte order, with its parent, the node before it on a shortest
-path. `evaluate` reads the witness path of a `TS005` line from that tree, and only for a reached
-system that is a finding, so a policy that holds costs one breadth-first search per selected
-system and no path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
+path. `evaluate` counts from those trees how many selected systems reach each node (a selected
+system counts for itself). `nearest` is one breadth-first search from every selected system at
+once, the selected systems in byte order and the targets of each node in byte order: it gives each
+reached node a shortest path from the selected system nearest to it, which is the witness path of
+a `TS005` line. A policy that holds costs one breadth-first search per selected system and no
+path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
 5 s in the test profile, both over a chain of 999 edges and over 20,000 edges from each system to
 ones after it (`crates/topospec-core/tests/policy_adversary.rs`, `tests/policy.rs`).
 
@@ -78,11 +81,24 @@ before `demo:p-x`:
 ```text
 TS003 $.policies[demo:lineage]: a cycle in the projection of supersedes: demo:engine, demo:kernel
 TS004 $.policies[demo:layer-matrix]: demo:kernel (primitives) depends on demo:engine (execution) in the projection of build_depends_on; primitives may depend on semantics, primitives
-TS005 $.policies[demo:foundation-independence]: demo:kernel (primitives) reaches demo:studio (composition) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives
+TS005 $.policies[demo:foundation-independence]: demo:tool -> demo:studio (composition) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:kernel (primitives), reaches demo:studio through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives
 ```
 
-A `TS005` line names one witness path: a shortest one, found breadth first with the targets of each
-node taken in byte order. The explanation is not printed; it is the reviewed reason of the policy.
+A `TS005` line is about one edge of the projection, `<source> -> <target> (<layer>)`, by which the
+reach of selected systems leaves the listed layers (design § 22 R15 (8)): its source is a selected
+system, or a system of a listed layer or without a layer that a selected system reaches, and its
+target has a layer outside the list. Two relationships between the same two systems are one edge
+and one finding. The line names the number of selected systems whose reach takes the edge (each
+that is the source or reaches it), and one witness path: a shortest path from the nearest of them
+to the source, then the edge. An edge from a system of a refused layer is no finding, since every
+system behind it is reached through an edge that is one. A witness path of more than eight nodes
+names its first four and its last four with the number left out between them, `a -> b -> c -> d ->
+(6 more) -> w -> x -> y -> z`, so each line is bounded and the lines of every policy grow at most
+linearly with the relationships: one per cycle (TS003, its members), one per refused edge (TS004),
+one per edge out of the listed layers (TS005). Before, each `TS005` line was one reached system of
+one selected system with its whole path, and a chain of 600 systems gave 86,400 lines, 407 MB. The
+findings, their order and their witness paths do not depend on the order of the declarations. The
+explanation is not printed; it is the reviewed reason of the policy.
 
 ## `topospec validate` and `--strict`
 
@@ -152,8 +168,8 @@ refuses what the forge refuses, in the same step.
 [`../fixtures/negative/upward-build-edge/`](../fixtures/negative/upward-build-edge/) is the b10x
 fixture, byte for byte, with one relationship appended: `b10x:ess` (semantics) `build_depends_on`
 `b10x:slot` (execution). `topospec validate --strict` and `topospec check --strict` each exit 1
-on it with a TS004 finding of `b10x:layer-matrix`, and with three TS005 findings of
-`b10x:foundation-independence`, one for each foundation that reaches `b10x:slot` through the added
-edge: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
+on it with a TS004 finding of `b10x:layer-matrix`, and with one TS005 finding of
+`b10x:foundation-independence` on the added edge, the one edge out of the foundation layers, reached
+from three foundations: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
 (`crates/topospec-cli/tests/negative.rs`, which also holds that the fixture stays b10x plus that
 one edge).
