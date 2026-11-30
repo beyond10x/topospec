@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:audit-once
 kind: story
-status: draft
+status: proposed
 title: 'M2: the ESS mutation audit runs once per change of spec/'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -16,7 +16,9 @@ scope:
   path: crates/topospec-core/tests/spec_review_fixes_adversary.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
-revision: 6
+revision: 7
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T08:31:06Z", actor: "human:operator", revision: 7}
 ---
 ## Outcome
 

@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:approval-records
 kind: story
-status: draft
+status: proposed
 title: 'M4: approvals are typed records and a topology declares who must approve what'
 relations:
 - decomposes: epic:m4-boundary-governance
@@ -35,14 +35,18 @@ scope:
   path: spec/2-model/system.yaml
 - confidence: cited
   path: spec/4-composition/ecosystem.yaml
-revision: 16
+revision: 18
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T08:31:07Z", actor: "human:operator", revision: 18}
 ---
 ## Outcome
 
 An approval is a typed record, and a topology declares which owners must approve which kind of
 decision: an exception, a lifecycle transition (graduation among them) and a change that touches
-more than one system. `topospec validate --strict` and `topospec change validate` refuse a decision
-that lacks a required approval, and an expired exception (TS013, TS015).
+more than one system. `topospec validate --strict` refuses an exception that lacks a required
+approval or has expired (TS015), and `topospec change validate` refuses a relocation that lacks its
+required approval (TS013). For graduation and changes touching several systems the record and the
+rule name the subject kind; their refusal comes with those operations in M7.
 
 ## Context
 
