@@ -2,11 +2,13 @@
 format: aep.planning-md/3
 id: review-result:adversary-approval-records
 kind: review-result
-status: active
+status: archived
 title: 'Adversary, story approval-records: needs change'
 relations:
 - reviews: story:approval-records
-revision: 1
+revision: 2
+transitions:
+- {from: "active", to: "archived", at: "2026-11-30T12:18:02Z", actor: "human:operator", revision: 2}
 ---
 # Adversary, story approval-records: needs change
 

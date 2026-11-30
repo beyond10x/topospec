@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:approval-records
 kind: story
-status: active
+status: implemented
 title: 'M4: approvals are typed records and a topology declares who must approve what'
 relations:
 - decomposes: epic:m4-boundary-governance
@@ -62,10 +62,11 @@ scope:
   path: spec/scenarios
 - confidence: cited
   path: website/getting-started
-revision: 26
+revision: 27
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:31:07Z", actor: "human:operator", revision: 18}
 - {from: "proposed", to: "active", at: "2026-11-30T10:53:28Z", actor: "human:operator", revision: 26}
+- {from: "active", to: "implemented", at: "2026-11-30T12:18:01Z", actor: "human:operator", revision: 27, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 

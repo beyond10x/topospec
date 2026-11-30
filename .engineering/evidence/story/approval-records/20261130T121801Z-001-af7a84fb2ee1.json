@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T12:18:01Z",
+  "actor": "human:operator",
+  "artifact": "story:approval-records",
+  "kind": "story",
+  "revision": 26,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fix/approval-records merged at d1d9337",
+    "review": "review-result:adversary-approval-records",
+    "outcome": "fixed"
+  }
+}
