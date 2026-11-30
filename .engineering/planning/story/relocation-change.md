@@ -8,6 +8,7 @@ relations:
 - decomposes: epic:m1-inventory
 - serves: vision:topospec
 - depends_on: story:slice-fixture
+- depends_on: story:spec-review-fixes
 scope:
 - confidence: cited
   path: crates/topospec-cli/src/cmd/change.rs
@@ -17,7 +18,9 @@ scope:
   path: crates/topospec-core/tests/change.rs
 - confidence: cited
   path: fixtures/change
-revision: 4
+- confidence: cited
+  path: spec
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
 ---
@@ -35,7 +38,7 @@ does not alter dependency identity.
 
 - Files: `crates/topospec-core/src/change.rs`, `crates/topospec-cli/src/cmd/change.rs`,
   `crates/topospec-core/tests/change.rs`, `fixtures/change/`.
-- The `relocate` operation of the Change noun: system, from-locator, to-locator, base digest.
+- The `relocate` operation of the Change noun: system, from-locator, to-locator, base digest; specified first as an ESS command `RelocateSystem` in `spec/` (design § 22 R13: each change operation enters `spec/` with the story that implements it).
 - `topospec change validate --spec <file> --file <change>`: applies the change in memory and
   prints the post-state digest and a diff of bindings.
 - Fixtures: `fixtures/change/pass-relocate-weft.yaml` (a relocation of `b10x:weft` to another

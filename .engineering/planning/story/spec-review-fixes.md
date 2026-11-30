@@ -1,0 +1,68 @@
+---
+format: aep.planning-md/3
+id: story:spec-review-fixes
+kind: story
+status: proposed
+title: 'M2: the specification gaps of the design review are fixed and recorded as R13'
+relations:
+- decomposes: epic:m2-semantic-mvp
+- serves: vision:topospec
+- depends_on: story:spec-layers
+scope:
+- confidence: cited
+  path: crates/topospec-core/tests/spec_design.rs
+- confidence: cited
+  path: docs/design/topospec-v0.1.md
+- confidence: cited
+  path: docs/format.md
+- confidence: cited
+  path: spec
+revision: 3
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
+---
+## Epic
+
+Decomposes `epic:m2-semantic-mvp`. Follows `story:spec-layers` (same files).
+
+## Context
+
+ESS hardening technique 8, the design review of `spec/` against design v0.1, recorded as
+`review-result:design-review-spec`: 31 findings, after the review reported a planted defect. This
+story fixes the ones marked NEEDS-CHANGE and records each decision in design § 22 R13.
+
+## Scope
+
+Owner's defaults, taken:
+
+1. Ecosystem membership is the ecosystem qualifier of an ID (`b10x:` in `b10x:weft`, design § 6.2), not
+   `contains` edges; R10 item 4 is superseded.
+2. Relationship: optional `optional` (bool), `scope`, `conditions` (list of feature conditions),
+   `environment` and `version_constraint` (design § 7), beside `status` and `justification`.
+3. System: optional `name`, `owns` and `excludes` (§ 6.4), `roles` and `domains` (secondary kinds and
+   domains, § 6.3), `criticality` (closed: exploratory, supporting, strategic, critical) and `brand`;
+   an `Alias` type `{name, target}` for the aliases the loader already reads.
+4. A `Component` entity `{id, system_id}`, so `contains` and component endpoints resolve (§ 6.1).
+5. `IntroduceSystem` refuses an ID that exists or was retired (§ 6.2, TS001).
+6. Observation: `observed_at` (timestamp), `confidence` (text, § 10.3), `attribution` (closed: exact,
+   ambiguous; § 6.6) and an optional `artifact_digest`.
+7. Contract: `visibility` (closed: public, internal), optional `version_scheme` and
+   `compatibility_policy` (§ 6.5).
+8. Policy: `mode` (closed: report, enforce) and an optional `explanation` (§ 9.1).
+9. Exception: `scope` is a system or a relationship, never a binding, policy or ecosystem (§ 9.4); a
+   `created_revision`.
+10. The ID character set of R11 on the ID types, if ESS can state a pattern; otherwise an ESS-limit
+    note in R13.
+11. ESS scenarios: each lifecycle transition, each wrong-state refusal, and the refused reintroduction.
+12. R6's "change operations": each operation enters `spec/` with the story that implements it
+    (Relocate with `story:relocation-change`); R13 says so. Graduate and Deprecate inputs, a named
+    layer scheme and the base-revision check stay with M7, recorded in R13.
+
+The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does
+not read yet.
+
+## Acceptance
+
+`ess specify validate --path spec` exits 0 with no warning, `ess verify scenarios` (or the ESS
+command that runs a specification's own scenarios) passes, and `aep plan artifact findings
+review-result:design-review-spec` lists no NEEDS-CHANGE finding that R13 does not answer.
