@@ -1,13 +1,18 @@
-//! The performance target of design § 16: `topospec validate` of 1,000 systems and 20,000
-//! relationships within five seconds, as the command runs it: load and resolve, the graph checks
-//! and the policies, the lines of the findings and the digest, both written to a sink. Design
-//! § 22 R5 keeps it out of the test step: the benchmark is ignored there and run by `task slow`
-//! alone, which this module checks against `Taskfile.yml` (design § 22 R28). The bound on the
-//! nesting of flow collections, which keeps the parsers linear, is held here too (R28 (6)).
+//! The benchmark of design § 16: `topospec validate` of 1,000 systems and 20,000 relationships,
+//! as the command runs it: load and resolve, the graph checks and the policies, the lines of the
+//! findings and the digest, both written to a sink. It bounds the work of the run, counted as the
+//! heap allocations and the bytes allocated by the process, against the committed baseline
+//! `load_speed_baseline.json` with its margin; the five seconds of § 16 stay the target and are
+//! printed, not asserted (design § 22 R28 (8)). Design § 22 R5 keeps it out of the test step: the
+//! benchmark is ignored there and run by `task slow` alone, which this module checks against
+//! `Taskfile.yml` (design § 22 R28). The bound on the nesting of flow collections, which keeps the
+//! parsers linear, is held here too (R28 (6)).
 
+use std::alloc::{GlobalAlloc, Layout, System};
 use std::fmt::Write as _;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_yaml_ng::Value as Yaml;
@@ -18,10 +23,165 @@ use topospec_core::policy::{Checked, check};
 
 const SYSTEMS: usize = 1000;
 const RELATIONSHIPS: usize = 20_000;
-/// The bound of design § 16.
-const BOUND: Duration = Duration::from_secs(5);
+/// The target of design § 16, printed beside the wall time of each topology, not asserted.
+const TARGET: Duration = Duration::from_secs(5);
 /// The benchmark's name, as `task slow` selects it.
-const BENCHMARK: &str = "validate_of_1000_systems_and_20000_relationships_ends_within_5_s";
+const BENCHMARK: &str = "the_work_bound_holds_and_fails_on_added_work";
+/// The committed baseline of the work bound, beside this file.
+const BASELINE: &str = include_str!("load_speed_baseline.json");
+
+/// The heap allocations of the process since it started: every call of `alloc`, `alloc_zeroed`
+/// and `realloc` of the global allocator, on every thread.
+static ALLOCATIONS: AtomicU64 = AtomicU64::new(0);
+/// The bytes those calls asked for (the new size of a `realloc`).
+static BYTES: AtomicU64 = AtomicU64::new(0);
+
+/// The global allocator of this test binary: the system allocator, counting each allocation and
+/// its bytes in [`ALLOCATIONS`] and [`BYTES`]. The core crate forbids unsafe code; this is the
+/// test crate's own (design § 22 R28 (8)).
+struct Counting;
+
+fn count(bytes: usize) {
+    ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+    BYTES.fetch_add(bytes as u64, Ordering::Relaxed);
+}
+
+// SAFETY: every call is passed on unchanged to `System`, which upholds the contract of
+// `GlobalAlloc`; the counting touches two atomics and allocates nothing.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count(layout.size());
+        // SAFETY: the caller's contract for `alloc`, passed on.
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        count(layout.size());
+        // SAFETY: the caller's contract for `alloc_zeroed`, passed on.
+        unsafe { System.alloc_zeroed(layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        count(new_size);
+        // SAFETY: the caller's contract for `realloc`, passed on.
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: the caller's contract for `dealloc`, passed on.
+        unsafe { System.dealloc(ptr, layout) }
+    }
+}
+
+#[global_allocator]
+static COUNTING: Counting = Counting;
+
+/// The work counted over a stretch of the run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+struct Work {
+    allocations: u64,
+    bytes: u64,
+}
+
+impl Work {
+    fn now() -> Work {
+        Work {
+            allocations: ALLOCATIONS.load(Ordering::Relaxed),
+            bytes: BYTES.load(Ordering::Relaxed),
+        }
+    }
+
+    fn since(self, start: Work) -> Work {
+        Work {
+            allocations: self.allocations - start.allocations,
+            bytes: self.bytes - start.bytes,
+        }
+    }
+
+    fn add(self, other: Work) -> Work {
+        Work {
+            allocations: self.allocations + other.allocations,
+            bytes: self.bytes + other.bytes,
+        }
+    }
+}
+
+/// The CPU time of the process, user and system, of every thread it has run, from
+/// `/proc/self/stat` (fields 14 and 15, in clock ticks of 1/100 s, the `USER_HZ` of Linux); `None`
+/// where that file cannot be read.
+fn cpu_time() -> Option<Duration> {
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+    let fields: Vec<&str> = stat[stat.rfind(')')? + 1..].split_whitespace().collect();
+    let ticks = fields.get(11)?.parse::<u64>().ok()? + fields.get(12)?.parse::<u64>().ok()?;
+    Some(Duration::from_millis(ticks * 10))
+}
+
+/// One phase of a measured run: its wall time, the CPU time of the process and the work counted.
+#[derive(Debug, Clone, Copy)]
+struct Phase {
+    name: &'static str,
+    wall: Duration,
+    cpu: Option<Duration>,
+    work: Work,
+}
+
+/// Measures the phases of one run, each with [`Meter::phase`].
+#[derive(Default)]
+struct Meter {
+    phases: Vec<Phase>,
+}
+
+impl Meter {
+    fn phase<T>(&mut self, name: &'static str, run: impl FnOnce() -> T) -> T {
+        let cpu = cpu_time();
+        let work = Work::now();
+        let started = Instant::now();
+        let out = run();
+        let wall = started.elapsed();
+        let work = Work::now().since(work);
+        let cpu = cpu
+            .zip(cpu_time())
+            .map(|(from, to)| to.saturating_sub(from));
+        self.phases.push(Phase {
+            name,
+            wall,
+            cpu,
+            work,
+        });
+        out
+    }
+
+    fn wall(&self) -> Duration {
+        self.phases.iter().map(|p| p.wall).sum()
+    }
+
+    fn work(&self) -> Work {
+        self.phases
+            .iter()
+            .fold(Work::default(), |sum, p| sum.add(p.work))
+    }
+
+    fn print(&self, name: &str) {
+        let cpu: Option<Duration> = self.phases.iter().map(|p| p.cpu).sum();
+        let total = Phase {
+            name: "total",
+            wall: self.wall(),
+            cpu,
+            work: self.work(),
+        };
+        for p in self.phases.iter().chain([&total]) {
+            eprintln!(
+                "load-speed {name}: {:<16} {:>8.3} s wall, {:>8} s CPU, {:>10} allocations, {:>12} bytes",
+                p.name,
+                p.wall.as_secs_f64(),
+                p.cpu
+                    .map_or("n/a".to_string(), |c| format!("{:.2}", c.as_secs_f64())),
+                p.work.allocations,
+                p.work.bytes,
+            );
+        }
+    }
+}
 
 /// The layer of system `i`: the systems are ordered from the highest layer to the lowest, 200 to
 /// a layer, so every edge from a system to one after it points to the same or a lower layer.
@@ -150,9 +310,8 @@ const POLICIES: [(&str, &str); 3] = [
     ),
 ];
 
-/// What one timed run of [`validate_as_the_command_does`] found.
+/// What one measured run of [`validate_as_the_command_does`] found.
 struct Run {
-    phases: Vec<(&'static str, Duration)>,
     checked: Checked,
     failed: bool,
     systems: usize,
@@ -165,39 +324,210 @@ struct Run {
 /// (`crates/topospec-cli/src/cmd/validate.rs`, held by
 /// [`the_benchmark_runs_what_the_validate_command_runs`]): `load_and_resolve_file`, `check`,
 /// `failed`, the lines written, then the digest written, the two outputs to a sink in place of
-/// stderr and stdout. Each phase is timed.
-fn validate_as_the_command_does(spec: &Path) -> Run {
+/// stderr and stdout. Each phase is measured by `meter`.
+fn validate_as_the_command_does(spec: &Path, meter: &mut Meter) -> Run {
     let mut sink = std::io::sink();
-    let mut phases = Vec::new();
-    let started = Instant::now();
-    let resolved = load_and_resolve_file(spec).unwrap_or_else(|d| panic!("load: {d:?}"));
-    phases.push(("load and resolve", started.elapsed()));
+    let resolved = meter.phase("load and resolve", || {
+        load_and_resolve_file(spec).unwrap_or_else(|d| panic!("load: {d:?}"))
+    });
 
-    let started = Instant::now();
-    let checked = check(&resolved, &LocalPredicates);
-    let failed = checked.failed(true);
-    phases.push(("checks", started.elapsed()));
+    let (checked, failed) = meter.phase("checks", || {
+        let checked = check(&resolved, &LocalPredicates);
+        let failed = checked.failed(true);
+        (checked, failed)
+    });
 
-    let started = Instant::now();
-    let lines = checked.lines();
-    sink.write_all(lines.as_bytes()).expect("the sink");
-    sink.flush().expect("the sink");
-    phases.push(("lines", started.elapsed()));
+    let lines = meter.phase("lines", || {
+        let lines = checked.lines();
+        sink.write_all(lines.as_bytes()).expect("the sink");
+        sink.flush().expect("the sink");
+        lines
+    });
 
-    let started = Instant::now();
-    let digest = resolved.topology.digest();
-    writeln!(sink, "{digest}").expect("the sink");
-    sink.flush().expect("the sink");
-    phases.push(("digest", started.elapsed()));
+    let digest = meter.phase("digest", || {
+        let digest = resolved.topology.digest();
+        writeln!(sink, "{digest}").expect("the sink");
+        sink.flush().expect("the sink");
+        digest
+    });
 
     Run {
-        phases,
         checked,
         failed,
         systems: resolved.topology.systems.len(),
         relationships: resolved.topology.relationships.len(),
         policies: resolved.topology.policies.len(),
         bytes_out: lines.len() + digest.len() + 1,
+    }
+}
+
+/// The work bound of one topology in the committed baseline: the counts it bounds (the largest of
+/// the runs it was measured on), the smallest of those runs, their number and the wall time of
+/// the run the counts were taken from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Entry {
+    work: Work,
+    min: Work,
+    runs: u64,
+    wall_seconds: f64,
+}
+
+/// The committed baseline, `load_speed_baseline.json` (design § 22 R28 (8)).
+#[derive(Debug, Clone, PartialEq)]
+struct Baseline {
+    commit: String,
+    margin_percent: u64,
+    clean: Entry,
+    upward: Entry,
+}
+
+impl Baseline {
+    fn entry(&self, shape: Shape) -> Entry {
+        match shape {
+            Shape::Clean => self.clean,
+            Shape::Upward => self.upward,
+        }
+    }
+}
+
+/// The format of the baseline file.
+const BASELINE_FORMAT: &str = "topospec-load-speed-baseline/1";
+
+/// Reads a baseline and refuses one that cannot bound a run: another format, no commit (7 to 40
+/// hexadecimal digits), a margin outside 1 to 10 %, a topology missing, measured on fewer than
+/// five runs, with counts under the smallest run, a spread of the runs wider than the margin, or
+/// measured on a run whose wall time is not within the 5 s of design § 16.
+fn read_baseline(text: &str) -> Result<Baseline, String> {
+    let json: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| format!("not JSON: {e}"))?;
+    if json["format"] != BASELINE_FORMAT {
+        return Err(format!(
+            "format is not {BASELINE_FORMAT}: {}",
+            json["format"]
+        ));
+    }
+    let commit = json["commit"].as_str().unwrap_or_default().to_string();
+    if !(7..=40).contains(&commit.len()) || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(format!(
+            "no commit of 7 to 40 hexadecimal digits: {commit:?}"
+        ));
+    }
+    let margin_percent = json["margin_percent"].as_u64().unwrap_or_default();
+    if !(1..=10).contains(&margin_percent) {
+        return Err(format!(
+            "margin_percent is not 1 to 10: {}",
+            json["margin_percent"]
+        ));
+    }
+    let entry = |shape: Shape| -> Result<Entry, String> {
+        let at = &json["topologies"][shape.name()];
+        let count = |key: &str| {
+            at[key]
+                .as_u64()
+                .ok_or_else(|| format!("{}: no count {key}", shape.name()))
+        };
+        let entry = Entry {
+            work: Work {
+                allocations: count("allocations")?,
+                bytes: count("bytes")?,
+            },
+            min: Work {
+                allocations: count("allocations_min")?,
+                bytes: count("bytes_min")?,
+            },
+            runs: count("runs")?,
+            wall_seconds: at["wall_seconds"]
+                .as_f64()
+                .ok_or_else(|| format!("{}: no wall_seconds", shape.name()))?,
+        };
+        let name = shape.name();
+        if entry.runs < 5 {
+            return Err(format!(
+                "{name}: measured on {} runs, not at least 5",
+                entry.runs
+            ));
+        }
+        if entry.min.allocations > entry.work.allocations || entry.min.bytes > entry.work.bytes {
+            return Err(format!("{name}: the counts are under the smallest run"));
+        }
+        let spread = over_bound(name, entry.min, margin_percent, entry.work);
+        if !spread.is_empty() {
+            return Err(format!(
+                "{name}: the runs spread wider than the margin: {spread:?}"
+            ));
+        }
+        if !(entry.wall_seconds > 0.0 && entry.wall_seconds < TARGET.as_secs_f64()) {
+            return Err(format!(
+                "{name}: measured on a run of {} s, not within the {TARGET:?} of design § 16",
+                entry.wall_seconds
+            ));
+        }
+        Ok(entry)
+    };
+    Ok(Baseline {
+        commit,
+        margin_percent,
+        clean: entry(Shape::Clean)?,
+        upward: entry(Shape::Upward)?,
+    })
+}
+
+/// The bound of `count` under a margin of `margin_percent`: the count and that share of it.
+fn bound(count: u64, margin_percent: u64) -> u64 {
+    count + count * margin_percent / 100
+}
+
+/// Each count of `measured` above the bound of the same count of `baseline`, one line each.
+fn over_bound(name: &str, baseline: Work, margin_percent: u64, measured: Work) -> Vec<String> {
+    [
+        ("allocations", baseline.allocations, measured.allocations),
+        ("bytes", baseline.bytes, measured.bytes),
+    ]
+    .into_iter()
+    .filter(|(_, base, at)| *at > bound(*base, margin_percent))
+    .map(|(count, base, at)| {
+        format!(
+            "{name}: {at} {count}, over the bound {} (baseline {base}, margin {margin_percent} %)",
+            bound(base, margin_percent)
+        )
+    })
+    .collect()
+}
+
+/// Each count of `measured` below the baseline by more than the margin: a baseline left that far
+/// above the run would let a regression of that size pass, so it is lowered with the change.
+fn under_bound(name: &str, baseline: Work, margin_percent: u64, measured: Work) -> Vec<String> {
+    [
+        ("allocations", baseline.allocations, measured.allocations),
+        ("bytes", baseline.bytes, measured.bytes),
+    ]
+    .into_iter()
+    .filter(|(_, base, at)| bound(*at, margin_percent) < *base)
+    .map(|(count, base, at)| {
+        format!(
+            "{name}: {at} {count}, more than the margin {margin_percent} % under the baseline \
+             {base}: lower the baseline"
+        )
+    })
+    .collect()
+}
+
+/// The work added to a run to show the bound fails on it: three times the margin of each count
+/// of `baseline`, so it lies above the margin even for a run as far under the baseline as
+/// [`under_bound`] lets pass.
+fn added_work(baseline: Work, margin_percent: u64) -> Work {
+    Work {
+        allocations: baseline.allocations * 3 * margin_percent / 100 + 1,
+        bytes: baseline.bytes * 3 * margin_percent / 100 + 1,
+    }
+}
+
+/// Allocates `work.allocations` blocks of the same size, at least `work.bytes` together, each
+/// freed at once.
+fn allocate(work: Work) {
+    let size = work.bytes.div_ceil(work.allocations).max(1) as usize;
+    for _ in 0..work.allocations {
+        std::hint::black_box(Vec::<u8>::with_capacity(size));
     }
 }
 
@@ -214,25 +544,68 @@ fn counts(checked: &Checked) -> Vec<(&'static str, usize)> {
     counts.into_iter().collect()
 }
 
-/// Design § 16: the whole of `topospec validate --strict --digest` over 1,000 systems and 20,000
-/// relationships, as the command runs it ([`validate_as_the_command_does`]), within five seconds
+/// The assertions of the benchmark on the findings of each [`Shape`]: the sizes, the exit status
+/// of `--strict`, the findings by code and the TS005 line.
+fn assert_findings(shape: Shape, run: &Run) {
+    assert_eq!(run.systems, SYSTEMS);
+    assert_eq!(run.relationships, RELATIONSHIPS);
+    assert_eq!(run.policies, POLICIES.len());
+    match shape {
+        Shape::Clean => {
+            assert!(!run.failed, "the clean topology passes --strict");
+            assert!(counts(&run.checked).is_empty(), "{:?}", run.checked);
+        }
+        Shape::Upward => {
+            assert!(run.failed, "the upward chain fails --strict");
+            assert_eq!(
+                counts(&run.checked),
+                [
+                    ("TS003", 1),
+                    ("TS003 built-in", 1),
+                    ("TS004", 4),
+                    ("TS005", 1)
+                ],
+                "one cycle through every system; the four upward edges between layers; the one \
+                 edge out of the foundation layers"
+            );
+            let ts005 = run.checked.findings.last().expect("the TS005 finding");
+            assert_eq!(
+                ts005.to_string(),
+                "TS005 $.policies[bench:foundation-independence]: bench:s0600 -> bench:s0599 (execution) in the projection of build_depends_on, generated_from is reached from 400 selected systems; the nearest, bench:s0600 (primitives), reaches bench:s0599 through bench:s0600 -> bench:s0599; primitives may reach semantics, primitives"
+            );
+        }
+    }
+}
+
+/// Design § 16 and § 22 R28 (8): the whole of `topospec validate --strict --digest` over 1,000
+/// systems and 20,000 relationships, as the command runs it ([`validate_as_the_command_does`]),
 /// in the test profile the gate builds, once over each [`Shape`]: the clean topology, and the
-/// same systems with the upward chain of 1,000 systems among the relationships. Each phase is
-/// timed and printed. Writing the files is not timed. Run by `task slow` only (design § 22 R5,
-/// R28).
+/// same systems with the upward chain of 1,000 systems among the relationships. On each it holds
+/// the findings ([`assert_findings`]) and bounds the heap allocations and the bytes allocated by
+/// the process over the run, every thread counted, by the topology's committed baseline and its
+/// margin; a run more than the margin under the baseline fails too, the baseline then being stale.
+/// The same run with [`added_work`] in it must exceed the bound in both counts. Each phase prints
+/// its wall time, the CPU time of the process, its allocations and its bytes; the wall time of
+/// each topology is printed against the 5 s target of § 16, not asserted. Writing the files is not
+/// measured. Run by `task slow` only (design § 22 R5, R28), one test to a process under nextest,
+/// so no other test's allocations are counted.
 #[test]
 #[ignore = "the § 16 benchmark runs in `task slow`, not in the test step (design § 22 R5)"]
-fn validate_of_1000_systems_and_20000_relationships_ends_within_5_s() {
-    let mut over = Vec::new();
+fn the_work_bound_holds_and_fails_on_added_work() {
+    let baseline = read_baseline(BASELINE).unwrap_or_else(|e| panic!("the baseline: {e}"));
+    let margin = baseline.margin_percent;
+    let mut failures = Vec::new();
     for shape in [Shape::Clean, Shape::Upward] {
-        let dir =
-            PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("load-speed-{}", shape.name()));
-        let bytes = write_topology(&dir, shape);
-        let run = validate_as_the_command_does(&dir.join("ecosystem.yaml"));
-        let total: Duration = run.phases.iter().map(|(_, time)| *time).sum();
         let name = shape.name();
+        let entry = baseline.entry(shape);
+        let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("load-speed-{name}"));
+        let bytes = write_topology(&dir, shape);
+        let spec = dir.join("ecosystem.yaml");
+
+        let mut meter = Meter::default();
+        let run = validate_as_the_command_does(&spec, &mut meter);
         eprintln!(
-            "load-speed {name}: {} systems, {} relationships, {} policies, {} files, {bytes} bytes in, {} bytes out, findings {:?}, debug assertions {}, the tag pass of each file on a second thread",
+            "load-speed {name}: {} systems, {} relationships, {} policies, {} files, {bytes} bytes in, {} bytes out, findings {:?}, debug assertions {}, the tag pass of each file on a second thread, every thread counted",
             run.systems,
             run.relationships,
             run.policies,
@@ -241,48 +614,180 @@ fn validate_of_1000_systems_and_20000_relationships_ends_within_5_s() {
             counts(&run.checked),
             if cfg!(debug_assertions) { "on" } else { "off" },
         );
-        for (phase, time) in run.phases.iter().chain([&("total", total)]) {
-            eprintln!(
-                "load-speed {name}: {phase:<16} {:>8.3} s",
-                time.as_secs_f64()
-            );
-        }
+        meter.print(name);
+        let wall = meter.wall();
+        eprintln!(
+            "load-speed {name}: wall time {:.3} s, {} the target of {TARGET:?} of design § 16 (printed, not asserted)",
+            wall.as_secs_f64(),
+            if wall < TARGET { "within" } else { "over" },
+        );
+        assert_findings(shape, &run);
+        let work = meter.work();
+        eprintln!(
+            "load-speed {name}: work {} allocations, {} bytes; baseline {} allocations, {} bytes at {}, margin {margin} %, bound {} allocations, {} bytes",
+            work.allocations,
+            work.bytes,
+            entry.work.allocations,
+            entry.work.bytes,
+            baseline.commit,
+            bound(entry.work.allocations, margin),
+            bound(entry.work.bytes, margin),
+        );
+        failures.extend(over_bound(name, entry.work, margin, work));
+        failures.extend(under_bound(name, entry.work, margin, work));
 
-        assert_eq!(run.systems, SYSTEMS);
-        assert_eq!(run.relationships, RELATIONSHIPS);
-        assert_eq!(run.policies, POLICIES.len());
-        match shape {
-            Shape::Clean => {
-                assert!(!run.failed, "the clean topology passes --strict");
-                assert!(counts(&run.checked).is_empty(), "{:?}", run.checked);
-            }
-            Shape::Upward => {
-                assert!(run.failed, "the upward chain fails --strict");
-                assert_eq!(
-                    counts(&run.checked),
-                    [
-                        ("TS003", 1),
-                        ("TS003 built-in", 1),
-                        ("TS004", 4),
-                        ("TS005", 1)
-                    ],
-                    "one cycle through every system; the four upward edges between layers; the \
-                     one edge out of the foundation layers"
-                );
-                let ts005 = run.checked.findings.last().expect("the TS005 finding");
-                assert_eq!(
-                    ts005.to_string(),
-                    "TS005 $.policies[bench:foundation-independence]: bench:s0600 -> bench:s0599 (execution) in the projection of build_depends_on, generated_from is reached from 400 selected systems; the nearest, bench:s0600 (primitives), reaches bench:s0599 through bench:s0600 -> bench:s0599; primitives may reach semantics, primitives"
-                );
-            }
-        }
-        if total >= BOUND {
-            over.push(format!("{name}: {total:?}"));
+        let added = added_work(entry.work, margin);
+        let mut meter = Meter::default();
+        let run = validate_as_the_command_does(&spec, &mut meter);
+        meter.phase("added work", || allocate(added));
+        assert_findings(shape, &run);
+        let with_added = meter.work();
+        let over = over_bound(name, entry.work, margin, with_added);
+        eprintln!(
+            "load-speed {name} with {} allocations and {} bytes added: {} allocations, {} bytes: {over:?}",
+            added.allocations, added.bytes, with_added.allocations, with_added.bytes,
+        );
+        if over.len() != 2 {
+            failures.push(format!(
+                "{name}: the run with {added:?} added exceeds the bound in {} of the two counts: {over:?}",
+                over.len()
+            ));
         }
     }
     assert!(
-        over.is_empty(),
-        "validate of {SYSTEMS} systems and {RELATIONSHIPS} relationships ran over the {BOUND:?} of design § 16: {over:?}"
+        failures.is_empty(),
+        "the work of validate of {SYSTEMS} systems and {RELATIONSHIPS} relationships is not \
+         within the committed baseline (crates/topospec-core/tests/load_speed_baseline.json, \
+         design § 22 R28 (8)): {failures:#?}"
+    );
+}
+
+/// The counting allocator is the global allocator of the test binary and counts the allocations
+/// of every thread of the process, with their bytes.
+#[test]
+fn the_counting_allocator_counts_every_thread() {
+    let start = Work::now();
+    std::thread::spawn(|| std::hint::black_box(Vec::<u8>::with_capacity(1 << 20)))
+        .join()
+        .expect("the thread");
+    let counted = Work::now().since(start);
+    assert!(counted.allocations >= 1, "{counted:?}");
+    assert!(counted.bytes >= 1 << 20, "{counted:?}");
+
+    let start = Work::now();
+    allocate(Work {
+        allocations: 1000,
+        bytes: 10_001,
+    });
+    let counted = Work::now().since(start);
+    assert!(
+        counted.allocations >= 1000 && counted.bytes >= 11_000,
+        "{counted:?}"
+    );
+}
+
+/// The bound fails on each count alone: a run at the bound passes, one more allocation or one
+/// more byte fails and is named; a run more than the margin under the baseline is named; the
+/// added work lies above the bound even from a run at the lower edge.
+#[test]
+fn the_work_bound_fails_on_either_count_over_the_margin() {
+    let base = Work {
+        allocations: 1_000_000,
+        bytes: 80_000_000,
+    };
+    let at = Work {
+        allocations: 1_010_000,
+        bytes: 80_800_000,
+    };
+    assert_eq!(over_bound("t", base, 1, at), Vec::<String>::new());
+    assert_eq!(under_bound("t", base, 1, at), Vec::<String>::new());
+    let more = over_bound(
+        "t",
+        base,
+        1,
+        Work {
+            allocations: at.allocations + 1,
+            ..at
+        },
+    );
+    assert_eq!(
+        more,
+        ["t: 1010001 allocations, over the bound 1010000 (baseline 1000000, margin 1 %)"]
+    );
+    let more = over_bound(
+        "t",
+        base,
+        1,
+        Work {
+            bytes: at.bytes + 1,
+            ..at
+        },
+    );
+    assert_eq!(
+        more,
+        ["t: 80800001 bytes, over the bound 80800000 (baseline 80000000, margin 1 %)"]
+    );
+    let low = Work {
+        allocations: 980_000,
+        bytes: 80_000_000,
+    };
+    assert_eq!(under_bound("t", base, 1, low).len(), 1);
+    let lowest = Work {
+        allocations: 990_100,
+        bytes: 79_207_921,
+    };
+    assert_eq!(under_bound("t", base, 1, lowest), Vec::<String>::new());
+    let added = added_work(base, 1);
+    assert_eq!(over_bound("t", base, 1, lowest.add(added)).len(), 2);
+}
+
+/// The committed baseline bounds both topologies: it reads ([`read_baseline`]), and a baseline
+/// measured on fewer than five runs, on a run over the 5 s, with runs spread wider than its
+/// margin, or without a commit is refused.
+#[test]
+fn the_baseline_bounds_both_topologies_and_a_bad_one_is_refused() {
+    let baseline = read_baseline(BASELINE).unwrap_or_else(|e| panic!("the baseline: {e}"));
+    for shape in [Shape::Clean, Shape::Upward] {
+        let entry = baseline.entry(shape);
+        assert!(
+            entry.work.allocations > 0 && entry.work.bytes > 0,
+            "{entry:?}"
+        );
+    }
+    let json: serde_json::Value = serde_json::from_str(BASELINE).expect("JSON");
+    let refused = |path: &[&str], value: serde_json::Value, why: &str| {
+        let mut bad = json.clone();
+        let mut at = &mut bad;
+        for key in path {
+            at = &mut at[*key];
+        }
+        *at = value;
+        let error = read_baseline(&bad.to_string()).expect_err(why);
+        assert!(error.contains(why), "{error}");
+    };
+    refused(&["format"], "x/1".into(), "format");
+    refused(&["commit"], "".into(), "commit");
+    refused(&["margin_percent"], 0.into(), "margin_percent");
+    refused(&["topologies", "upward", "runs"], 4.into(), "4 runs");
+    refused(
+        &["topologies", "clean", "wall_seconds"],
+        5.0.into(),
+        "not within",
+    );
+    let count = |shape: &str| {
+        json["topologies"][shape]["allocations"]
+            .as_u64()
+            .expect("a count")
+    };
+    refused(
+        &["topologies", "clean", "allocations_min"],
+        (count("clean") / 2).into(),
+        "spread wider",
+    );
+    refused(
+        &["topologies", "upward", "allocations_min"],
+        (count("upward") + 1).into(),
+        "under the smallest",
     );
 }
 

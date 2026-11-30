@@ -1,0 +1,11 @@
+{
+  "format": "topospec-load-speed-baseline/1",
+  "commit": "d1d9337",
+  "toolchain": "1.99.1",
+  "profile": "test, unoptimized, debug assertions on",
+  "margin_percent": 1,
+  "topologies": {
+    "clean": {"allocations": 7210217, "bytes": 545697058, "allocations_min": 7210217, "bytes_min": 545697058, "runs": 6, "wall_seconds": 2.333},
+    "upward": {"allocations": 7211742, "bytes": 556626124, "allocations_min": 7211742, "bytes_min": 556626124, "runs": 6, "wall_seconds": 2.488}
+  }
+}
