@@ -4,6 +4,7 @@
 !docs/format.md
 !docs/kpis.md
 !docs/metaspec-pack.md
+!README.md
 !website/getting-started.md
 !crates/*
 !fixtures/*
