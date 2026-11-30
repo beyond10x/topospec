@@ -11,5 +11,6 @@ pub mod load;
 pub mod model;
 pub mod observe;
 pub mod policy;
+pub mod project;
 pub mod resolve;
 mod yaml_tag;

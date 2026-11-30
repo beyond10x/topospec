@@ -71,7 +71,9 @@ cycles. `runtime_calls` and every other edge type may be cyclic (§ 7).
 topospec graph --spec fixtures/b10x/ecosystem.yaml --view build --format mermaid
 ```
 
-`--spec`, `--view` and `--format` are each required once; `mermaid` is the one format. The command
+`--spec`, `--view` and `--format` are each required once; `mermaid` is the one format of a view.
+`--format parts-links` takes no view and writes the whole topology as parts and links
+([`projection.md`](projection.md)). The command
 loads and resolves the file as `topospec validate` does and prints the projection on stdout; exit
 0, also when the projection has a cycle, since a rendering is no check. Bad arguments, an unknown
 view or format, and a file with findings exit 2; output that cannot be written exits 4.
