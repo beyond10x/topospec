@@ -24,7 +24,7 @@ scope:
   path: crates/topospec-core/tests/resolve.rs
 - confidence: cited
   path: fixtures/validate
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":3}}}
 ---
@@ -57,6 +57,9 @@ ambiguity and cycles. § 12.2 exit codes: 0 pass, 1 enforced violation, 2 invali
   | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
   | `TS-ID-CHARS` | an ID holding `->`, `#` or `?`, which MetaSpec link ids cannot carry (design § 22 R9) |
 
+- Duplicate keys: parse through `serde_yaml_ng::Value` or a derived struct, never straight into a
+  `HashMap` or `BTreeMap`, which keep the last duplicate without an error
+  (`crates/topospec-core/tests/model.rs`, story:workspace-and-gate).
 - Canonical form and its SHA-256 digest (`--digest` prints it); diagnostics sorted canonically.
   The test `reordered_input_same_digest` in `crates/topospec-core/tests/load.rs` holds that
   `pass-reordered.yaml` and `pass-minimal.yaml` (one topology, two orders) give one digest.
