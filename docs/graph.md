@@ -68,9 +68,12 @@ TS003 $.relationships: a cycle in the build projection: demo:alpha, demo:beta, d
 ```
 
 each member named by its label, so a cycle of the system `demo:alpha` and the artifact of the same
-ID reads `artifact demo:alpha, demo:alpha`. Any cycle exits 1, an enforced violation (§ 12.2), with
-nothing on stdout, also with `--digest`. A file with loader or resolver findings exits 2 with those and is not checked for
-cycles. `runtime_calls` and every other edge type may be cyclic (§ 7).
+ID reads `artifact demo:alpha, demo:alpha`. Any cycle exits 1, an enforced violation (§ 12.2).
+With `--digest` the digest is still printed on stdout: it identifies the input, not its verdict, so
+a change to a topology with a cycle can name it as its base (design § 22 R18 (10), which replaces
+the choice of story `build-graph` to print nothing on stdout). A file with loader or resolver
+findings exits 2 with those, prints no digest and is not checked for cycles. `runtime_calls` and
+every other edge type may be cyclic (§ 7).
 
 | fixture | outcome |
 |---|---|

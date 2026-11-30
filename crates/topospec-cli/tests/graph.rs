@@ -100,16 +100,23 @@ fn validate_reports_a_build_cycle_through_a_providers_contract() {
     );
 }
 
+/// Design § 22 R18 (10): the digest identifies the input, not its verdict, so a topology with a
+/// build cycle exits 1 and still prints its digest with `--digest`; a change to it can name it
+/// as its base. This replaces the choice of story `build-graph` to print no digest.
 #[test]
-fn validate_prints_no_digest_for_a_build_cycle() {
-    let output = topospec(&[
-        "validate",
-        "--spec",
-        &fixture("graph/fail-TS003-cycle.yaml"),
-        "--digest",
-    ]);
+fn validate_prints_the_digest_of_a_topology_with_a_build_cycle() {
+    let spec = fixture("graph/fail-TS003-cycle.yaml");
+    let output = topospec(&["validate", "--spec", &spec, "--digest"]);
     assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
-    assert!(output.stdout.is_empty());
+    assert!(stderr(&output).starts_with("TS003 "), "{}", stderr(&output));
+    let digest = topospec_core::load::load_and_resolve_file(std::path::Path::new(&spec))
+        .expect("the fixture resolves")
+        .topology
+        .digest();
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        format!("{digest}\n")
+    );
 }
 
 /// Every `fixtures/graph/pass-*.yaml` validates; every `fail-<code>-<case>.yaml` exits 1 with

@@ -93,11 +93,13 @@ topospec validate --spec fixtures/b10x/ecosystem.yaml --strict
 After the file loads and resolves, `topospec validate` runs the built-in `TS003` check of
 [`graph.md`](graph.md) and every policy, and prints their lines on stderr: the built-in `TS003`
 lines first, in the order of [`graph.md`](graph.md), then the policy findings in the order
-`evaluate` returns them, the order above. The lines are not sorted again as text. It exits 1
-with no digest when there is a built-in `TS003` cycle or an enforced finding: an `error` finding of
-a `mode: enforce` policy, or with `--strict` an `error` finding of any policy. Otherwise it exits 0
-and prints the digest with `--digest`: a finding of a `mode: report` policy is printed and does not
-fail the run (§ 12.2). `--strict` is given at most once.
+`evaluate` returns them, the order above. The lines are not sorted again as text; `topospec change
+validate` prints the lines of a post-state through the same function ([`change.md`](change.md)).
+It exits 1 when there is a built-in `TS003` cycle or an enforced finding: an `error` finding of a
+`mode: enforce` policy, or with `--strict` an `error` finding of any policy. Otherwise it exits 0:
+a finding of a `mode: report` policy is printed and does not fail the run (§ 12.2). With
+`--digest` it prints the digest either way, since the digest identifies the input, not its
+verdict (design § 22 R18 (10)). `--strict` is given at most once.
 
 | fixture | outcome with `--strict` |
 |---|---|

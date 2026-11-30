@@ -160,7 +160,10 @@ have one digest. With system files the canonical form is that of the merged topo
 the content of every file read, and neither the order of `system_files` nor which file declares a
 system changes it. A topology split over files and the same topology in one file have one digest.
 Policies and policy files follow the same rules; a topology without policies has no `policies` key
-in its canonical form ([`policy.md`](policy.md)).
+in its canonical form ([`policy.md`](policy.md)). The digest identifies the input, not its
+verdict: `--digest` prints it whenever the file loads and resolves (no exit-2 finding), also when
+a TS003 cycle or an enforced policy finding makes the run exit 1, so a change to such a topology
+can name it as its base revision ([`change.md`](change.md); design § 22 R18 (10)).
 
 ## Diagnostics
 

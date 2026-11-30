@@ -38,21 +38,28 @@ entities:
       terminal: [Declared]
 
 errors:
+  - name: topospec.change.SameLocator
+    summary: >-
+      The relocation moves the binding to the locator it moves it from, so nothing moved; the
+      CLI refuses such a change file as TS-SCHEMA (§ 22 R18 (1)).
   - name: topospec.change.BindingOfAnotherSystem
     summary: >-
       The binding belongs to another system than the one the relocation names, so nothing
-      moved (§ 6.6).
-  - name: topospec.change.StaleBase
+      moved (§ 6.6); the CLI finds no binding of the named system at the locator, TS002.
+  - name: topospec.change.BindingNotAtFrom
     summary: >-
-      The binding no longer holds the locator the relocation moves it from: the change was
-      written against another revision, so nothing moved (§ 11.2, TS-STALE-BASE).
+      The binding does not hold the locator the relocation moves it from, so nothing moved; the
+      CLI reports a locator no binding of the system holds at the current base as TS002
+      (§ 22 R18 (2)).
 
 # § 11.2 Relocate: change a binding without changing logical identity. The relocation addresses
 # the binding it moves; the system's ID, its other bindings and every edge stay as they are.
 # The base revision is the digest of the topology the change was written against; the Rust
-# checker compares it with the digest of the topology it applies to, and the ESS model holds
-# the part of that rule one binding can decide: the binding still holds the locator the change
-# moves it from. An unknown system needs no refusal here: a binding exists only for a declared
+# checker compares it with the digest of the topology it applies to (TS-STALE-BASE), which the
+# ESS model does not hold. Each refusal here is the one the CLI gives for the same case
+# (§ 22 R18 (8)): a relocation to the locator it moves from first (TS-SCHEMA, refused when the
+# change file is read), then a binding of another system and a binding not at `from` (TS002 at a
+# current base). An unknown system needs no refusal here: a binding exists only for a declared
 # system (BindSystem), so a relocation naming another ID is refused as another system's (§ 22 R18).
 commands:
   - name: topospec.change.RelocateSystem
@@ -71,15 +78,19 @@ commands:
       - name: base_revision
         type: String
     outcomes:
+      - name: same-locator
+        when: from == to
+        error: topospec.change.SameLocator
+        summary: The relocation moves the binding to the locator it moves it from, so nothing moved.
       - name: binding-of-another-system
         when_subject:
           predicate: system_id != input.system_id
         error: topospec.change.BindingOfAnotherSystem
         summary: The binding is another system's, so nothing moved.
-      - name: stale-base
+      - name: not-at-from
         when_subject:
           predicate: locator != input.from
-        error: topospec.change.StaleBase
+        error: topospec.change.BindingNotAtFrom
         summary: The binding is not at the locator the change moves it from, so nothing moved.
       - name: relocated
         updates: topospec.system.Binding
