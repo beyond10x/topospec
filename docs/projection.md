@@ -39,6 +39,10 @@ The document holds no path. The digest identifies the topology, so the bytes do 
 `--spec` names the file (relative, `./`-prefixed or absolute) or on the directory the command runs
 in, and no local path reaches a committed projection.
 
+A policy ([`policy.md`](policy.md)) is neither a part nor a link: the projection draws parts and
+links. The digest is the digest of the whole topology, policies included, so a changed policy
+changes `source.digest` and nothing else.
+
 ### Parts
 
 A part is a mapping: `block`, then for a capability or contract `in`, then the part's fields in

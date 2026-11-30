@@ -308,6 +308,25 @@ fn a_systems_bindings_are_a_field_of_its_part() {
     );
 }
 
+/// A policy is neither a part nor a link: the projection draws the topology's parts and links, and
+/// only its digest, the digest of the whole topology, covers the policies.
+#[test]
+fn policies_are_no_parts_or_links_and_only_the_digest_covers_them() {
+    let resolved = resolved_file("b10x/ecosystem.yaml");
+    assert!(
+        !resolved.topology.policies.is_empty(),
+        "the b10x fixture holds policies"
+    );
+    let mut without = resolved.clone();
+    without.topology.policies.clear();
+    let with = GraphDocument::project(&resolved);
+    let bare = GraphDocument::project(&without);
+    assert_eq!(with.parts, bare.parts);
+    assert_eq!(with.links, bare.links);
+    assert_eq!(with.source.digest, resolved.topology.digest());
+    assert_ne!(with.source.digest, bare.source.digest);
+}
+
 /// The class of `project_adversary`: a link end is a plain ID only when it names a part of its own
 /// endpoint kind (a system end after its aliases); every other end is `<kind> <id>`, which holds a
 /// space and so is the key of no part. Every endpoint kind is tried against the ID of every part
