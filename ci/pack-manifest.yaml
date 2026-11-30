@@ -6,3 +6,7 @@ visibility: public
 blocks:
   path: spec
   strip_prefix: topospec.
+
+kpis:
+  path: kpis/catalogue.yaml
+  fields: { measure: kind, modes: modes }

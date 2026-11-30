@@ -18,6 +18,8 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
 | `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
 | `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
+| `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
+| `kpis/catalogue.yaml` | the KPI catalogue `topospec-kpis/1` that MetaSpec reads through the `kpis` section of `ci/pack-manifest.yaml` |
 | `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1), a MetaSpec pack: one block per domain in a numbered layer directory, `<n>-<layer>/<block>.yaml`, a block referencing only its own or lower layers (design § 22 R13); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
 | `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
 | `fixtures/graph/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the graph checks of `topospec validate` (`docs/graph.md`) |
