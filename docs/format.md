@@ -65,11 +65,16 @@ relationships:                       # optional
 - A relationship's `status` says whether the edge is intended yet: a `proposed` edge does not
   authorize a dependency in strict mode until it is `accepted` (design § 8). Its `justification`
   is text, such as the manifest line that motivates the edge. Both are optional and stay absent
-  when absent.
+  when absent (design § 22 R12; `Relationship` and `RelationshipStatus` in `spec/`).
+- A Cargo package binding has the ID `<system>/package/<package name>` and, as its locator, the
+  URL of its `Cargo.toml` at a pinned commit:
+  `https://github.com/<owner>/<repository>/blob/<commit>/<path>/Cargo.toml` (design § 22 R12).
+  `topospec validate` does not check that the locator exists.
 
 ## System files
 
-An ecosystem file may name system files in `system_files`. A system file holds `schema` (the same
+Design § 22 R12. `system_files` belongs to the authored document, not to the ESS model in
+`spec/`. An ecosystem file may name system files in `system_files`. A system file holds `schema` (the same
 value) and `systems`, nothing else:
 
 ```yaml

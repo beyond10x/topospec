@@ -138,6 +138,14 @@ types:
         The 14 edge types of the relationship algebra (§ 7), a closed set. Every edge runs from
         its source to its target.
 
+  - name: topospec.topology.RelationshipStatus
+    kind: enum
+    variants: [proposed, accepted]
+    naming:
+      summary: >-
+        Whether a declared edge is intended yet (§ 8): a proposed edge does not authorize a
+        dependency in strict mode until it is accepted. A closed set (§ 22 R12).
+
   - name: topospec.topology.CapabilityId
     kind: newtype
     of: String
@@ -336,6 +344,13 @@ entities:
         type: topospec.topology.EndpointRef
       - name: type
         type: topospec.topology.EdgeType
+      - name: status
+        type: Optional<topospec.topology.RelationshipStatus>
+        summary: Proposed or accepted (§ 8); absent where the declaration does not say (§ 22 R12).
+      - name: justification
+        type: Optional<String>
+        summary: >-
+          Why the edge is declared, such as the manifest line that motivates it (§ 7, § 22 R12).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
     # One placeholder state (§ 22 R10).
     lifecycle:
