@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:invalid-edge-in-ci
 kind: story
-status: active
+status: implemented
 title: 'M4: CI rejects a fixture with a deliberate invalid edge and runs the b10x fixture report-only'
 relations:
 - decomposes: epic:m4-boundary-governance
@@ -17,10 +17,11 @@ scope:
   path: crates/topospec-cli/tests/negative.rs
 - confidence: cited
   path: fixtures/negative/upward-build-edge
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":2}}}
 - {from: "proposed", to: "active", at: "2026-11-30T07:14:11Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":2}}}
+- {from: "active", to: "implemented", at: "2026-11-30T08:00:39Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"test_result":2,"review_outcome":3}}}
 ---
 ## Epic
 
