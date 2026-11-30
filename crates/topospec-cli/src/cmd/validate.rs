@@ -2,8 +2,9 @@
 //! declaration file and the system and policy files it names (`docs/format.md`), then runs the
 //! built-in graph check TS003 (`docs/graph.md`) and the policies of the topology
 //! (`docs/policy.md`). Exit 2 with one `<code> <path>: <message>` line per loader or resolver
-//! finding on stderr, sorted. Otherwise every TS003 line and every policy finding is printed on
-//! stderr, sorted: the run exits 1, with no digest, when there is a TS003 cycle or an enforced
+//! finding on stderr, sorted. Otherwise every TS003 line is printed on stderr, then every policy
+//! finding in the order `evaluate` returns them (code, policy ID, message; `docs/policy.md`), not
+//! sorted again as text: the run exits 1, with no digest, when there is a TS003 cycle or an enforced
 //! policy finding (an `error` finding of a `mode: enforce` policy, or of any policy with
 //! `--strict`), and else exits 0, printing the digest with `--digest`, so that a `mode: report`
 //! finding is printed and does not fail the run. Exit 4 when the output cannot be written (design
@@ -67,13 +68,12 @@ pub fn run(args: &[String]) -> ExitCode {
     let cycles = build_cycles(&resolved, &LocalPredicates);
     let findings = evaluate(&resolved, &LocalPredicates);
     let failed = !cycles.is_empty() || findings.iter().any(|f| f.enforced(strict));
-    let mut lines: Vec<String> = cycles
+    let text: String = cycles
         .iter()
         .map(ToString::to_string)
         .chain(findings.iter().map(ToString::to_string))
+        .map(|line| format!("{line}\n"))
         .collect();
-    lines.sort();
-    let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
     if failed {
         return to_stderr(&text, 1);
     }

@@ -103,10 +103,58 @@ impl Policy {
 
     /// Whether the selector selects a system of `layer`.
     fn selects(&self, layer: Layer) -> bool {
-        self.select
-            .source_layers
+        self.select.selects(layer)
+    }
+}
+
+impl Selector {
+    /// Whether the selector selects a system of `layer`.
+    fn selects(&self, layer: Layer) -> bool {
+        self.source_layers
             .as_ref()
             .is_none_or(|layers| layers.contains(&layer))
+    }
+}
+
+/// Why a policy of `select` and `predicate` can never report, whatever the topology: the field
+/// under `assert` that makes it so and the message (`docs/policy.md` § A policy that can never
+/// report). The loader refuses such a policy. An empty `source_layers`, an empty `edge_types` and
+/// a matrix without a row are refused as empty lists before this is asked.
+pub(crate) fn never_reports(
+    select: &Selector,
+    predicate: &Predicate,
+) -> Option<(&'static str, String)> {
+    const EVERY: &str = "allows every layer to each selected layer, so the policy can never report";
+    let full = |row: &[Layer]| Layer::ALL.iter().all(|layer| row.contains(layer));
+    match predicate {
+        Predicate::Graph(_) => None,
+        Predicate::TargetLayers(TargetLayers::List(row)) => {
+            full(row).then(|| ("target_layers", EVERY.to_string()))
+        }
+        Predicate::TargetLayers(TargetLayers::Matrix(rows)) => {
+            let selected: Vec<Layer> = Layer::ALL
+                .iter()
+                .copied()
+                .filter(|layer| select.selects(*layer))
+                .collect();
+            let judged: Vec<&Vec<Layer>> = selected.iter().filter_map(|l| rows.get(l)).collect();
+            if judged.is_empty() {
+                Some((
+                    "target_layers",
+                    format!(
+                        "has no row for a selected layer ({}), so the policy can never report",
+                        names(&selected, ", ")
+                    ),
+                ))
+            } else if judged.iter().all(|row| full(row)) {
+                Some(("target_layers", EVERY.to_string()))
+            } else {
+                None
+            }
+        }
+        Predicate::ReachableLayers(row) => {
+            full(row).then(|| ("reachable_layers", EVERY.to_string()))
+        }
     }
 }
 
@@ -231,22 +279,31 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                 }
             }
             Predicate::ReachableLayers(reachable) => {
-                for (&start, &from) in &layers {
-                    if !policy.selects(from) {
-                        continue;
-                    }
-                    for path in predicates.reachable(&graph, start) {
-                        let reached = path.last().expect("a path ends at the node reached");
-                        let Some(&to) = layers.get(reached.as_str()) else {
+                let node_layers: Vec<Option<Layer>> = graph
+                    .nodes()
+                    .map(|node| layers.get(node).copied())
+                    .collect();
+                let starts: Vec<usize> = layers
+                    .iter()
+                    .filter(|(_, layer)| policy.selects(**layer))
+                    .map(|(id, _)| graph.position(id).expect("a system is a node"))
+                    .collect();
+                for tree in predicates.reachable(&graph, &starts) {
+                    let start = graph.label(tree.start);
+                    let from = node_layers[tree.start].expect("a selected system has a layer");
+                    for &(node, _) in &tree.reached {
+                        let Some(to) = node_layers[node] else {
                             continue;
                         };
                         if reachable.contains(&to) {
                             continue;
                         }
+                        let path = tree.path(&graph, node).expect("the node is reached");
                         found(
                             TS005,
                             format!(
-                                "{start} ({from}) reaches {reached} ({to}) in the projection of {types} through {}; {from} may reach {}",
+                                "{start} ({from}) reaches {} ({to}) in the projection of {types} through {}; {from} may reach {}",
+                                graph.label(node),
                                 path.join(" -> "),
                                 allowed(reachable)
                             ),

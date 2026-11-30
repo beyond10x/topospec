@@ -12,6 +12,7 @@ mod model;
 mod no_network;
 mod observe;
 mod policy;
+mod policy_adversary;
 mod project;
 mod project_adversary;
 mod resolve;

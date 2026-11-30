@@ -28,9 +28,9 @@ every rule of `system_files` in [`format.md`](format.md): relative paths of plai
 ecosystem file's directory (`TS-FILE` otherwise), each name once across both lists, at most 1,024
 policy files, each file within 16 MiB and all files read within 64 MiB together
 (`TS-INPUT-SIZE`), and text that is not read from a file names none. A finding in a policy file
-has the path `$.policy_files[<name>]` in place of `$`. A malformed policy is `TS-SCHEMA`; a policy
-ID declared twice, or also declared as another ID, is `TS001`, and one outside the ID characters
-is `TS-ID-CHARS`.
+has the path `$.policy_files[<name>]` in place of `$`. A malformed policy is `TS-SCHEMA`, and so is
+a policy that can never report (below); a policy ID declared twice, or also declared as another
+ID, is `TS001`, and one outside the ID characters is `TS-ID-CHARS`.
 
 The canonical form holds the policies sorted by ID, each list of edge types and layers sorted in
 declaration order of its closed set, each value once, and `source_layer` written as
@@ -62,8 +62,18 @@ one or more edges, so a foundation that reaches a consumer through a system outs
 scheme, which `target_layers` cannot judge, is found. All predicates are evaluated through the
 trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations` and `reachable`.
 
-Each finding is one line, `<code> $.policies[<policy ID>]: <message>`, sorted by code, policy and
-message:
+`reachable` takes every selected system of a policy at once and builds the adjacency of the
+projection once for them. It returns one breadth-first tree per start: each node the start
+reaches by one or more edges, in byte order, with its parent, the node before it on a shortest
+path. `evaluate` reads the witness path of a `TS005` line from that tree, and only for a reached
+system that is a finding, so a policy that holds costs one breadth-first search per selected
+system and no path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
+5 s in the test profile, both over a chain of 999 edges and over 20,000 edges from each system to
+ones after it (`crates/topospec-core/tests/policy_adversary.rs`, `tests/policy.rs`).
+
+Each finding is one line, `<code> $.policies[<policy ID>]: <message>`, sorted by code, then
+policy ID, then message, each compared byte by byte as a value of its own, so `demo:p` comes
+before `demo:p-x`:
 
 ```text
 TS003 $.policies[demo:lineage]: a cycle in the projection of supersedes: demo:engine, demo:kernel
@@ -81,7 +91,9 @@ topospec validate --spec fixtures/b10x/ecosystem.yaml --strict
 ```
 
 After the file loads and resolves, `topospec validate` runs the built-in `TS003` check of
-[`graph.md`](graph.md) and every policy, and prints all their lines on stderr, sorted. It exits 1
+[`graph.md`](graph.md) and every policy, and prints their lines on stderr: the built-in `TS003`
+lines first, in the order of [`graph.md`](graph.md), then the policy findings in the order
+`evaluate` returns them, the order above. The lines are not sorted again as text. It exits 1
 with no digest when there is a built-in `TS003` cycle or an enforced finding: an `error` finding of
 a `mode: enforce` policy, or with `--strict` an `error` finding of any policy. Otherwise it exits 0
 and prints the digest with `--digest`: a finding of a `mode: report` policy is printed and does not
@@ -93,6 +105,30 @@ fail the run (§ 12.2). `--strict` is given at most once.
 | `pass-realizes-then-runtime.yaml` | a foundation that realizes a protocol whose server calls a consumer; exit 0 |
 | `fail-TS004-upward.yaml` | a primitives system builds on an execution system's contract; exit 1 |
 | `fail-TS005-foundation.yaml` | a foundation reaches a composition system through a tool outside the scheme; exit 1 |
+| `fail-TS-SCHEMA-empty-source-layers.yaml` | `source_layers: []`; exit 2 |
+| `fail-TS-SCHEMA-empty-matrix.yaml` | `target_layers: {}`; exit 2 |
+| `fail-TS-SCHEMA-no-selected-row.yaml` | a matrix without a row for the selected layer; exit 2 |
+| `fail-TS-SCHEMA-every-target-layer.yaml` | `target_layers` lists every layer; exit 2 |
+| `fail-TS-SCHEMA-every-reachable-layer.yaml` | `reachable_layers` lists every layer; exit 2 |
+
+## A policy that can never report
+
+A policy whose declaration alone keeps it from ever reporting is refused when the file loads,
+`TS-SCHEMA` ([`format.md`](format.md)), and the run exits 2 before any policy is evaluated:
+
+| declaration | path | message |
+|---|---|---|
+| `source_layers: []`, no system selected | `select.source_layers` | `must not be empty` |
+| `target_layers: {}`, a matrix without a row | `assert.target_layers` | `must not be empty` |
+| a matrix without a row for any selected layer | `assert.target_layers` | `has no row for a selected layer (<layers>), so the policy can never report` |
+| `target_layers` that allows every layer to each selected layer: a list of all five, or a full row for each selected layer that has one | `assert.target_layers` | `allows every layer to each selected layer, so the policy can never report` |
+| `reachable_layers` of all five layers | `assert.reachable_layers` | `allows every layer to each selected layer, so the policy can never report` |
+
+An empty `edge_types` is refused the same way (`must not be empty`), and `graph: acyclic` with
+`source_layers` is refused as above. A policy that can report on some topology stays valid even
+when the topology it is in has no system to judge: `target_layers: []` and `reachable_layers: []`
+refuse every layered target, and a matrix row for a layer that is not selected is not judged
+but does not make the policy refused.
 
 ## The b10x policies
 

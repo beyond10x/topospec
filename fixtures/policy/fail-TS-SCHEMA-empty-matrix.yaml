@@ -1,0 +1,20 @@
+# TS-SCHEMA: a target_layers mapping without a row judges no edge, so the policy can never
+# report (docs/policy.md). The loader refuses it and the run exits 2.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+policies:
+  - id: demo:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert: {target_layers: {}}
+    severity: error
+    mode: report
+    explanation: A system builds on its own layer or a lower one.
