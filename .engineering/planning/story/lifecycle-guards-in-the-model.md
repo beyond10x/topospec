@@ -1,0 +1,57 @@
+---
+format: aep.planning-md/3
+id: story:lifecycle-guards-in-the-model
+kind: story
+status: draft
+title: The ESS model refuses what the CLI refuses about the declared lifecycle
+relations:
+- serves: vision:topospec
+- depends_on: story:declared-lifecycle
+- decomposes: epic:m2-semantic-mvp
+- depends_on: story:audit-in-parts
+- depends_on: story:approval-records
+scope:
+- confidence: cited
+  path: crates/topospec-core/tests/fixtures
+- confidence: cited
+  path: crates/topospec-core/tests/mutation_audit.rs
+- confidence: cited
+  path: docs/design/topospec-v0.1.md
+- confidence: cited
+  path: spec/4-composition/ecosystem.yaml
+- confidence: cited
+  path: spec/ess-inputs.yaml
+- confidence: cited
+  path: spec/scenarios
+revision: 4
+---
+## Outcome
+
+The ESS model of the declared lifecycle refuses what today only the CLI refuses: leaving a terminal
+declared state, a transition whose `from` is not the system's state, and a lifecycle of another
+ecosystem than the system's (design § 22 R30 (6) (b), (d), (f)), with synthesized examples for every outcome of the commands
+that hold them and of `AssessSystem` (R30 (6) (e)).
+
+## Context
+
+R30 (6) records what ESS 0.99.22 could not express or synthesize. The ESS maintainers took the four
+limits on 2026-11-30: synthesis beside a row-set guard (their draft story
+`every-branch-of-a-command-with-a-row-set-guard-beside-an-identity-read-of-the-input-is-witnessed`,
+which also covers the `defined(subject.field)` cost: on a 0.99.25 build the audit went 59.8 s to
+65.2 s with the terminal guard); reading an ID's qualifier (their active story
+`a-text-is-split-at-a-separator-and-its-parts-are-read`); a lifecycle declared as data stays checked
+by guards over its declaration, by their design. This story waits for the ESS release that ships the
+first two.
+
+## Scope
+
+- `spec/4-composition/ecosystem.yaml`: the three guards and their scenarios; `spec/ess-inputs.yaml`
+  raised to the ESS release that ships them.
+- The regenerated mutation audit, in the per-group form of `story:audit-in-parts`, which holds each
+  group within the 60 s bound; this story runs after it and after `story:approval-records`, which
+  also edits `spec/4-composition/ecosystem.yaml` and `spec/ess-inputs.yaml`.
+- `docs/design/topospec-v0.1.md`: R30 (6) items closed or kept.
+
+## Acceptance
+
+With `spec/ess-inputs.yaml` requiring the ESS release that ships the two ESS stories named in Context, the scenarios of the three refusals pass with a synthesized example for every outcome of `EnterDeclaredState`, `TakeDeclaredTransition` and `AssessSystem`, where at b49093e the three refusals are held by the CLI only.
