@@ -11,6 +11,7 @@ mod kpis_adversary;
 mod layout;
 mod load;
 mod load_adversary;
+mod load_speed;
 mod model;
 mod no_network;
 mod observe;

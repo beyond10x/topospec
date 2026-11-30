@@ -144,3 +144,11 @@ tasks:
             echo "test: no $junit"
           fi
           exit "$status"
+
+  slow:
+    desc: >-
+      The slow lane, never run by task check (design § 22 R5, R28), one step after another: the
+      benchmark of design § 16, validate of 1,000 systems and 20,000 relationships within 5 s in the
+      test profile, printing the time of each phase (crates/topospec-core/tests/load_speed.rs).
+    cmds:
+      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture -E 'test(=load_speed::validate_of_1000_systems_and_20000_relationships_ends_within_5_s)'

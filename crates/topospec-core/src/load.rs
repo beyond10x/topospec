@@ -423,9 +423,19 @@ fn parse_str(text: &str) -> Result<Node, Vec<Diagnostic>> {
         return Err(too_large());
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let node: Node = serde_yaml_ng::from_str(text)
-        .map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
-    match crate::yaml_tag::first_tag(text) {
+    // The tag pass reads the text on its own thread while the first parser reads it here: the
+    // two passes share nothing, each costs about as much as the other, and the first parser's
+    // finding still comes first (design § 16, § 22 R28).
+    let (node, tag) = std::thread::scope(|scope| {
+        let tag = scope.spawn(|| crate::yaml_tag::first_tag(text));
+        let node = serde_yaml_ng::from_str::<Node>(text);
+        let tag = tag
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        (node, tag)
+    });
+    let node = node.map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
+    match tag {
         Ok(None) => {}
         Ok(Some(tag)) => {
             return Err(vec![Diagnostic::new(
@@ -1359,22 +1369,28 @@ fn change_node(node: &Node) -> Result<Change, Vec<Diagnostic>> {
 /// Puts every list in canonical order: by ID (an alias by name, then target), and by the
 /// canonical form of the item where two items share a key.
 fn canonicalize(topology: &mut Topology) {
-    fn key<T: serde::Serialize>(id: &str, item: &T) -> (String, String) {
-        (
-            id.to_string(),
-            serde_json::to_string(item).expect("an item serializes"),
-        )
+    /// Sorts `items` by `id`, then each run of items with one ID by their canonical form (JSON).
+    /// The canonical form is written only for such a run, not for every item (design § 16).
+    fn sort<T: serde::Serialize>(items: &mut [T], id: impl Fn(&T) -> &str) {
+        items.sort_by(|a, b| id(a).cmp(id(b)));
+        for run in items.chunk_by_mut(|a, b| id(a) == id(b)) {
+            if run.len() > 1 {
+                run.sort_by_cached_key(|item| {
+                    serde_json::to_string(item).expect("an item serializes")
+                });
+            }
+        }
     }
     for system in &mut topology.systems {
-        system.bindings.sort_by_cached_key(|b| key(&b.id, b));
-        system.capabilities.sort_by_cached_key(|c| key(&c.id, c));
-        system.contracts.sort_by_cached_key(|c| key(&c.id, c));
+        sort(&mut system.bindings, |b| &b.id);
+        sort(&mut system.capabilities, |c| &c.id);
+        sort(&mut system.contracts, |c| &c.id);
     }
-    topology.systems.sort_by_cached_key(|s| key(&s.id, s));
-    topology.aliases.sort_by_cached_key(|a| key(&a.name, a));
-    topology.relationships.sort_by_cached_key(|r| key(&r.id, r));
+    sort(&mut topology.systems, |s| &s.id);
+    sort(&mut topology.aliases, |a| &a.name);
+    sort(&mut topology.relationships, |r| &r.id);
     for policy in &mut topology.policies {
         policy.canonicalize();
     }
-    topology.policies.sort_by_cached_key(|p| key(&p.id, p));
+    sort(&mut topology.policies, |p| &p.id);
 }
