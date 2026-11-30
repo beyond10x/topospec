@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:relocation-change
 kind: story
-status: proposed
+status: active
 title: 'M1: a relocation-only change validates and keeps every system identity and edge'
 relations:
 - decomposes: epic:m1-inventory
@@ -20,9 +20,10 @@ scope:
   path: fixtures/change
 - confidence: cited
   path: spec
-revision: 8
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
+- {from: "proposed", to: "active", at: "2026-11-30T04:50:52Z", actor: "human:operator", revision: 9, decided_on: {"recorded":{"review_outcome":14}}}
 ---
 ## Epic
 

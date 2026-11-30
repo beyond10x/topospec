@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:spec-review-fixes
 kind: story
-status: active
+status: implemented
 title: 'M2: the specification gaps of the design review are fixed and recorded as R14'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -19,10 +19,11 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 10
+revision: 11
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T04:12:44Z", actor: "human:operator", revision: 10, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T04:50:51Z", actor: "human:operator", revision: 11, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 
