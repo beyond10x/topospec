@@ -33,8 +33,8 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
-| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), fmt, clippy and the tests (120 s step, 60 s per test) |
+| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff.sh` compares `spec/` with a baseline and reads `spec/acknowledgements.yaml` (design § 22 R20, tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 
