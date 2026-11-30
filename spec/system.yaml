@@ -10,4 +10,12 @@ summary: >-
   here (design § 22 R6, R7).
 
 domains:
-  - topospec.topology
+  - topospec.shared
+  - topospec.policy
+  - topospec.system
+  - topospec.capability
+  - topospec.contract
+  - topospec.ecosystem
+  - topospec.relationship
+  - topospec.observation
+  - topospec.change

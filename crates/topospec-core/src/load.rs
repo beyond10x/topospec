@@ -3,10 +3,11 @@
 //! The authored form is YAML (`docs/format.md`). The text is parsed into a tree that keeps every
 //! mapping entry, so a key given twice is found (`TS-DUPLICATE-KEY`) rather than silently
 //! dropped; the tree is then read field by field (`TS-SCHEMA`) into a [`Topology`] in canonical
-//! order. An ecosystem file read from disk ([`load_file`]) may name system files: relative paths
-//! of plain names under its own directory, each read with the same bound and merged into one
-//! topology (`TS-FILE` for a path that leaves the directory or a file that cannot be read). File
-//! reading happens here and nowhere else in the core; it is local, never over a network.
+//! order. An ecosystem file read from disk ([`load_file`]) may name system files and policy
+//! files: relative paths of plain names under its own directory, each read with the same bound and
+//! merged into one topology (`TS-FILE` for a path that leaves the directory or a file that cannot
+//! be read). File reading happens here and nowhere else in the core; it is local, never over a
+//! network.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,18 +17,48 @@ use std::path::Path;
 
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
+use crate::change::{Change, Operation, Relocation};
 use crate::model::{
     Alias, Binding, BindingKind, Capability, Code, Contract, ContractKind, Diagnostic, Ecosystem,
     EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
     SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
 };
-use crate::resolve::{Resolved, resolve};
+use crate::policy::{
+    GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
+};
+use crate::resolve::{Resolved, is_id, resolve};
 
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 
-/// The most system files one ecosystem file names (design § 22 R12).
+/// The most system files one ecosystem file names (design § 22 R12), and the most policy files.
 pub const MAX_SYSTEM_FILES: usize = 1024;
+
+/// What a file an ecosystem file names declares: systems (`system_files`) or policies
+/// (`policy_files`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FileKind {
+    System,
+    Policy,
+}
+
+impl FileKind {
+    /// The field of the ecosystem file that names such files.
+    fn key(self) -> &'static str {
+        match self {
+            FileKind::System => "system_files",
+            FileKind::Policy => "policy_files",
+        }
+    }
+
+    /// The kind in a message: `a system file`, `a policy file`.
+    fn noun(self) -> &'static str {
+        match self {
+            FileKind::System => "system",
+            FileKind::Policy => "policy",
+        }
+    }
+}
 
 /// The most bytes read from all files together, the ecosystem file included (64 MiB, design
 /// § 22 R12).
@@ -72,36 +103,43 @@ pub fn load_and_resolve_file(path: &Path) -> Result<Resolved, Vec<Diagnostic>> {
     resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))
 }
 
-/// The system file each system came from, by system ID, as its path in findings
-/// (`$.system_files[<name>]`). Where one ID is declared in several files, the first file by name.
+/// The file each system and each policy came from, by ID, as its path in findings
+/// (`$.system_files[<name>]`, `$.policy_files[<name>]`). Where one ID is declared in several
+/// files, the first file by name.
 #[derive(Debug, Default)]
 struct Origins {
     systems: BTreeMap<String, String>,
+    policies: BTreeMap<String, String>,
 }
 
 impl Origins {
-    /// `diagnostics` with each path under `$.systems[<id>]` of a system from a system file
-    /// rewritten to start at that file, sorted again.
+    /// `diagnostics` with each path under `$.systems[<id>]` of a system from a system file, and
+    /// each path under `$.policies[<id>]` of a policy from a policy file, rewritten to start at
+    /// that file, sorted again.
     fn locate(&self, diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
-        const SYSTEMS: &str = "$.systems[";
         let located = diagnostics.into_iter().map(|d| {
-            let Some(rest) = d.path.strip_prefix(SYSTEMS) else {
-                return d;
-            };
-            let origin = self
-                .systems
-                .iter()
-                .filter(|(id, _)| {
-                    rest.strip_prefix(id.as_str())
-                        .is_some_and(|after| after.starts_with(']'))
-                })
-                .max_by_key(|(id, _)| id.len());
-            match origin {
-                Some((_, at)) => {
-                    Diagnostic::new(d.code, format!("{at}{}", &d.path[1..]), d.message)
-                }
-                None => d,
+            for (prefix, origins) in [
+                ("$.systems[", &self.systems),
+                ("$.policies[", &self.policies),
+            ] {
+                let Some(rest) = d.path.strip_prefix(prefix) else {
+                    continue;
+                };
+                let origin = origins
+                    .iter()
+                    .filter(|(id, _)| {
+                        rest.strip_prefix(id.as_str())
+                            .is_some_and(|after| after.starts_with(']'))
+                    })
+                    .max_by_key(|(id, _)| id.len());
+                return match origin {
+                    Some((_, at)) => {
+                        Diagnostic::new(d.code, format!("{at}{}", &d.path[1..]), d.message)
+                    }
+                    None => d,
+                };
             }
+            d
         });
         canonical_order(located.collect())
     }
@@ -118,8 +156,8 @@ fn load_file_with_origins(path: &Path) -> Result<(Topology, Origins), Vec<Diagno
     finish(&node, Some((base, bytes.len())))
 }
 
-/// Reads the root document `node`, then the system files it names from the directory `base`
-/// with the bytes already read (none without a directory), and merges them.
+/// Reads the root document `node`, then the system and policy files it names from the directory
+/// `base` with the bytes already read (none without a directory), and merges them.
 fn finish(
     node: &Node,
     base: Option<(&Path, usize)>,
@@ -131,20 +169,23 @@ fn finish(
     let root = reader.topology(node);
     let mut diagnostics = reader.diagnostics;
     let mut systems = Vec::new();
+    let mut policies = Vec::new();
     let mut origins = Origins::default();
     if let (Some((base, read)), Some(root)) = (base, &root) {
         let files = SystemFiles {
             base,
             read,
             systems: &mut systems,
+            policies: &mut policies,
             origins: &mut origins,
             diagnostics: &mut diagnostics,
         };
-        files.read(&root.files);
+        files.read(&root.files, &root.policy_files);
     }
     match root.and_then(|root| root.topology) {
         Some(mut topology) if diagnostics.is_empty() => {
             topology.systems.extend(systems);
+            topology.policies.extend(policies);
             canonicalize(&mut topology);
             Ok((topology, origins))
         }
@@ -165,47 +206,65 @@ fn cannot_read(path: &str, error: &io::Error) -> Diagnostic {
     Diagnostic::new(Code::File, path, format!("cannot read the file: {error}"))
 }
 
-/// Why `name` is not a relative path of plain names, if it is not.
-fn path_defect(name: &str) -> Option<&'static str> {
+/// Why `name`, a file of `kind`, is not a relative path of plain names, if it is not.
+fn path_defect(name: &str, kind: FileKind) -> Option<String> {
+    let noun = kind.noun();
     if name.starts_with('/') {
-        return Some("a system file is a relative path, not an absolute one");
+        return Some(format!(
+            "a {noun} file is a relative path, not an absolute one"
+        ));
     }
     name.split('/')
         .any(|part| part.is_empty() || part == "." || part == "..")
-        .then_some(
-            "a system file is a relative path of plain names under the ecosystem file's directory; `..` and `.` are refused",
-        )
+        .then(|| {
+            format!(
+                "a {noun} file is a relative path of plain names under the ecosystem file's directory; `..` and `.` are refused"
+            )
+        })
 }
 
-/// The system files of one ecosystem file in its directory `base`, `read` bytes already read.
+/// The system and policy files of one ecosystem file in its directory `base`, `read` bytes
+/// already read.
 struct SystemFiles<'a> {
     base: &'a Path,
     read: usize,
     systems: &'a mut Vec<System>,
+    policies: &'a mut Vec<Policy>,
     origins: &'a mut Origins,
     diagnostics: &'a mut Vec<Diagnostic>,
 }
 
 impl SystemFiles<'_> {
-    /// Reads each system file named in `files` (its path in findings, its name): at most
-    /// [`MAX_SYSTEM_FILES`], each name once, under `base` after symbolic links are followed, each
-    /// within [`MAX_INPUT_BYTES`] and all within [`MAX_TOTAL_BYTES`]. Every file is read before
-    /// any is parsed, so input over the bounds is never parsed.
-    fn read(mut self, files: &[(String, String)]) {
-        if files.len() > MAX_SYSTEM_FILES {
-            self.diagnostics.push(Diagnostic::new(
-                Code::InputSize,
-                "$.system_files",
-                format!(
-                    "{} system files are named; at most {MAX_SYSTEM_FILES} are read",
-                    files.len()
-                ),
-            ));
+    /// Reads each system file named in `systems` and each policy file named in `policies` (its
+    /// path in findings, its name): at most [`MAX_SYSTEM_FILES`] of each, each name once across
+    /// both, under `base` after symbolic links are followed, each within [`MAX_INPUT_BYTES`] and
+    /// all within [`MAX_TOTAL_BYTES`]. Every file is read before any is parsed, so input over the
+    /// bounds is never parsed.
+    fn read(mut self, systems: &[(String, String)], policies: &[(String, String)]) {
+        let lists = [(FileKind::System, systems), (FileKind::Policy, policies)];
+        let mut over = false;
+        for (kind, files) in lists {
+            if files.len() > MAX_SYSTEM_FILES {
+                self.diagnostics.push(Diagnostic::new(
+                    Code::InputSize,
+                    format!("$.{}", kind.key()),
+                    format!(
+                        "{} {} files are named; at most {MAX_SYSTEM_FILES} are read",
+                        files.len(),
+                        kind.noun()
+                    ),
+                ));
+                over = true;
+            }
+        }
+        if over {
             return;
         }
-        let mut named: BTreeMap<&str, (&str, usize)> = BTreeMap::new();
-        for (at, name) in files {
-            named.entry(name).or_insert((at, 0)).1 += 1;
+        let mut named: BTreeMap<&str, (&str, usize, FileKind)> = BTreeMap::new();
+        for (kind, files) in lists {
+            for (at, name) in files {
+                named.entry(name).or_insert((at, 0, kind)).1 += 1;
+            }
         }
         let real_base = match self.base.canonicalize() {
             Ok(real) => real,
@@ -214,8 +273,8 @@ impl SystemFiles<'_> {
                 return;
             }
         };
-        let mut contents: Vec<(&str, Vec<u8>)> = Vec::new();
-        for (name, (at, count)) in named {
+        let mut contents: Vec<(&str, Vec<u8>, FileKind)> = Vec::new();
+        for (name, (at, count, kind)) in named {
             if count > 1 {
                 self.diagnostics.push(Diagnostic::new(
                     Code::File,
@@ -223,13 +282,13 @@ impl SystemFiles<'_> {
                     format!("the file is named {count} times"),
                 ));
             }
-            match self.bytes(&real_base, name, at) {
-                Some(Ok(bytes)) => contents.push((at, bytes)),
+            match self.bytes(&real_base, name, at, kind) {
+                Some(Ok(bytes)) => contents.push((at, bytes, kind)),
                 Some(Err(())) => return,
                 None => {}
             }
         }
-        for (at, bytes) in contents {
+        for (at, bytes, kind) in contents {
             let node = match parse_bytes(&bytes) {
                 Ok(node) => node,
                 Err(found) => {
@@ -238,23 +297,43 @@ impl SystemFiles<'_> {
                 }
             };
             let mut reader = Reader::default();
-            let part = reader.system_file(&node);
-            self.diagnostics.extend(rebase(reader.diagnostics, at));
-            for system in part.into_iter().flatten() {
-                self.origins
-                    .systems
-                    .entry(system.id.clone())
-                    .or_insert_with(|| at.to_string());
-                self.systems.push(system);
+            match kind {
+                FileKind::System => {
+                    let part = reader.system_file(&node);
+                    for system in part.into_iter().flatten() {
+                        self.origins
+                            .systems
+                            .entry(system.id.clone())
+                            .or_insert_with(|| at.to_string());
+                        self.systems.push(system);
+                    }
+                }
+                FileKind::Policy => {
+                    let part = reader.policy_file(&node);
+                    for policy in part.into_iter().flatten() {
+                        self.origins
+                            .policies
+                            .entry(policy.id.clone())
+                            .or_insert_with(|| at.to_string());
+                        self.policies.push(policy);
+                    }
+                }
             }
+            self.diagnostics.extend(rebase(reader.diagnostics, at));
         }
     }
 
-    /// The bytes of the system file `name` (at `at` in findings): `None` with a finding where it
+    /// The bytes of the file `name` of `kind` (at `at` in findings): `None` with a finding where it
     /// is not read, `Some(Err(()))` with a finding where the files read so far are over
     /// [`MAX_TOTAL_BYTES`], and no further file is read.
-    fn bytes(&mut self, real_base: &Path, name: &str, at: &str) -> Option<Result<Vec<u8>, ()>> {
-        if let Some(defect) = path_defect(name) {
+    fn bytes(
+        &mut self,
+        real_base: &Path,
+        name: &str,
+        at: &str,
+        kind: FileKind,
+    ) -> Option<Result<Vec<u8>, ()>> {
+        if let Some(defect) = path_defect(name, kind) {
             self.diagnostics
                 .push(Diagnostic::new(Code::File, at, defect));
             return None;
@@ -544,6 +623,7 @@ struct Reader {
 struct Root {
     topology: Option<Topology>,
     files: Vec<(String, String)>,
+    policy_files: Vec<(String, String)>,
 }
 
 /// The entries of one mapping and its path.
@@ -705,18 +785,18 @@ impl Reader {
         }
     }
 
-    /// The system files the ecosystem file names: each a non-empty string, with its path in
+    /// The files of `kind` the ecosystem file names: each a non-empty string, with its path in
     /// findings. Text not read from disk names none (TS-FILE).
-    fn system_files(&mut self, top: &Fields<'_>) -> Vec<(String, String)> {
-        let Some(node) = top.get("system_files") else {
+    fn named_files(&mut self, top: &Fields<'_>, kind: FileKind) -> Vec<(String, String)> {
+        let Some(node) = top.get(kind.key()) else {
             return Vec::new();
         };
-        let path = top.at("system_files");
+        let path = top.at(kind.key());
         if !self.from_disk {
             self.diagnostics.push(Diagnostic::new(
                 Code::File,
                 path,
-                "system files are read only from a file on disk",
+                format!("{} files are read only from a file on disk", kind.noun()),
             ));
             return Vec::new();
         }
@@ -746,6 +826,23 @@ impl Reader {
         systems.into_iter().collect()
     }
 
+    /// A policy file: its schema and its policies, nothing else.
+    fn policy_file(&mut self, node: &Node) -> Option<Vec<Policy>> {
+        let top = self.fields(node, "$", &["schema", "policies"])?;
+        self.schema(&top)?;
+        self.policies(&top, true)
+    }
+
+    /// The policies of the document `top`, or `None` where one is refused.
+    fn policies(&mut self, top: &Fields<'_>, required: bool) -> Option<Vec<Policy>> {
+        let policies: Vec<Option<Policy>> = self
+            .list(top, "policies", required)
+            .into_iter()
+            .map(|(path, item)| self.policy(item, &path))
+            .collect();
+        policies.into_iter().collect()
+    }
+
     fn topology(&mut self, node: &Node) -> Option<Root> {
         let top = self.fields(
             node,
@@ -754,9 +851,11 @@ impl Reader {
                 "schema",
                 "ecosystem",
                 "system_files",
+                "policy_files",
                 "systems",
                 "aliases",
                 "relationships",
+                "policies",
             ],
         )?;
         let schema = self.schema(&top)?;
@@ -768,7 +867,8 @@ impl Reader {
                 None
             }
         };
-        let files = self.system_files(&top);
+        let files = self.named_files(&top, FileKind::System);
+        let policy_files = self.named_files(&top, FileKind::Policy);
         // An ecosystem file that names system files may hold no systems of its own.
         let systems_required = top.get("system_files").is_none();
         let systems: Vec<Option<System>> = self
@@ -786,6 +886,7 @@ impl Reader {
             .into_iter()
             .map(|(path, item)| self.relationship(item, &path))
             .collect();
+        let policies = self.policies(&top, false);
 
         let topology = (|| {
             Some(Topology {
@@ -794,9 +895,201 @@ impl Reader {
                 systems: systems.into_iter().collect::<Option<_>>()?,
                 aliases: aliases.into_iter().collect::<Option<_>>()?,
                 relationships: relationships.into_iter().collect::<Option<_>>()?,
+                policies: policies?,
             })
         })();
-        Some(Root { topology, files })
+        Some(Root {
+            topology,
+            files,
+            policy_files,
+        })
+    }
+
+    /// A policy document (§ 9.1, `docs/policy.md`).
+    fn policy(&mut self, node: &Node, path: &str) -> Option<Policy> {
+        let f = self.fields(
+            node,
+            path,
+            &["id", "select", "assert", "severity", "mode", "explanation"],
+        )?;
+        let id = self.required(&f, "id");
+        let select = match f.get("select") {
+            Some(node) => self.selector(node, &f.at("select")),
+            None => {
+                self.report(f.at("select"), "required field is missing");
+                None
+            }
+        };
+        let predicate = match f.get("assert") {
+            Some(node) => self.predicate(node, &f.at("assert")),
+            None => {
+                self.report(f.at("assert"), "required field is missing");
+                None
+            }
+        };
+        let severity = self.required_enum(&f, "severity", Severity::ALL, Severity::as_str);
+        let mode = self.required_enum(&f, "mode", Mode::ALL, Mode::as_str);
+        let explanation = self.required(&f, "explanation");
+        let (select, predicate) = (select?, predicate?);
+        if matches!(predicate, Predicate::Graph(_)) && select.source_layers.is_some() {
+            self.report(
+                f.at("select"),
+                "`graph: acyclic` judges the whole projection and takes no source layers",
+            );
+            return None;
+        }
+        if let Some((key, message)) = never_reports(&select, &predicate) {
+            self.report(format!("{}.{key}", f.at("assert")), message);
+            return None;
+        }
+        Some(Policy {
+            id: id?,
+            select,
+            predicate,
+            severity: severity?,
+            mode: mode?,
+            explanation: explanation?,
+        })
+    }
+
+    /// The values of the list `node` at `path`, each one of `all`.
+    fn enum_list<T: Copy>(
+        &mut self,
+        node: &Node,
+        path: &str,
+        all: &[T],
+        wire: fn(T) -> &'static str,
+    ) -> Option<Vec<T>> {
+        let Node::Seq(items) = node else {
+            self.report(path, "expected a list");
+            return None;
+        };
+        let values: Vec<Option<T>> = items
+            .iter()
+            .enumerate()
+            .map(|(index, item)| {
+                let at = format!("{path}[{index}]");
+                let value = self.string_value(item, &at);
+                self.one_of(value, at, all, wire)
+            })
+            .collect();
+        values.into_iter().collect()
+    }
+
+    fn selector(&mut self, node: &Node, path: &str) -> Option<Selector> {
+        let f = self.fields(node, path, &["edge_types", "source_layer", "source_layers"])?;
+        let edge_types = match f.get("edge_types") {
+            Some(node) => {
+                let at = f.at("edge_types");
+                match self.enum_list(node, &at, EdgeType::ALL, EdgeType::as_str) {
+                    Some(types) if types.is_empty() => {
+                        self.report(at, "must not be empty");
+                        None
+                    }
+                    other => other,
+                }
+            }
+            None => {
+                self.report(f.at("edge_types"), "required field is missing");
+                None
+            }
+        };
+        if f.get("source_layer").is_some() && f.get("source_layers").is_some() {
+            self.report(
+                path,
+                "`source_layer` and `source_layers` exclude each other",
+            );
+            return None;
+        }
+        let source_layers = if let Some(node) = f.get("source_layers") {
+            let at = f.at("source_layers");
+            let layers = self.enum_list(node, &at, Layer::ALL, Layer::as_str)?;
+            if layers.is_empty() {
+                self.report(at, "must not be empty");
+                return None;
+            }
+            Some(layers)
+        } else if f.get("source_layer").is_some() {
+            let value = self.required(&f, "source_layer");
+            Some(vec![self.one_of(
+                value,
+                f.at("source_layer"),
+                Layer::ALL,
+                Layer::as_str,
+            )?])
+        } else {
+            None
+        };
+        Some(Selector {
+            edge_types: edge_types?,
+            source_layers,
+        })
+    }
+
+    fn predicate(&mut self, node: &Node, path: &str) -> Option<Predicate> {
+        const PREDICATES: [&str; 3] = ["graph", "target_layers", "reachable_layers"];
+        let f = self.fields(node, path, &PREDICATES)?;
+        let given: Vec<&str> = PREDICATES
+            .into_iter()
+            .filter(|key| f.get(key).is_some())
+            .collect();
+        let [key] = given[..] else {
+            self.report(
+                path,
+                "exactly one predicate is required: graph, target_layers or reachable_layers",
+            );
+            return None;
+        };
+        let value = f.get(key).expect("the predicate is given");
+        let at = f.at(key);
+        match key {
+            "graph" => {
+                let property = self.string_value(value, &at);
+                self.one_of(property, at, GraphProperty::ALL, GraphProperty::as_str)
+                    .map(Predicate::Graph)
+            }
+            "target_layers" => match value {
+                Node::Seq(_) => self
+                    .enum_list(value, &at, Layer::ALL, Layer::as_str)
+                    .map(|list| Predicate::TargetLayers(TargetLayers::List(list))),
+                Node::Map(entries) if entries.is_empty() => {
+                    self.report(at, "must not be empty");
+                    None
+                }
+                Node::Map(_) => {
+                    let names: Vec<&str> = Layer::ALL.iter().map(|l| l.as_str()).collect();
+                    let rows = self.fields(value, &at, &names)?;
+                    let matrix: Vec<Option<(Layer, Vec<Layer>)>> = Layer::ALL
+                        .iter()
+                        .filter_map(|layer| {
+                            let row = rows.get(layer.as_str())?;
+                            let allowed = self.enum_list(
+                                row,
+                                &rows.at(layer.as_str()),
+                                Layer::ALL,
+                                Layer::as_str,
+                            );
+                            Some(allowed.map(|allowed| (*layer, allowed)))
+                        })
+                        .collect();
+                    let matrix: Option<BTreeMap<Layer, Vec<Layer>>> = matrix.into_iter().collect();
+                    // A mapping of unknown keys only has no row; its keys are reported above.
+                    matrix
+                        .filter(|rows| !rows.is_empty())
+                        .map(|rows| Predicate::TargetLayers(TargetLayers::Matrix(rows)))
+                }
+                _ => {
+                    self.report(
+                        at,
+                        "expected a list of layers or a mapping from a layer to a list of layers",
+                    );
+                    None
+                }
+            },
+            _ => self
+                .enum_list(value, &at, Layer::ALL, Layer::as_str)
+                .map(Predicate::ReachableLayers),
+        }
     }
 
     fn ecosystem(&mut self, node: &Node, path: &str) -> Option<Ecosystem> {
@@ -966,6 +1259,101 @@ impl Reader {
             id: id?,
         })
     }
+
+    /// An ID field: a non-empty string in the character set of R11 (TS-ID-CHARS).
+    fn required_id(&mut self, fields: &Fields<'_>, key: &str) -> Option<String> {
+        let id = self.required(fields, key)?;
+        if !is_id(&id) {
+            self.diagnostics.push(Diagnostic::new(
+                Code::IdChars,
+                fields.at(key),
+                format!(
+                    "ID `{id}` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`"
+                ),
+            ));
+            return None;
+        }
+        Some(id)
+    }
+
+    /// A change file (`docs/change.md`): its schema and one change.
+    fn change_file(&mut self, node: &Node) -> Option<Change> {
+        let top = self.fields(node, "$", &["schema", "change"])?;
+        self.schema(&top)?;
+        let Some(node) = top.get("change") else {
+            self.report("$.change", "required field is missing");
+            return None;
+        };
+        let f = self.fields(
+            node,
+            "$.change",
+            &["id", "base_revision", "actor", "operations"],
+        )?;
+        let id = self.required_id(&f, "id");
+        let base_revision = self.required(&f, "base_revision");
+        let actor = self.required(&f, "actor");
+        let items = self.list(&f, "operations", true);
+        if items.is_empty() && matches!(f.get("operations"), Some(Node::Seq(_))) {
+            self.report(f.at("operations"), "must not be empty");
+        }
+        let operations: Vec<Option<Operation>> = items
+            .into_iter()
+            .map(|(path, item)| self.operation(item, &path))
+            .collect();
+        let operations: Option<Vec<Operation>> = operations.into_iter().collect();
+        Some(Change {
+            id: id?,
+            base_revision: base_revision?,
+            actor: actor?,
+            operations: operations?,
+        })
+    }
+
+    /// One operation of a change; `relocate` is the one this release reads.
+    fn operation(&mut self, node: &Node, path: &str) -> Option<Operation> {
+        let f = self.fields(node, path, &["op", "system", "from", "to"])?;
+        let op = self.required(&f, "op")?;
+        if op != "relocate" {
+            self.report(
+                f.at("op"),
+                format!("`{op}` is not one of: relocate (the other operations of § 11.2 are not read yet)"),
+            );
+            return None;
+        }
+        let system = self.required_id(&f, "system");
+        let from = self.required(&f, "from");
+        let to = self.required(&f, "to");
+        let (system, from, to) = (system?, from?, to?);
+        if from == to {
+            self.report(
+                f.at("to"),
+                "`to` is the locator `from` names; a relocation moves a binding",
+            );
+            return None;
+        }
+        Some(Operation::Relocate(Relocation { system, from, to }))
+    }
+}
+
+/// Reads a change file's text (`docs/change.md`), or the diagnostics that refuse it, sorted.
+pub(crate) fn change_str(text: &str) -> Result<Change, Vec<Diagnostic>> {
+    change_node(&parse_str(text)?)
+}
+
+/// Reads a change file from disk under the bound of every file (TS-INPUT-SIZE; TS-FILE when it
+/// cannot be read).
+pub(crate) fn change_file(path: &Path) -> Result<Change, Vec<Diagnostic>> {
+    let bytes =
+        read_bounded(path, MAX_INPUT_BYTES).map_err(|error| vec![cannot_read("$", &error)])?;
+    change_node(&parse_bytes(&bytes)?)
+}
+
+fn change_node(node: &Node) -> Result<Change, Vec<Diagnostic>> {
+    let mut reader = Reader::default();
+    match reader.change_file(node) {
+        Some(change) if reader.diagnostics.is_empty() => Ok(change),
+        _ => Err(canonical_order(reader.diagnostics)),
+    }
 }
 
 /// Puts every list in canonical order: by ID (an alias by name, then target), and by the
@@ -985,4 +1373,8 @@ fn canonicalize(topology: &mut Topology) {
     topology.systems.sort_by_cached_key(|s| key(&s.id, s));
     topology.aliases.sort_by_cached_key(|a| key(&a.name, a));
     topology.relationships.sort_by_cached_key(|r| key(&r.id, r));
+    for policy in &mut topology.policies {
+        policy.canonicalize();
+    }
+    topology.policies.sort_by_cached_key(|p| key(&p.id, p));
 }

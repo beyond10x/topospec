@@ -7,12 +7,13 @@ tasks:
     cmds: [{task: check}]
 
   check:
-    desc: The repository gate (files, no Python, the plan, the ESS specification, fmt, clippy and the tests)
+    desc: The repository gate (files, no Python, the plan, the ESS specification and its diff, fmt, clippy and the tests)
     cmds:
       - task: files
       - task: no-python
       - task: plan
       - task: spec
+      - task: spec-diff
       - task: fmt
       - task: clippy
       - task: test
@@ -21,9 +22,11 @@ tasks:
     desc: >-
       The ESS system in spec/ validates with the ess release its ess-inputs.yaml requires, and
       each directory under spec/negative/ is refused for its own defect (the Rust test
-      model::each_negative_example_is_refused_for_its_defect of topospec-core).
+      model::each_negative_example_is_refused_for_its_defect of topospec-core), and its
+      conformance suite passes against the ESS reference implementation (spec:conform).
     cmds:
       - task: spec:validate
+      - task: spec:conform
       - cargo nextest run -p topospec-core --locked -E 'test(=model::the_specification_validates) | test(=model::each_negative_example_is_refused_for_its_defect)'
 
   spec:validate:
@@ -31,6 +34,46 @@ tasks:
     dir: spec
     cmds:
       - ess specify validate --path . --strict-requires
+
+  spec:conform:
+    desc: >-
+      The suite spec/ obliges, with the authored scenarios of spec/scenarios/, synthesized with
+      declared coverage and run against the ESS reference implementation (`--target
+      interpreted`, `--strict`); suite and report are written under target/ess/ (design § 22 R14)
+    dir: spec
+    cmds:
+      - mkdir -p ../target/ess
+      - ess verify conform synthesize --path . --scenarios scenarios --suite-format 5 --strict-requires --out ../target/ess/suite.json
+      - ess verify conform run --target interpreted --path . --suite ../target/ess/suite.json --report-format 2 --report-out ../target/ess/report.json --strict --strict-requires
+
+  spec-diff:
+    desc: >-
+      A breaking or unknown change of spec/ against its baseline fails until spec/acknowledgements.yaml
+      acknowledges it with a reason (ci/spec-diff.sh, design § 22 R20). Baseline: the newest tag
+      reachable from HEAD; before the first release, the merge base of HEAD with the target branch,
+      origin/$GITHUB_BASE_REF on a pull request in CI, else $SPEC_DIFF_TARGET or origin/main. Its
+      spec/ is written into target/spec-baseline/; a baseline without spec/ passes.
+    cmds:
+      - silent: true
+        cmd: |
+          if base=$(git describe --tags --abbrev=0 HEAD 2>/dev/null); then
+            echo "spec-diff: baseline: the newest release tag $base"
+          else
+            target=${SPEC_DIFF_TARGET:-}
+            if [ -z "$target" ] && [ -n "${GITHUB_BASE_REF:-}" ]; then target="origin/$GITHUB_BASE_REF"; fi
+            if [ -z "$target" ]; then target=origin/main; fi
+            base=$(git merge-base HEAD "$target") || { echo "spec-diff: no merge base of HEAD with $target; fetch it"; exit 1; }
+            echo "spec-diff: no release tag; baseline: $base, the merge base of HEAD with $target"
+          fi
+          rm -rf target/spec-baseline
+          if ! git cat-file -e "$base:spec" 2>/dev/null; then
+            echo "spec-diff: the baseline $base has no spec/; nothing to compare"
+            exit 0
+          fi
+          mkdir -p target/spec-baseline
+          git archive --format=tar "$base:spec" | tar -x -C target/spec-baseline
+          sh ci/spec-diff.sh target/spec-baseline spec spec/acknowledgements.yaml
+
 
   files:
     desc: The required files exist and CLAUDE.md points to AGENTS.md
@@ -80,7 +123,7 @@ tasks:
           echo "test: the ten slowest tests (seconds)"
           if [ -f "$junit" ]; then
             sed -n 's/.*<testcase name="\([^"]*\)" classname="\([^"]*\)".* time="\([0-9.]*\)".*/\3 \2 \1/p' "$junit" |
-              sort -rn | head -10
+              sort -rn | sed -n '1,10p'
           else
             echo "test: no $junit"
           fi

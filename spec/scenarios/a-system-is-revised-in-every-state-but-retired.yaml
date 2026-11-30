@@ -1,0 +1,168 @@
+# An authored scenario (design § 22 R14 (16)): ReviseSystem changes the mutable attributes of a
+# system in every lifecycle state but retired, and keeps its ID, its state and the attributes it
+# does not change. The synthesized suite revises a system in one state and refuses a retired one;
+# this one revises it in each of the five other states, then refuses it once it is retired.
+type: ess-scenario/1
+domain: topospec.system
+scenario: a-system-is-revised-in-every-state-but-retired
+summary: >-
+  A system is revised while experimental, incubating, validated, graduated and deprecated, and
+  refused once retired; each revision replaces the mutable attributes and nothing else.
+
+arrange:
+  - instance: revised
+    entity: topospec.system.System
+
+timeline:
+  - at: 2026-11-30T10:00:00Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:alpha
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      layer: primitives
+      name: Alpha
+      owns: [the nouns]
+      excludes: [the checks]
+      roles: [specification]
+      domains: [modelling]
+      criticality: exploratory
+      brand: alpha-one
+      placeholders: [owner, lifecycle]
+    outcome: introduced
+    capture: {instance: revised, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T10:00:01Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 1
+      owns: [the nouns, the aliases]
+      excludes: []
+      roles: []
+      domains: []
+      criticality: supporting
+      brand: alpha-two
+      placeholders: [owner]
+    outcome: revised
+
+  - at: 2026-11-30T10:00:02Z
+    command: topospec.system.IncubateSystem
+    input:
+      system_id: {$instance: revised}
+    outcome: incubated
+
+  - at: 2026-11-30T10:00:03Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 2
+      owns: [the nouns]
+      excludes: [the graph]
+      roles: [tool]
+      domains: [engineering]
+      criticality: strategic
+      brand: alpha-three
+      placeholders: []
+    outcome: revised
+
+  - at: 2026-11-30T10:00:04Z
+    command: topospec.system.ValidateSystem
+    input:
+      system_id: {$instance: revised}
+    outcome: validated
+
+  - at: 2026-11-30T10:00:05Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 3
+      owns: [the aliases]
+      excludes: [the graph, the checks]
+      roles: [library]
+      domains: [systems]
+      criticality: critical
+      brand: alpha-four
+      placeholders: [lifecycle]
+    outcome: revised
+
+  - at: 2026-11-30T10:00:06Z
+    command: topospec.system.GraduateSystem
+    input:
+      system_id: {$instance: revised}
+    outcome: graduated
+
+  - at: 2026-11-30T10:00:07Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 4
+      owns: [the nouns, the edges]
+      excludes: []
+      roles: [documentation]
+      domains: [modelling, engineering]
+      criticality: strategic
+      brand: alpha-five
+      placeholders: [owner, layer]
+    outcome: revised
+
+  - at: 2026-11-30T10:00:08Z
+    command: topospec.system.DeprecateSystem
+    input:
+      system_id: {$instance: revised}
+    outcome: deprecated
+
+  - at: 2026-11-30T10:00:09Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 5
+      owns: [the edges]
+      excludes: [the nouns]
+      roles: [research]
+      domains: [research]
+      criticality: supporting
+      brand: alpha-six
+      placeholders: [purpose]
+    outcome: revised
+
+  - at: 2026-11-30T10:00:10Z
+    command: topospec.system.RetireSystem
+    input:
+      system_id: {$instance: revised}
+    outcome: retired
+
+  - at: 2026-11-30T10:00:11Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: revised}
+      name: Alpha 6
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      criticality: critical
+      brand: alpha-seven
+      placeholders: [kind]
+    outcome: retired
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: revised}
+      state: Retired
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      layer: primitives
+      name: Alpha 5
+      owns: [the edges]
+      excludes: [the nouns]
+      roles: [research]
+      domains: [research]
+      criticality: supporting
+      brand: alpha-six
+      placeholders: [purpose]

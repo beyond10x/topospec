@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:graph-projection
 kind: story
-status: proposed
+status: implemented
 title: 'Pack: topospec graph writes the b10x topology as a parts/links projection'
 relations:
 - decomposes: epic:metaspec-pack
@@ -21,9 +21,11 @@ scope:
   path: docs/projection.md
 - confidence: cited
   path: fixtures/b10x/generated/b10x.topospec-graph.yaml
-revision: 5
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
+- {from: "proposed", to: "active", at: "2026-11-30T04:12:44Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T04:42:09Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 

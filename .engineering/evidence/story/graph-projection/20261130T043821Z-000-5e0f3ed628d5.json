@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T04:38:21Z",
+  "actor": "human:operator",
+  "artifact": "story:graph-projection",
+  "kind": "story",
+  "revision": 6,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 757cf21: fix/graph-projection",
+    "review": "review-result:adversary-graph-projection",
+    "outcome": "fixed"
+  }
+}

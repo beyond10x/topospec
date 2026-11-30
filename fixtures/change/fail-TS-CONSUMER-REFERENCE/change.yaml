@@ -1,0 +1,14 @@
+# Alpha's repository binding moves to another locator, at the base revision of ecosystem.yaml
+# beside this file (its digest, `topospec validate --spec ecosystem.yaml --digest`). The
+# relationship demo:docs-link still names the artifact at the old locator: a consumer reference
+# (TS-CONSUMER-REFERENCE, exit 1; design § 11.2, § 12.2). Hypothetical.
+schema: topospec/0.1
+change:
+  id: demo:relocate-alpha
+  base_revision: sha256:52542e842778506c54451ae6fd2d209a0a10a1c52979448ffa806e3976b4e9bd
+  actor: demo:maintainers
+  operations:
+    - op: relocate
+      system: demo:alpha
+      from: https://example.org/demo/alpha
+      to: https://example.org/elsewhere/alpha

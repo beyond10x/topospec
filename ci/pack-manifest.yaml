@@ -1,0 +1,41 @@
+format: metaspec-pack/1
+pack: topospec
+title: topospec
+visibility: public
+
+blocks:
+  path: spec
+  strip_prefix: topospec.
+
+kpis:
+  path: kpis/catalogue.yaml
+  fields: { measure: kind, modes: modes }
+
+documents:
+  - class: ecosystem
+    title: Ecosystems
+    paths: [fixtures/b10x/generated/*.yaml]
+    shape: parts-links/1
+    name: ecosystem
+    contain: { in: in }
+    ignore: [source]
+    views:
+      - id: build
+        title: Build
+        layout: rows
+        carries: [build_depends_on, test_depends_on, contains]
+        collapse:
+          groups:
+            - { block: system, by: layer }
+      - id: contracts
+        title: Contracts and capabilities
+        layout: nested
+        carries: [uses_contract, requires_capability, provides_capability, realizes, governed_by]
+      - id: runtime
+        title: Runtime
+        layout: rows
+        carries: [runtime_calls, publishes_event, subscribes_event, deploys_on]
+      - id: lineage
+        title: Lineage
+        layout: rows
+        carries: [supersedes, generated_from]

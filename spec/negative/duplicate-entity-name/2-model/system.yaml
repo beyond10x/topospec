@@ -1,15 +1,10 @@
-domain: topospec.topology
-
-types:
-  - name: topospec.topology.SystemId
-    kind: newtype
-    of: String
+domain: topospec.system
 
 entities:
-  - name: topospec.topology.System
+  - name: topospec.system.System
     identity:
       name: system_id
-      type: topospec.topology.SystemId
+      type: topospec.shared.SystemId
     fields:
       - name: purpose
         type: String
@@ -18,12 +13,12 @@ entities:
       states: [Experimental]
       terminal: [Experimental]
 
-  # The defect: a second entity named `topospec.topology.System`. A name identifies one entity
+  # The defect: a second entity named `topospec.system.System`. A name identifies one entity
   # (design § 8: reject duplicate keys and ambiguous IDs).
-  - name: topospec.topology.System
+  - name: topospec.system.System
     identity:
       name: system_id
-      type: topospec.topology.SystemId
+      type: topospec.shared.SystemId
     fields:
       - name: owner
         type: String

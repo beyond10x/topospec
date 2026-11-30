@@ -1,0 +1,56 @@
+# A `realizes` edge followed by a `runtime_calls` edge is not a build path (design § 7): the
+# primitives system demo:kernel realizes the protocol demo:protocol, whose reference server calls
+# the experience system demo:portal at runtime. The policies select build edges only, so the
+# foundation demo:kernel reaches nothing and no edge leaves the matrix.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+  - id: demo:protocol
+    kind: specification
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Define the wire protocol and serve its reference
+  - id: demo:portal
+    kind: application
+    domain: systems
+    layer: experience
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Show the work
+relationships:
+  - id: demo:kernel-realizes-protocol
+    type: realizes
+    source: {kind: system, id: demo:kernel}
+    target: {kind: system, id: demo:protocol}
+  - id: demo:protocol-calls-portal
+    type: runtime_calls
+    source: {kind: system, id: demo:protocol}
+    target: {kind: system, id: demo:portal}
+policies:
+  - id: demo:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: report
+    explanation: A system builds on its own layer or a lower one (design § 9.3).
+  - id: demo:foundation-independence
+    select: {source_layers: [semantics, primitives], edge_types: [build_depends_on]}
+    assert: {reachable_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: A foundation builds on no system of a higher layer, directly or through others.

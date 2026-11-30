@@ -1,0 +1,203 @@
+format: topospec-graph/1
+ecosystem: beyond10x
+summary: Incubate and graduate specification-native systems
+source:
+  digest: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+parts:
+  b10x:cloudspec:
+    block: system
+    name: CloudSpec
+    kind: specification
+    domain: infrastructure
+    layer: semantics
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Define infrastructure architectures
+    bindings:
+    - id: b10x:cloudspec/repository
+      kind: repository
+      locator: https://github.com/beyond10x/cloudspec
+  b10x:cortex:
+    block: system
+    name: Cortex
+    kind: runtime
+    domain: knowledge
+    layer: composition
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Evidence-backed knowledge systems
+    bindings:
+    - id: b10x:cortex/repository
+      kind: repository
+      locator: https://github.com/beyond10x/cortex
+  b10x:ess:
+    block: system
+    name: ESS
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Define executable system semantics
+    bindings:
+    - id: b10x:ess/package/ess-cli
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-cli/Cargo.toml
+    - id: b10x:ess/package/ess-cli-contract
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-cli-contract/Cargo.toml
+    - id: b10x:ess/package/ess-cli-project
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-cli-project/Cargo.toml
+    - id: b10x:ess/package/ess-compiler
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-compiler/Cargo.toml
+    - id: b10x:ess/package/ess-composition
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-composition/Cargo.toml
+    - id: b10x:ess/package/ess-conformance
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-conformance/Cargo.toml
+    - id: b10x:ess/package/ess-deployment
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-deployment/Cargo.toml
+    - id: b10x:ess/package/ess-diff
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-diff/Cargo.toml
+    - id: b10x:ess/package/ess-domain
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-domain/Cargo.toml
+    - id: b10x:ess/package/ess-entity-runtime
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-entity-runtime/Cargo.toml
+    - id: b10x:ess/package/ess-gen
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-gen/Cargo.toml
+    - id: b10x:ess/package/ess-http
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-http/Cargo.toml
+    - id: b10x:ess/package/ess-openapi
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-openapi/Cargo.toml
+    - id: b10x:ess/package/ess-publisher
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-publisher/Cargo.toml
+    - id: b10x:ess/package/ess-realization
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-realization/Cargo.toml
+    - id: b10x:ess/package/ess-service-contract
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-service-contract/Cargo.toml
+    - id: b10x:ess/package/ess-synth
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-synth/Cargo.toml
+    - id: b10x:ess/package/ess-transport
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-transport/Cargo.toml
+    - id: b10x:ess/package/ess-ui
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui/Cargo.toml
+    - id: b10x:ess/package/ess-ui-check
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-check/Cargo.toml
+    - id: b10x:ess/package/ess-ui-docs
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-docs/Cargo.toml
+    - id: b10x:ess/package/ess-ui-react
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-react/Cargo.toml
+    - id: b10x:ess/package/ess-ui-test
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-test/Cargo.toml
+    - id: b10x:ess/package/ess-ui-tui
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-tui/Cargo.toml
+    - id: b10x:ess/package/ess-yaml
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-yaml/Cargo.toml
+    - id: b10x:ess/package/infra-analyze
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-analyze/Cargo.toml
+    - id: b10x:ess/package/infra-compiler
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-compiler/Cargo.toml
+    - id: b10x:ess/package/infra-domain
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-domain/Cargo.toml
+    - id: b10x:ess/package/infra-project
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-project/Cargo.toml
+    - id: b10x:ess/package/infra-spec
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-spec/Cargo.toml
+    - id: b10x:ess/package/schema-contract
+      kind: package
+      locator: https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/schema-contract/Cargo.toml
+    - id: b10x:ess/repository
+      kind: repository
+      locator: https://github.com/beyond10x/ess
+  b10x:slot:
+    block: system
+    name: Slot
+    kind: tool
+    domain: engineering
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Developer utility and engineering quality
+    bindings:
+    - id: b10x:slot/repository
+      kind: repository
+      locator: https://github.com/beyond10x/slot
+  b10x:substrate:
+    block: system
+    name: Substrate
+    kind: runtime
+    domain: execution
+    layer: primitives
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Capability-constrained execution
+    bindings:
+    - id: b10x:substrate/repository
+      kind: repository
+      locator: https://github.com/beyond10x/substrate
+  b10x:weft:
+    block: system
+    name: Weft
+    kind: runtime
+    domain: infrastructure
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Realize specification-defined infrastructure
+    bindings:
+    - id: b10x:weft/repository
+      kind: repository
+      locator: https://github.com/beyond10x/weft
+links:
+- from: b10x:cloudspec
+  to: b10x:ess
+  carries: build_depends_on
+  status: proposed
+  relationship: b10x:cloudspec-build-depends-on-ess
+- from: b10x:cortex
+  to: b10x:ess
+  carries: generated_from
+  status: proposed
+  relationship: b10x:cortex-generated-from-ess
+- from: b10x:substrate
+  to: b10x:ess
+  carries: generated_from
+  status: proposed
+  relationship: b10x:substrate-generated-from-ess
+- from: b10x:weft
+  to: b10x:substrate
+  carries: build_depends_on
+  status: proposed
+  relationship: b10x:weft-build-depends-on-substrate
+- from: b10x:weft
+  to: b10x:ess
+  carries: generated_from
+  status: proposed
+  relationship: b10x:weft-generated-from-ess

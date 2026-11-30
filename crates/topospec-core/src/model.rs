@@ -1,13 +1,15 @@
 //! Typed entities, relationships, schema versions and canonical serialization.
 //!
-//! The types mirror the ESS system in `spec/domains/topology.yaml` for the nouns the first slice
-//! reads from a declaration file (design § 6, § 8). The authored form is described in
-//! `docs/format.md`.
+//! The types mirror the ESS system in `spec/` (one domain per block, design § 22 R13) for the
+//! nouns the first slice reads from a declaration file (design § 6, § 8). The authored form is
+//! described in `docs/format.md`.
 
 use std::fmt;
 
 use serde::Serialize;
 use sha2::{Digest, Sha256};
+
+use crate::policy::Policy;
 
 /// The one schema version this crate reads.
 pub const SCHEMA: &str = "topospec/0.1";
@@ -52,6 +54,8 @@ macro_rules! closed_enum {
         }
     };
 }
+
+pub(crate) use closed_enum;
 
 closed_enum! {
     /// The primary kind of a system (§ 6.3).
@@ -179,6 +183,7 @@ closed_enum! {
         AliasAmbiguous => "TS-ALIAS-AMBIGUOUS",
         AliasCycle => "TS-ALIAS-CYCLE",
         IdChars => "TS-ID-CHARS",
+        Qualifier => "TS-QUALIFIER",
         InputSize => "TS-INPUT-SIZE",
         File => "TS-FILE",
     }
@@ -193,6 +198,10 @@ pub struct Topology {
     pub systems: Vec<System>,
     pub aliases: Vec<Alias>,
     pub relationships: Vec<Relationship>,
+    /// The policies of the topology (§ 9.1); absent from the canonical form when there are none,
+    /// so a topology without policies keeps the digest it had before policies were read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub policies: Vec<Policy>,
 }
 
 /// The governance scope of the topology (§ 6.1).
@@ -359,7 +368,7 @@ impl fmt::Display for Diagnostic {
     }
 }
 
-fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
+pub(crate) fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
     for c in text.chars() {
         match c {
             '\n' => f.write_str("\\n")?,

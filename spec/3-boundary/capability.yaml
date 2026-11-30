@@ -1,0 +1,43 @@
+domain: topospec.capability
+
+summary: >-
+  The capabilities a system provides, each in a bounded context (design § 6.1, § 6.4).
+
+naming:
+  wire: capability
+  display: Capability
+
+entities:
+  - name: topospec.capability.Capability
+    naming:
+      summary: >-
+        A named responsibility or behavior offered by a system, in a bounded context (§ 6.1,
+        § 6.4). Its ID is stable and scoped by provider or bounded context (§ 6.2).
+    identity:
+      name: capability_id
+      type: topospec.shared.CapabilityId
+    fields:
+      - name: context
+        type: topospec.shared.BoundedContext
+      - name: provider
+        type: topospec.shared.SystemId
+        summary: >-
+          The system that provides the capability. Further providers are
+          `provides_capability` edges (§ 7); authority over a capability is an OrgSpec
+          reference, outside the first slice (§ 22 R10).
+    relations:
+      - name: provided_by
+        kind: references
+        target: topospec.system.System
+        cardinality: one
+        via: provider
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]

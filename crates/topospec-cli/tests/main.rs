@@ -3,8 +3,10 @@
 //! subcommands the `topospec` command registers.
 
 mod change;
+mod change_adversary;
 mod conform;
 mod graph;
+mod graph_adversary;
 mod layout;
 mod load;
 mod load_adversary;
@@ -12,6 +14,8 @@ mod model;
 mod negative;
 mod observe;
 mod policy;
+mod policy_adversary;
+mod project;
 mod prose_paths;
 mod resolve;
 mod subcommands;

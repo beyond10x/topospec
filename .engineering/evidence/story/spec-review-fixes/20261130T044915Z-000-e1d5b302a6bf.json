@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T04:49:15Z",
+  "actor": "human:operator",
+  "artifact": "story:spec-review-fixes",
+  "kind": "story",
+  "revision": 10,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 755f96a: fix/spec-review-fixes",
+    "review": "review-result:adversary-spec-review-fixes",
+    "outcome": "fixed"
+  }
+}

@@ -8,7 +8,7 @@ decision record.
 
 ## State
 
-Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); it evaluates the policies of the topology (TS003 to TS005, `docs/policy.md`), printing a `mode: report` finding and exiting 1 on an enforced one, and `topospec validate --strict` fails on any `error` finding; `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); `topospec change validate` applies a relocation-only change in memory at its base revision and prints the post-state digest and the diff (`docs/change.md`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
 
 ## Map
 
@@ -16,14 +16,25 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 |---|---|
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
 | `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
-| `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
+| `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
+| `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
+| `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE, TS-CONSUMER-REFERENCE and `topospec change validate` |
+| `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
+| `docs/metaspec-pack.md` | topospec as a MetaSpec pack: how to build `metaspec` (tag 0.2.0) and run `pack check` and `docs build` over this repository, the document class and its views (design § 22 R19); the gate does not run MetaSpec |
+| `docs/pack-check.json` | the recorded `metaspec pack check --json` over `ci/pack-manifest.yaml` (`metaspec-pack-check/1`), refreshed by hand when the manifest or the pack changes; no file of the repository is named `metaspec*.json` (R13 (4)) |
+| `ci/pack-manifest.yaml` | the draft MetaSpec pack manifest, read with `--manifest`: `blocks` (the blocks of `spec/`, R13), `kpis` (`kpis/catalogue.yaml`, R17), `documents` (the class `ecosystem` over `fixtures/b10x/generated/*.yaml`, one view per edge family, R19); held by `crates/topospec-core/tests/spec_design.rs`, `kpis.rs` and `pack_manifest.rs` |
+| `kpis/catalogue.yaml` | the KPI catalogue `topospec-kpis/1` that MetaSpec reads through the `kpis` section of `ci/pack-manifest.yaml` |
+| `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1), a MetaSpec pack: one block per domain in a numbered layer directory, `<n>-<layer>/<block>.yaml`, a block referencing only its own or lower layers (design § 22 R13); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
 | `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
-| `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, and the pinned commits and placeholders in its `README.md` |
+| `fixtures/graph/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the graph checks of `topospec validate` (`docs/graph.md`) |
+| `fixtures/policy/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the policies of `topospec validate --strict` (`docs/policy.md`) |
+| `fixtures/change/` | `pass-<name>` and `fail-<code>[-<case>]`: a `.yaml` change file that `topospec change validate` reads against `fixtures/b10x/ecosystem.yaml`, or a directory holding its own `ecosystem.yaml` and `change.yaml` (`docs/change.md`) |
+| `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, its three reviewed policies under `policies/`, and the pinned commits and placeholders in its `README.md` |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
-| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`) |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), fmt, clippy and the tests (120 s step, 60 s per test) |
+| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff.sh` compares `spec/` with a baseline and reads `spec/acknowledgements.yaml` (design § 22 R20, tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 

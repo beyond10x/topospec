@@ -2,7 +2,8 @@
 
 `topospec validate --spec <file>` reads one YAML file in this format, the ecosystem file, and the
 system files it names. The design is [`design/topospec-v0.1.md`](design/topospec-v0.1.md) § 6 to
-§ 8; the typed model is the ESS system in [`../spec/`](../spec/). Fixtures:
+§ 8; the typed model is the ESS system in [`../spec/`](../spec/), one domain per block in
+numbered layer directories (design § 22 R13). Fixtures:
 [`../fixtures/validate/`](../fixtures/validate/) and the b10x instance
 [`../fixtures/b10x/`](../fixtures/b10x/).
 
@@ -16,6 +17,8 @@ ecosystem:                           # required
   purpose: An example                # optional
 system_files:                        # optional, a list; see "System files"
   - systems/gamma.yaml
+policy_files:                        # optional, a list; see policy.md
+  - policies/layers.yaml
 systems:                             # a list (may be empty); required without system_files
   - id: demo:alpha                   # required
     name: Alpha                      # optional
@@ -40,6 +43,13 @@ relationships:                       # optional
     target: {kind: system, id: demo:alpha}
     status: proposed                 # optional, closed set: proposed, accepted (§ 8)
     justification: beta/Cargo.toml line 9 names alpha   # optional
+policies:                            # optional; see policy.md
+  - id: demo:layers
+    select: {edge_types: [build_depends_on]}
+    assert: {target_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: Build down or across
 ```
 
 - The file is UTF-8, at most 16 MiB (16,777,216 bytes); a byte order mark at its start is
@@ -54,12 +64,19 @@ relationships:                       # optional
   and no `/` at the start (design § 22 R9, R11). A scoped ID uses `/`, as in `demo:alpha/parse`.
 - Closed sets: system `kind`, `layer`, `lifecycle`, binding `kind`, contract `kind` and
   `stability`, endpoint `kind` and relationship `type` take exactly the values of
-  `spec/domains/topology.yaml`.
+  `spec/0-foundation/shared.yaml`, and `lifecycle` the wire values of the `System` lifecycle in
+  `spec/2-model/system.yaml`.
 - An alias's `target` is a system ID or another alias.
 - Endpoint kinds `system`, `capability` and `contract` must name a declared entity of that kind
-  (a `system` endpoint may name an alias). `component` names nothing yet: this version declares no
-  components. `authority`, `infrastructure` and `artifact` belong to other specifications and are
-  not resolved.
+  (a `system` endpoint may name an alias). `component` names nothing yet: the model declares
+  `Component` (`spec/2-model/system.yaml`), but this version reads no components. `authority`,
+  `infrastructure` and `artifact` belong to other specifications and are not resolved.
+- A declared system's ID carries the qualifier of the ecosystem that declares it: `<ecosystem
+  id>:` followed by at least one character, such as `demo:alpha` in the ecosystem `demo`
+  (`TS-QUALIFIER`, design § 22 R14). The ESS `SystemId` cannot state the qualifier of one
+  ecosystem, so the resolver checks it. A reference to a system of another ecosystem, such as an
+  endpoint `other:gamma`, is a reference, not a declaration: it is not checked for the qualifier
+  (and is `TS002` while nothing declares it).
 - `owner` and `domain` are references to things this version does not declare; they are not
   resolved.
 - A relationship's `status` says whether the edge is intended yet: a `proposed` edge does not
@@ -70,6 +87,34 @@ relationships:                       # optional
   URL of its `Cargo.toml` at a pinned commit:
   `https://github.com/<owner>/<repository>/blob/<commit>/<path>/Cargo.toml` (design § 22 R12).
   `topospec validate` does not check that the locator exists.
+
+## Model fields this version does not read
+
+The ESS model in `spec/` holds more than `topospec/0.1` reads (design § 22 R14). The loader
+refuses each of these as an unknown field until a story makes it read them:
+
+| model | fields not read |
+|---|---|
+| `System` | `owns`, `excludes`, `roles`, `domains`, `criticality`, `brand`, `placeholders` (`name` is read) |
+| `Component` | the entity (`component_id`, `system_id`) |
+| `Relationship` | `optional`, `scope`, `conditions`, `environment`, `version_constraint` |
+| `Contract` | `visibility`, `version_scheme`, `compatibility_policy` |
+| `Ecosystem` | `policy_refs` (`schema_version` is the file's `schema`, and `aliases` are read at the top of the file) |
+| `Policy` | none: every field is read ([`policy.md`](policy.md)) |
+| `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+
+The reverse holds too: every field the loader reads is a field or a relation of its ESS entity
+(design § 22 R14, R15), under the same name except where the model holds it another way:
+
+| read | held in the model as |
+|---|---|
+| a system's `lifecycle` | the state of the `System` lifecycle |
+| a system's `capabilities` and `contracts` | the `Capability` and `Contract` entities that name the system as their `provider` |
+| a policy's `select` and `assert` (§ 9.1) | the fields `scope` and `predicate` (§ 6.1) |
+| each `id` | the entity's identity, such as `system_id` |
+
+The ID character set of the model (the newtype `Id`, its alphabet and invariants) is the one
+`TS-ID-CHARS` checks.
 
 ## System files
 
@@ -114,6 +159,11 @@ is that model as JSON with object keys in byte order and no whitespace. `--diges
 have one digest. With system files the canonical form is that of the merged topology: it covers
 the content of every file read, and neither the order of `system_files` nor which file declares a
 system changes it. A topology split over files and the same topology in one file have one digest.
+Policies and policy files follow the same rules; a topology without policies has no `policies` key
+in its canonical form ([`policy.md`](policy.md)). The digest identifies the input, not its
+verdict: `--digest` prints it whenever the file loads and resolves (no exit-2 finding), also when
+a TS003 cycle or an enforced policy finding makes the run exit 1, so a change to such a topology
+can name it as its base revision ([`change.md`](change.md); design § 22 R18 (10)).
 
 ## Diagnostics
 
@@ -126,19 +176,26 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 
 | code | finding |
 |---|---|
-| `TS-INPUT-SIZE` | a file is over 16 MiB, an ecosystem file names over 1,024 system files, or the files read are over 64 MiB together; such input is not parsed (design § 22 R11, R12) |
-| `TS-FILE` | a file cannot be read, or a system file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice; or text that is not a file names system files |
+| `TS-INPUT-SIZE` | a file is over 16 MiB, an ecosystem file names over 1,024 system files or over 1,024 policy files, or the files read, policy files included, are over 64 MiB together; such input is not parsed (design § 22 R11, R12) |
+| `TS-FILE` | a file cannot be read, or a system or policy file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice across `system_files` and `policy_files`; or text that is not a file names system or policy files |
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |
-| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract and relationship IDs share one namespace |
+| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract, relationship and policy IDs share one namespace |
 | `TS002` | a reference that does not resolve: an endpoint, or an alias target that is neither a system nor an alias |
 | `TS-ALIAS-AMBIGUOUS` | an alias declared twice, or an alias that is also a declared ID |
 | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
 | `TS-ID-CHARS` | an ID outside `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (design § 22 R9, R11) |
+| `TS-QUALIFIER` | a declared system whose ID does not start with `<ecosystem id>:` and one more character (design § 22 R14) |
 
 Each code has its `fixtures/validate/fail-<code>.yaml`, except `TS-INPUT-SIZE`: a 16 MiB file is
 not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-YAML` or
 `TS-DUPLICATE-KEY` findings is read no further. An unknown `schema` is the
 only finding reported for its file. `TS-SCHEMA` findings stop the run before the resolver. The
 findings of every file read come out together, sorted.
+
+A file without these findings is then checked against the graph checks of
+[`graph.md`](graph.md): `TS003`, a cycle in the build projection, exits 1. Then its policies are
+evaluated ([`policy.md`](policy.md)): `TS003`, `TS004` and `TS005` findings of a `mode: report`
+policy are printed and exit 0; with `--strict`, or of a `mode: enforce` policy, an `error` finding
+exits 1.

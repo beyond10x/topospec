@@ -1,15 +1,25 @@
-//! `topospec validate --spec <file> [--digest]`: loads, normalizes and resolves one declaration
-//! file and the system files it names (`docs/format.md`). Exit 0 when it is valid, printing its
-//! digest with `--digest`; exit 2 with one `<code> <path>: <message>` line per finding on stderr,
-//! sorted; exit 4 when the output cannot be written (design § 12.2).
+//! `topospec validate --spec <file> [--digest] [--strict]`: loads, normalizes and resolves one
+//! declaration file and the system and policy files it names (`docs/format.md`), then runs the
+//! built-in graph check TS003 (`docs/graph.md`) and the policies of the topology
+//! (`docs/policy.md`). Exit 2 with one `<code> <path>: <message>` line per loader or resolver
+//! finding on stderr, in the loader's typed order. Otherwise the lines of `policy::check` are
+//! printed on stderr: every TS003 line, then every policy finding in the order `evaluate` returns
+//! them (code, policy ID, message; `docs/policy.md`), not sorted again as text. The run exits 1 when
+//! there is a TS003 cycle or an enforced policy finding (an `error` finding of a `mode: enforce`
+//! policy, or of any policy with `--strict`), and else exits 0, so that a `mode: report` finding is
+//! printed and does not fail the run. With `--digest` the digest is printed either way: it
+//! identifies the input, not its verdict (design § 22 R18 (10)). Exit 4 when the output cannot be
+//! written (design § 12.2).
 
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use topospec_core::graph::LocalPredicates;
 use topospec_core::load::load_and_resolve_file;
+use topospec_core::policy::check;
 
-const USAGE: &str = "usage: topospec validate --spec <file> [--digest]";
+const USAGE: &str = "usage: topospec validate --spec <file> [--digest] [--strict]";
 
 /// Writes `text` to stderr; a failed write is exit 4, else `code`.
 fn to_stderr(text: &str, code: u8) -> ExitCode {
@@ -30,6 +40,7 @@ fn usage(problem: &str) -> ExitCode {
 pub fn run(args: &[String]) -> ExitCode {
     let mut spec: Option<&str> = None;
     let mut digest = false;
+    let mut strict = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -39,6 +50,8 @@ pub fn run(args: &[String]) -> ExitCode {
             },
             "--spec" => return usage("--spec is given twice"),
             "--digest" => digest = true,
+            "--strict" if !strict => strict = true,
+            "--strict" => return usage("--strict is given twice"),
             other => return usage(&format!("unknown argument {other:?}")),
         }
     }
@@ -46,26 +59,37 @@ pub fn run(args: &[String]) -> ExitCode {
         return usage("--spec is required");
     };
 
-    match load_and_resolve_file(Path::new(spec)) {
-        Ok(resolved) if digest => {
-            let mut stdout = io::stdout().lock();
-            let written =
-                writeln!(stdout, "{}", resolved.topology.digest()).and_then(|()| stdout.flush());
-            match written {
-                Ok(()) => ExitCode::SUCCESS,
-                Err(error) => {
-                    to_stderr(
-                        &format!("topospec validate: cannot write the digest: {error}\n"),
-                        4,
-                    );
-                    ExitCode::from(4)
-                }
-            }
-        }
-        Ok(_) => ExitCode::SUCCESS,
+    let resolved = match load_and_resolve_file(Path::new(spec)) {
+        Ok(resolved) => resolved,
         Err(diagnostics) => {
             let text: String = diagnostics.iter().map(|d| format!("{d}\n")).collect();
-            to_stderr(&text, 2)
+            return to_stderr(&text, 2);
+        }
+    };
+    let checked = check(&resolved, &LocalPredicates);
+    let code = if checked.failed(strict) { 1 } else { 0 };
+    let mut stderr = io::stderr().lock();
+    if stderr
+        .write_all(checked.lines().as_bytes())
+        .and_then(|()| stderr.flush())
+        .is_err()
+    {
+        return ExitCode::from(4);
+    }
+    drop(stderr);
+    if !digest {
+        return ExitCode::from(code);
+    }
+    let mut stdout = io::stdout().lock();
+    let written = writeln!(stdout, "{}", resolved.topology.digest()).and_then(|()| stdout.flush());
+    match written {
+        Ok(()) => ExitCode::from(code),
+        Err(error) => {
+            to_stderr(
+                &format!("topospec validate: cannot write the digest: {error}\n"),
+                4,
+            );
+            ExitCode::from(4)
         }
     }
 }

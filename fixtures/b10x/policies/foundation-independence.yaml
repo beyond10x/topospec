@@ -1,0 +1,11 @@
+schema: topospec/0.1
+policies:
+  - id: b10x:foundation-independence
+    select: {source_layers: [semantics, primitives], edge_types: [build_depends_on, generated_from]}
+    assert: {reachable_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: >-
+      The foundations, the semantics and primitives systems, build on no system of a higher
+      layer, directly or through any chain of build edges, including chains through a system
+      outside the layer scheme that the layer matrix does not judge (design § 9.2 TS005).

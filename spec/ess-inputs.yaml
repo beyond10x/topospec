@@ -2,5 +2,18 @@ format: ess-inputs/2
 requires: ess 0.99.22
 specification:
   - system.yaml
-  - domains/topology.yaml
-scenarios: []
+  - 0-foundation/shared.yaml
+  - 1-governance/policy.yaml
+  - 2-model/system.yaml
+  - 3-boundary/capability.yaml
+  - 3-boundary/contract.yaml
+  - 4-composition/ecosystem.yaml
+  - 4-composition/relationship.yaml
+  - 5-evidence/observation.yaml
+  - 6-evolution/change.yaml
+scenarios:
+  - scenarios/a-placeholder-is-marked-and-settled.yaml
+  - scenarios/a-relocation-is-refused-as-the-cli-refuses-it.yaml
+  - scenarios/a-relocation-moves-one-binding-and-keeps-the-system.yaml
+  - scenarios/a-retired-system-id-is-not-reintroduced.yaml
+  - scenarios/a-system-is-revised-in-every-state-but-retired.yaml

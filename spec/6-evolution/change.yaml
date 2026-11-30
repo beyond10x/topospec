@@ -1,0 +1,127 @@
+domain: topospec.change
+
+summary: >-
+  The changes, proposed transitions from one topology revision to another (design § 6.1,
+  § 11.2), and the change operations each story brings (§ 22 R14 (12)): Relocate.
+
+naming:
+  wire: change
+  display: Change
+
+entities:
+  - name: topospec.change.Change
+    naming:
+      summary: >-
+        A proposed transition from one topology revision to another, applied transactionally
+        at an explicit base revision (§ 6.1, § 11.2).
+    identity:
+      name: change_id
+      type: topospec.shared.ChangeId
+    fields:
+      - name: base_revision
+        type: String
+      # JSON in the ESS model for v0.1 (the operations of § 11.2); the Rust checker types them
+      # (§ 22 R10).
+      - name: operations
+        type: List<Json>
+      - name: actor
+        type: topospec.shared.ActorRef
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]
+
+errors:
+  - name: topospec.change.SameLocator
+    summary: >-
+      The relocation moves the binding to the locator it moves it from, so nothing moved; the
+      CLI refuses such a change file as TS-SCHEMA (§ 22 R18 (1)).
+  - name: topospec.change.BindingOfAnotherSystem
+    summary: >-
+      The binding belongs to another system than the one the relocation names, so nothing
+      moved (§ 6.6); the CLI finds no binding of the named system at the locator, TS002.
+  - name: topospec.change.BindingNotAtFrom
+    summary: >-
+      The binding does not hold the locator the relocation moves it from, so nothing moved; the
+      CLI reports a locator no binding of the system holds at the current base as TS002
+      (§ 22 R18 (2)).
+
+# § 11.2 Relocate: change a binding without changing logical identity. The relocation addresses
+# the binding it moves; the system's ID, its other bindings and every edge stay as they are.
+# The base revision is the digest of the topology the change was written against; the Rust
+# checker compares it with the digest of the topology it applies to (TS-STALE-BASE), which the
+# ESS model does not hold. Each refusal here is the one the CLI gives for the same case
+# (§ 22 R18 (8)): a relocation to the locator it moves from first (TS-SCHEMA, refused when the
+# change file is read), then a binding of another system and a binding not at `from` (TS002 at a
+# current base). An unknown system needs no refusal here: a binding exists only for a declared
+# system (BindSystem), so a relocation naming another ID is refused as another system's (§ 22 R18).
+commands:
+  - name: topospec.change.RelocateSystem
+    naming:
+      wire: relocate-system
+      display: Relocate a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: binding_id
+        type: topospec.shared.BindingId
+      - name: from
+        type: String
+      - name: to
+        type: String
+      - name: base_revision
+        type: String
+    outcomes:
+      - name: same-locator
+        when: from == to
+        error: topospec.change.SameLocator
+        summary: The relocation moves the binding to the locator it moves it from, so nothing moved.
+      - name: binding-of-another-system
+        when_subject:
+          predicate: system_id != input.system_id
+        error: topospec.change.BindingOfAnotherSystem
+        summary: The binding is another system's, so nothing moved.
+      - name: not-at-from
+        when_subject:
+          predicate: locator != input.from
+        error: topospec.change.BindingNotAtFrom
+        summary: The binding is not at the locator the change moves it from, so nothing moved.
+      - name: relocated
+        updates: topospec.system.Binding
+        instance: binding_id
+        sets:
+          locator: input.to
+        emits:
+          - topospec.change.SystemRelocated
+        payload:
+          topospec.change.SystemRelocated:
+            system_id: input.system_id
+            binding_id: input.binding_id
+            from: input.from
+            to: input.to
+            base_revision: input.base_revision
+        summary: >-
+          The binding is at the new locator; the system's ID, its kind and its other bindings
+          are unchanged.
+
+events:
+  - name: topospec.change.SystemRelocated
+    naming:
+      summary: A binding of a system moved from one locator to another (§ 11.2 Relocate).
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: binding_id
+        type: topospec.shared.BindingId
+      - name: from
+        type: String
+      - name: to
+        type: String
+      - name: base_revision
+        type: String

@@ -12,6 +12,10 @@ system_files:
   - systems/substrate.yaml
   - systems/cortex.yaml
   - systems/slot.yaml
+policy_files:
+  - policies/acyclic-build.yaml
+  - policies/layer-matrix.yaml
+  - policies/foundation-independence.yaml
 relationships:
   - id: b10x:cloudspec-build-depends-on-ess
     type: build_depends_on

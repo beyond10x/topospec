@@ -2,5 +2,6 @@ format: ess-inputs/2
 requires: ess 0.99.22
 specification:
   - system.yaml
-  - domains/topology.yaml
+  - 0-foundation/shared.yaml
+  - 2-model/system.yaml
 scenarios: []

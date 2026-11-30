@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:pack-manifest
 kind: story
-status: proposed
+status: implemented
 title: 'Pack: the draft manifest and a MetaSpec render and docs build over topospec'
 relations:
 - decomposes: epic:metaspec-pack
@@ -18,12 +18,14 @@ scope:
 - confidence: cited
   path: ci/pack-manifest.yaml
 - confidence: cited
-  path: docs/metaspec-pack-check.json
-- confidence: cited
   path: docs/metaspec-pack.md
-revision: 6
+- confidence: cited
+  path: docs/pack-check.json
+revision: 12
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
+- {from: "proposed", to: "active", at: "2026-11-30T05:19:27Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T05:46:21Z", actor: "human:operator", revision: 12, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 
@@ -39,13 +41,13 @@ MetaSpec keeps the manifest of each pack it knows in its own repository; until i
 ## Scope
 
 - Adds the `documents` section to `ci/pack-manifest.yaml`: class `ecosystem`, `paths:
-  [fixtures/b10x/generated/*.yaml]`, `formats: [topospec-graph/1]`, `shape: parts-links/1`, `name:
+  [fixtures/b10x/generated/*.yaml]`, `shape: parts-links/1` (MetaSpec 0.2.0 refuses a `formats` key), `name:
   ecosystem`, `contain: {in: in}`, `ignore: [source]`, views per edge family (build, contracts,
   runtime, lineage; `collapse.groups by: layer` for the build view, owner's answer 2).
 - `docs/metaspec-pack.md`: how to build `metaspec` (tag 0.2.0, `cargo install` through slot) and run
   it over topospec; a map row in `AGENTS.md`; a line in `README.md`.
 - `metaspec pack check` over the manifest as it stands after this story is committed as
-  `docs/metaspec-pack-check.json` (`story:pack-tool` refreshes it), and recorded as `test_result`
+  `docs/pack-check.json` (`story:pack-tool` refreshes it), and recorded as `test_result`
   evidence on this story naming the MetaSpec tag. topospec's own gate does not run MetaSpec.
 
 ## Acceptance

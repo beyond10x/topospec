@@ -1,0 +1,17 @@
+schema: topospec/0.1
+policies:
+  - id: b10x:layer-matrix
+    select: {edge_types: [build_depends_on, generated_from]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: report
+    explanation: >-
+      A system builds on systems of its own layer or a lower one, the starting matrix of design
+      § 9.3 for production build dependencies (§ 9.2 TS004). Generated code counts as a build
+      input. A system outside the layer scheme is not judged.

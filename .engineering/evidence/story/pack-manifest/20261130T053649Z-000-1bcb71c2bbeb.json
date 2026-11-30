@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T05:36:49Z",
+  "actor": "human:operator",
+  "artifact": "story:pack-manifest",
+  "kind": "story",
+  "revision": 11,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 54f1355: fix/pack-manifest",
+    "review": "review-result:adversary-pack-manifest",
+    "outcome": "fixed"
+  }
+}
