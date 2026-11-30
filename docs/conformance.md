@@ -30,6 +30,7 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
   | another ecosystem | `the wrong source: the projection is of the ecosystem "<projection's>", and <file>, <taken>, is of the ecosystem "<source's>"` |
   | stale | `the projection is stale: its source.digest <digest> is not the digest of its source, <digest>; its source is <file>, <taken>` |
   | the source the lookup took does not load or resolve | the line `the lookup took <file> as the projection's source, and it does not load or resolve:`, then the diagnostics, as `--spec` gives them for that file |
+  | the source the lookup took has a system outside its lifecycle | the line `the lookup took <file> as the projection's source, and its systems are not in its lifecycle:`, then the findings, as `--spec` gives them for that file |
   This is the form a MetaSpec pack's `tool` section runs, which passes the document's path last.
 - `--observations`: one or more files, each `topospec-observations/0.1`
   ([`observations.md`](observations.md)) or `topospec-cargo-evidence/0.1`
@@ -40,9 +41,19 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
 - `--format`: `text` (the default) or `json`.
 
 Exit codes: 0 PASS, 1 FAIL, 3 UNKNOWN; 2 bad arguments, a file that does not load or resolve,
-an observation file a reader refuses, or a projection without a source, of the wrong source or
-stale; 4 the output cannot be written. A FAIL outranks UNKNOWN: a run with a violation exits 1
-whatever its coverage.
+a file with a system in a state its lifecycle does not hold or with an assessment its ecosystem
+does not declare, an observation file a reader refuses, or a projection without a source, of the
+wrong source or stale; 4 the output cannot be written. A FAIL outranks UNKNOWN: a run with a
+violation exits 1 whatever its coverage.
+
+A system's state and assessments are checked as `topospec validate` checks them
+([`format.md`](format.md) "Declared lifecycle"), after the file loads and resolves and before
+anything else. Each `TS-LIFECYCLE-STATE`, `TS-ASSESSMENT-NAME` or `TS-ASSESSMENT-READING` finding
+refuses the run with exit 2, and the refusal is the lines `topospec validate` prints, each naming
+the file and the field (design § 22 R30 (4)): before the declared lifecycle such a state was a
+loader finding, and a verdict over a topology `validate` refuses would pass the `check` step. A
+change's transitions are not read here: `TS-LIFECYCLE-TRANSITION` is `topospec change
+validate`'s.
 
 ## What a run checks
 

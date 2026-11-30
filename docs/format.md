@@ -197,8 +197,12 @@ A system declared in a system file is named by that file, as every finding there
 TS-LIFECYCLE-STATE $.system_files[systems/steward.yaml].systems[demo:zeta].lifecycle: system `demo:zeta` is in the state `archived`, which is not a state of the ecosystem's system_lifecycle: deprecated, experimental, graduated, graduation-candidate, incubating, maintained, retired, validated
 ```
 
-`topospec check` does not evaluate these rules yet: its findings and their types are those of
-[`conformance.md`](conformance.md).
+`topospec check` and `topospec graph` read such a topology as invalid input, as they read a state
+outside the six of § 6.3 before an ecosystem could declare its lifecycle: a `TS-LIFECYCLE-STATE`,
+`TS-ASSESSMENT-NAME` or `TS-ASSESSMENT-READING` finding exits 2 with the lines `topospec validate`
+prints ([`conformance.md`](conformance.md), [`graph.md`](graph.md); design § 22 R30 (4)). Neither
+reads a change, so `TS-LIFECYCLE-TRANSITION` is `topospec change validate`'s alone, and none of
+the four is a finding of `topospec check`'s answer.
 
 ## System files
 

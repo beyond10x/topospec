@@ -248,6 +248,89 @@ fn the_declared_lifecycle_passes_and_each_broken_copy_names_its_rule_and_file() 
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
+/// The commands besides `validate` and `change validate` that read a topology, each with the
+/// stream it refuses on: `topospec check` in both forms and `topospec graph` in both formats.
+const READERS: &[(&str, &[&str])] = &[
+    ("check-text", &["check", "--format", "text"]),
+    ("check-json", &["check", "--strict", "--format", "json"]),
+    ("graph-parts-links", &["graph", "--format", "parts-links"]),
+    (
+        "graph-mermaid",
+        &["graph", "--view", "build", "--format", "mermaid"],
+    ),
+];
+
+/// What `reader` refuses with, given the lines `validate` printed: `topospec check: ` before them
+/// on stderr in the text form, `{"error": …}` holding them on stdout in the JSON form, and the
+/// lines themselves on stderr from `graph`.
+fn refusal(reader: &str, output: &Output) -> String {
+    match reader {
+        "check-text" => text(&output.stderr).replacen("topospec check: ", "", 1),
+        "check-json" => {
+            let answer: serde_json::Value =
+                serde_json::from_slice(&output.stdout).unwrap_or_default();
+            match answer["error"].as_str() {
+                Some(error) => format!("{error}\n"),
+                None => text(&output.stdout),
+            }
+        }
+        _ => text(&output.stderr),
+    }
+}
+
+/// Design § 22 R30 (4): a topology `topospec validate` refuses for a system's state or
+/// assessment is invalid input to every other command that reads a topology, as a state outside
+/// the six of § 6.3 was before the declared lifecycle (TS-SCHEMA, exit 2). For each copy of the
+/// table that `validate` refuses (whatever rule it breaks), `check` and `graph` exit 2 with the
+/// finding lines `validate` prints, each naming the file of the system; the fixture itself is no
+/// refusal to them.
+#[test]
+fn every_reader_of_a_topology_refuses_what_validate_refuses_for_its_lifecycle() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("declared-lifecycle-readers");
+    let refused: Vec<&Row> = ROWS
+        .iter()
+        .filter(|row| matches!(row.run, Run::Validate))
+        .collect();
+    assert_eq!(
+        refused.iter().filter(|row| row.exit == 1).count(),
+        4,
+        "the table holds four copies validate refuses for their lifecycle"
+    );
+    let mut failures = Vec::new();
+    for row in refused {
+        let dir = root.join(row.name);
+        copy_tree(&fixture(), &dir);
+        apply(&dir, row.name, row.edit);
+        let spec = dir.join("ecosystem.yaml");
+        let spec = spec.to_str().expect("a UTF-8 path");
+        let validate = text(&topospec(&["validate", "--spec", spec]).stderr);
+        for (reader, args) in READERS {
+            let mut args = args.to_vec();
+            args.extend(["--spec", spec]);
+            let output = topospec(&args);
+            let code = output.status.code();
+            if row.exit == 0 {
+                if matches!(code, Some(2 | 4) | None) {
+                    failures.push(format!(
+                        "{} ({reader}): exit {code:?} over the fixture\n{}",
+                        row.name,
+                        text(&output.stderr)
+                    ));
+                }
+                continue;
+            }
+            let lines = refusal(reader, &output);
+            if code != Some(2) || lines != validate {
+                failures.push(format!(
+                    "{} ({reader}): exit {code:?}, expected 2 with the lines of validate:\n{validate}printed:\n{lines}",
+                    row.name
+                ));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
 /// Every lifecycle code the core emits has its row in docs/format.md, and every code a row of the
 /// table prints is one of them.
 #[test]

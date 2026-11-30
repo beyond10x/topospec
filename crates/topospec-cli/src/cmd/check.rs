@@ -21,6 +21,7 @@ use std::process::ExitCode;
 use topospec_adapters::cargo::{self, SystemStatus};
 use topospec_core::conform::{self, Coverage, Evidence};
 use topospec_core::graph::LocalPredicates;
+use topospec_core::lifecycle;
 use topospec_core::load::{MAX_INPUT_BYTES, load_and_resolve_file};
 use topospec_core::observe::{self, ObservationSet};
 use topospec_core::project::GraphDocument;
@@ -352,6 +353,18 @@ pub fn run(args: &[String]) -> ExitCode {
             return refuse(format, &text.join("\n"));
         }
     };
+    let findings = lifecycle::check(&resolved);
+    if !findings.is_empty() {
+        let mut text = Vec::new();
+        if taken == Taken::Lookup {
+            text.push(format!(
+                "the lookup took {} as the projection's source, and its systems are not in its lifecycle:",
+                shown(&spec)
+            ));
+        }
+        text.extend(findings.iter().map(ToString::to_string));
+        return refuse(format, &text.join("\n"));
+    }
     let file = format!("{}, {}", shown(&spec), taken.phrase());
     if let Some(projection) = &args.projection {
         let text = match read(projection) {

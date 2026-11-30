@@ -97,7 +97,11 @@ topospec graph --spec fixtures/b10x/ecosystem.yaml --view build --format mermaid
 ([`projection.md`](projection.md)). The command
 loads and resolves the file as `topospec validate` does and prints the projection on stdout; exit
 0, also when the projection has a cycle, since a rendering is no check. Bad arguments, an unknown
-view or format, and a file with findings exit 2; output that cannot be written exits 4.
+view or format, and a file with findings exit 2; output that cannot be written exits 4. A file
+with a system in a state its lifecycle does not hold, or with an assessment its ecosystem does not
+declare, is such a file: it exits 2 with the lines `topospec validate` prints for it
+(`TS-LIFECYCLE-STATE`, `TS-ASSESSMENT-NAME`, `TS-ASSESSMENT-READING`; [`format.md`](format.md)
+"Declared lifecycle", design § 22 R30 (4)), and nothing is rendered.
 
 The rendering is a mermaid flowchart, `flowchart LR`, then one node line per node in label byte
 order, `n<i>["<label>"]` with `<i>` its position, then one `n<s> --> n<t>` line per edge in byte
