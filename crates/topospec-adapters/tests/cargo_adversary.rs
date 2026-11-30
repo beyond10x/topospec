@@ -149,10 +149,8 @@ fn a_path_dependency_into_an_excluded_directory_is_built_with_its_dependencies()
     let evidence = app_with(&[
         (
             "Cargo.toml",
-            &format!(
-                "[package]\nname = \"app\"\n\n[dependencies]\nmodel = {{ path = \"generated/model\" }}\n\n\
-                 [workspace]\nmembers = []\nexclude = [\"generated/model\"]\n"
-            ),
+            "[package]\nname = \"app\"\n\n[dependencies]\nmodel = { path = \"generated/model\" }\n\n\
+             [workspace]\nmembers = []\nexclude = [\"generated/model\"]\n",
         ),
         (
             "generated/model/Cargo.toml",
