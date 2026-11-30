@@ -1,0 +1,40 @@
+name: Documentation validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build documentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - name: Install the site's dependencies
+        run: npm --prefix website ci
+      - name: Type-check the site
+        run: npm --prefix website run typecheck
+      - name: Build the site; a broken link fails the build
+        run: npm --prefix website run build
+      - name: Check the built site (landing paragraph, no machine path)
+        run: npm --prefix website run check
+      - name: Expect the check to fail on each planted fixture
+        timeout-minutes: 8
+        run: npm --prefix website run check:fixtures
