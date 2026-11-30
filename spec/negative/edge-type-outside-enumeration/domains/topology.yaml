@@ -1,0 +1,80 @@
+domain: topospec.topology
+
+types:
+  - name: topospec.topology.RelationshipId
+    kind: newtype
+    of: String
+
+  - name: topospec.topology.TopologyRef
+    kind: newtype
+    of: String
+
+  - name: topospec.topology.EndpointKind
+    kind: enum
+    variants:
+      - system
+      - capability
+      - contract
+      - component
+      - authority
+      - infrastructure
+      - artifact
+
+  - name: topospec.topology.EndpointRef
+    kind: struct
+    fields:
+      - name: kind
+        type: topospec.topology.EndpointKind
+      - name: id
+        type: topospec.topology.TopologyRef
+
+  # The 14 edge types of design § 7, as spec/domains/topology.yaml declares them.
+  - name: topospec.topology.EdgeType
+    kind: enum
+    variants:
+      - build_depends_on
+      - test_depends_on
+      - uses_contract
+      - requires_capability
+      - provides_capability
+      - realizes
+      - runtime_calls
+      - publishes_event
+      - subscribes_event
+      - deploys_on
+      - contains
+      - governed_by
+      - supersedes
+      - generated_from
+
+entities:
+  - name: topospec.topology.Relationship
+    identity:
+      name: relationship_id
+      type: topospec.topology.RelationshipId
+    fields:
+      - name: source
+        type: topospec.topology.EndpointRef
+      - name: target
+        type: topospec.topology.EndpointRef
+      - name: type
+        type: topospec.topology.EdgeType
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]
+
+views:
+  # The defect: `depends_on` is no edge type of § 7. A dependency is `build_depends_on` or
+  # `test_depends_on`; the set is closed.
+  - name: topospec.topology.Dependencies
+    source: topospec.topology.Relationship
+    consistency: read_your_writes
+    filter: type == depends_on
+    fields:
+      - name: relationship_id
+        type: topospec.topology.RelationshipId
+      - name: source
+        type: topospec.topology.EndpointRef
+      - name: target
+        type: topospec.topology.EndpointRef

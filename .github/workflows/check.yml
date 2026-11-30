@@ -73,5 +73,22 @@ jobs:
           echo "$RUNNER_TEMP/aep-tool/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/aep-tool/bin/aep" --version
 
+      - name: Install the ESS CLI the specification requires (requires of spec/ess-inputs.yaml, release binary)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          version=$(sed -n 's/^requires:[[:space:]]*ess[[:space:]]*\([^[:space:]]*\).*/\1/p' spec/ess-inputs.yaml | head -n 1)
+          if [ -z "$version" ]; then echo "no ess release in the requires of spec/ess-inputs.yaml"; exit 1; fi
+          dir="$RUNNER_TEMP/ess-tool"
+          mkdir -p "$dir/bin"
+          cd "$RUNNER_TEMP"
+          gh release download "$version" --repo beyond10x/ess --pattern "ess-$version-x86_64-unknown-linux-gnu.tar.gz" --pattern SHA256SUMS
+          grep " ess-$version-x86_64-unknown-linux-gnu.tar.gz$" SHA256SUMS | sha256sum -c -
+          tar -xzf "ess-$version-x86_64-unknown-linux-gnu.tar.gz"
+          install -m 0755 "$(find . -type f -name ess -perm -u+x | head -1)" "$dir/bin/ess"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/ess" --version
+
       - name: Run the gate
         run: task check
