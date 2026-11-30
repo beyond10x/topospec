@@ -4,11 +4,12 @@
 //! (`docs/metaspec-pack.md`). The gate does not run MetaSpec: each case states the rule of
 //! MetaSpec 0.2.0 it holds the manifest to (`schema/metaspec-pack-1.schema.json`, tag 0.2.0).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value as Json;
 use serde_yaml_ng::Value as Yaml;
+use topospec_core::model::EdgeType;
 
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -51,23 +52,30 @@ fn class() -> Yaml {
     classes[0].clone()
 }
 
-/// The blocks of `spec/`: the stem of each `<n>-<layer>/<block>.yaml`.
-fn spec_blocks() -> BTreeSet<String> {
-    let mut blocks = BTreeSet::new();
+/// The layers of `spec/`, by number: each directory `<n>-<layer>` with its name and the stems of
+/// its `<block>.yaml` files, sorted.
+fn spec_layers() -> BTreeMap<u64, (String, Vec<String>)> {
+    let mut layers = BTreeMap::new();
     let spec = repo().join("spec");
     for entry in std::fs::read_dir(&spec).expect("spec/ reads") {
         let path = entry.expect("an entry").path();
-        let name = path.file_name().unwrap_or_default().to_string_lossy();
-        let numbered = name
-            .split_once('-')
-            .is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-        if !path.is_dir() || !numbered {
+        let name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let Some((number, layer)) = name.split_once('-') else {
+            continue;
+        };
+        if !path.is_dir() || number.is_empty() || !number.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
+        let number: u64 = number.parse().expect("a layer number");
+        let mut blocks = Vec::new();
         for file in std::fs::read_dir(&path).expect("a layer directory reads") {
             let file = file.expect("an entry").path();
             if file.extension().is_some_and(|e| e == "yaml") {
-                blocks.insert(
+                blocks.push(
                     file.file_stem()
                         .unwrap_or_default()
                         .to_string_lossy()
@@ -75,8 +83,18 @@ fn spec_blocks() -> BTreeSet<String> {
                 );
             }
         }
+        blocks.sort();
+        layers.insert(number, (layer.to_string(), blocks));
     }
-    blocks
+    layers
+}
+
+/// The blocks of `spec/`: the stem of each `<n>-<layer>/<block>.yaml`.
+fn spec_blocks() -> BTreeSet<String> {
+    spec_layers()
+        .into_values()
+        .flat_map(|(_, blocks)| blocks)
+        .collect()
 }
 
 /// The edge types of `spec/`, the closed set `topospec.shared.EdgeType` (§ 7).
@@ -190,8 +208,8 @@ fn every_file_the_class_reads_is_a_projection_whose_keys_metaspec_reads() {
     }
 }
 
-/// The views are the edge families of § 7, in this order: each edge type of `spec/` is carried
-/// by exactly one view, so no link of a document falls to an implicit `all` view.
+/// The views are the edge families of § 7, in this order, each with the edge types R19 (2) gives
+/// it; the next case holds that together they carry every edge type once.
 const FAMILIES: [(&str, &[&str]); 4] = [
     (
         "build",
@@ -220,7 +238,7 @@ const FAMILIES: [(&str, &[&str]); 4] = [
 ];
 
 #[test]
-fn the_views_are_the_edge_families_and_carry_each_edge_type_once() {
+fn the_views_are_the_edge_families_in_order() {
     let class = class();
     let views = class["views"]
         .as_sequence()
@@ -231,7 +249,6 @@ fn the_views_are_the_edge_families_and_carry_each_edge_type_once() {
         FAMILIES.iter().map(|(id, _)| *id).collect::<Vec<_>>(),
         "one view per edge family"
     );
-    let mut carried = Vec::new();
     for (view, (id, family)) in views.iter().zip(FAMILIES) {
         assert!(
             view["title"].as_str().is_some_and(|t| !t.is_empty()),
@@ -242,15 +259,64 @@ fn the_views_are_the_edge_families_and_carry_each_edge_type_once() {
             "view {id}: a layout MetaSpec 0.2.0 draws"
         );
         assert_eq!(texts(&view["carries"]), family, "view {id} carries");
-        carried.extend(texts(&view["carries"]));
     }
-    let mut sorted = carried.clone();
-    sorted.sort();
-    sorted.dedup();
-    assert_eq!(sorted.len(), carried.len(), "an edge type in two views");
-    let mut expected = edge_types();
-    expected.sort();
-    assert_eq!(sorted, expected, "the views carry the edge types of spec/");
+}
+
+/// The edge types a view may carry are the ones the projection emits: `EdgeType::ALL` of the
+/// model, the type of a link's `carries`, and the closed set `topospec.shared.EdgeType` of
+/// `spec/`. The two sets are one, and each type of either is carried by exactly one view of the
+/// manifest, so a type added to the model or to `spec/` and to no view, or to two views, fails
+/// here; so does every link of the committed projection whose type no view carries.
+#[test]
+fn every_edge_type_of_the_model_and_of_spec_is_carried_by_exactly_one_view() {
+    let model: BTreeSet<String> = EdgeType::ALL
+        .iter()
+        .map(|t| t.as_str().to_string())
+        .collect();
+    let declared = edge_types();
+    let spec: BTreeSet<String> = declared.iter().cloned().collect();
+    let mut problems = Vec::new();
+    if spec.len() != declared.len() {
+        problems.push(format!("spec/ declares an edge type twice: {declared:?}"));
+    }
+    for t in model.difference(&spec) {
+        problems.push(format!("{t}: in EdgeType::ALL, not in spec/"));
+    }
+    for t in spec.difference(&model) {
+        problems.push(format!("{t}: in spec/, not in EdgeType::ALL"));
+    }
+
+    let class = class();
+    let mut views_of: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for view in class["views"].as_sequence().expect("views") {
+        let id = view["id"].as_str().unwrap_or("?").to_string();
+        for t in texts(&view["carries"]) {
+            views_of.entry(t).or_default().push(id.clone());
+        }
+    }
+    for t in model.union(&spec) {
+        match views_of.get(t).map(Vec::as_slice).unwrap_or_default() {
+            [] => problems.push(format!("{t}: carried by no view")),
+            [_] => {}
+            views => problems.push(format!("{t}: carried by {views:?}")),
+        }
+    }
+    for t in views_of.keys() {
+        if !model.contains(t) && !spec.contains(t) {
+            problems.push(format!("{t}: carried by a view, no edge type"));
+        }
+    }
+
+    let projection = yaml("fixtures/b10x/generated/b10x.topospec-graph.yaml");
+    for link in projection["links"].as_sequence().expect("links") {
+        let t = link["carries"].as_str().unwrap_or("?");
+        if views_of.get(t).is_none_or(Vec::is_empty) {
+            problems.push(format!(
+                "a link of the b10x projection carries {t}, in no view"
+            ));
+        }
+    }
+    assert!(problems.is_empty(), "{problems:#?}");
 }
 
 /// The build view draws one box per layer of the systems (the MetaSpec owner's answer 2: a row
@@ -348,6 +414,128 @@ fn the_recorded_pack_check_is_valid_and_holds_no_local_path() {
             "docs/pack-check.json holds a local path: {string}"
         );
     }
+}
+
+/// `<n> <word>`, with the plural for any `n` but 1.
+fn counted(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// `docs/pack-check.json` is recorded by hand, so it goes stale when the pack changes. Its counts
+/// and layer list are what the pack holds now: the blocks and layers of `spec/` (each directory
+/// `<n>-<layer>` with its blocks), the KPIs of `kpis/catalogue.yaml`, the document classes of the
+/// manifest and the files each class's glob matches. The counts `docs/metaspec-pack.md` quotes
+/// are the same. A record that differs is stale and is recorded again (design § 22 R19 (6)).
+#[test]
+fn the_recorded_pack_check_counts_what_the_pack_holds() {
+    let check: Json =
+        serde_json::from_str(&read("docs/pack-check.json")).expect("docs/pack-check.json parses");
+    let mut stale = Vec::new();
+    let mut same = |what: &str, recorded: &Json, now: Json| {
+        if *recorded != now {
+            stale.push(format!("{what}: recorded {recorded}, the pack holds {now}"));
+        }
+    };
+
+    let layers = spec_layers();
+    let blocks = spec_blocks().len();
+    same(
+        "counts.blocks",
+        &check["counts"]["blocks"],
+        Json::from(blocks),
+    );
+    same(
+        "counts.layers",
+        &check["counts"]["layers"],
+        Json::from(layers.len()),
+    );
+    let recorded_layers: Vec<Json> = check["layers"]
+        .as_array()
+        .expect("`layers` is a list")
+        .iter()
+        .map(|layer| {
+            let mut blocks: Vec<String> = layer["blocks"]
+                .as_array()
+                .map(|b| {
+                    b.iter()
+                        .map(|b| b.as_str().unwrap_or("?").to_string())
+                        .collect()
+                })
+                .unwrap_or_default();
+            blocks.sort();
+            serde_json::json!({"number": layer["number"], "name": layer["name"], "blocks": blocks})
+        })
+        .collect();
+    let spec_layer_list: Vec<Json> = layers
+        .iter()
+        .map(|(number, (name, blocks))| {
+            serde_json::json!({"number": number, "name": name, "blocks": blocks})
+        })
+        .collect();
+    same(
+        "layers",
+        &Json::Array(recorded_layers),
+        Json::Array(spec_layer_list),
+    );
+
+    let catalogue = yaml("kpis/catalogue.yaml");
+    let kpis = catalogue["kpis"]
+        .as_sequence()
+        .expect("kpis/catalogue.yaml holds a list `kpis`")
+        .len();
+    same("counts.kpis", &check["counts"]["kpis"], Json::from(kpis));
+
+    let manifest = yaml("ci/pack-manifest.yaml");
+    let classes = manifest["documents"]
+        .as_sequence()
+        .expect("ci/pack-manifest.yaml holds a list `documents`");
+    let mut per_class = Vec::new();
+    let mut documents = 0;
+    for class in classes {
+        let mut matched_files = BTreeSet::new();
+        for glob in texts(&class["paths"]) {
+            matched_files.extend(matched(&glob));
+        }
+        documents += matched_files.len();
+        per_class.push(serde_json::json!({
+            "class": class["class"].as_str(),
+            "shape": class["shape"].as_str(),
+            "documents": matched_files.len(),
+        }));
+    }
+    same(
+        "counts.document_classes",
+        &check["counts"]["document_classes"],
+        Json::from(classes.len()),
+    );
+    same(
+        "counts.documents",
+        &check["counts"]["documents"],
+        Json::from(documents),
+    );
+    same("documents", &check["documents"], Json::Array(per_class));
+
+    let page = read("docs/metaspec-pack.md")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    let quoted = format!(
+        "{} in {}, {}, {} in {}",
+        counted(blocks, "block", "blocks"),
+        counted(layers.len(), "layer", "layers"),
+        counted(kpis, "KPI", "KPIs"),
+        counted(documents, "document", "documents"),
+        counted(classes.len(), "class", "classes"),
+    );
+    if !page.contains(&quoted) {
+        stale.push(format!(
+            "docs/metaspec-pack.md does not quote the counts `{quoted}`"
+        ));
+    }
+    assert!(
+        stale.is_empty(),
+        "docs/pack-check.json is stale; record it again: {stale:#?}"
+    );
 }
 
 /// `docs/metaspec-pack.md` builds MetaSpec from the tag the answers name and runs the two
