@@ -1,0 +1,45 @@
+---
+format: aep.planning-md/3
+id: epic:m4-boundary-governance
+kind: epic
+status: proposed
+title: 'M4: boundary governance: layer rules, contracts, exceptions and report-only conformance in CI'
+relations:
+- serves: vision:topospec
+- depends_on: epic:m2-semantic-mvp
+- depends_on: epic:m3-observed-topology
+revision: 2
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 2}
+---
+## Outcome
+
+Milestone M4 of design § 18: boundary governance. Layer rules, contract access, ownership and
+exceptions are evaluated against the intended and observed graphs, and a reviewed b10x baseline
+runs as report-only conformance in CI with verdicts PASS, FAIL, UNKNOWN and
+PASS_WITH_EXCEPTIONS. Serves objective 2 of `vision:topospec`.
+
+## Scope
+
+- Policy model with built-in predicates only (§ 9.1): graph acyclic, layer matrix, foundation
+  independence, contract access.
+- Exceptions: scoped, approved, expiring; an expired exception fails strict validation (§ 9.4,
+  TS015).
+- The conformance algorithm and verdicts (§ 10.4, § 10.5): findings with stable fingerprints,
+  expected versus observed, evidence, severity; undeclared observed edges, missing required edges,
+  unresolved targets and stale evidence reported apart.
+- Report-only conformance of the b10x fixture in CI, and a negative fixture CI must reject.
+
+## Out of Scope
+
+- Enforcing on changed systems (M5 ratchet).
+- Who approves cross-system changes, exceptions and graduation (§ 20 item 8): the owner's
+  decision. Until then exceptions record an approver field without an authority check.
+
+## Acceptance
+
+- `topospec check` on the b10x fixture with its committed observations exits 0 in report-only
+  mode and prints every finding with policy ID and fingerprint.
+- A fixture with a deliberate invalid build edge makes `topospec check --strict` exit 1, and the
+  CI job fails on it.
+- Two runs over reordered equivalent input print byte-identical findings.

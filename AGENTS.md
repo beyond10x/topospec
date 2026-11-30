@@ -1,0 +1,52 @@
+# AGENTS.md: topospec
+
+TopoSpec specifies the architecture of a software ecosystem as a typed graph of logical systems,
+contracts, capabilities, relationships, ownership and lifecycle, checks it against policies and
+compares it with observed repositories and manifests. Humans start at [`README.md`](README.md);
+the design is [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md), and its § 22 is the
+decision record.
+
+## State
+
+Design and plan only (2026-11-30). No code and no specification yet. Public repository.
+
+## Map
+
+| path | what |
+|---|---|
+| `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
+| `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
+| `Taskfile.yml` | `task check`: the checks that exist today |
+
+## Owns
+
+- The TopoSpec model: entities, identities, the relationship algebra (design § 6, § 7).
+- Policy evaluation, exceptions and verdicts (§ 9, § 10.4, § 10.5).
+- Discovery and projection adapters and their evidence records (§ 10.2, § 13).
+- The b10x instance, as a fixture in `fixtures/b10x/` until a separate instance repository is
+  decided (§ 22 R1).
+
+## Does not own
+
+- General system semantics: ESS. Specification packs: MetaSpec. Actors and authority: OrgSpec.
+  Infrastructure: CloudSpec. Agent architectures: AgenticSpec. TopoSpec references their
+  identities; it does not redefine them (§ 4).
+- Any hosting change: a repository transfer, rename, ruleset or metadata write. Projections plan
+  such changes; applying one is a separate authorized operation (§ 12.2).
+
+## Rules
+
+- **Specs first.** A noun gets its typed home (per the M0 decision, § 22) before code.
+- **Tests** are Rust tests and ESS scenarios. No shell, AWK or jq tests. **No Python** in anything
+  committed.
+- Builds and tests go through [`slot`](https://github.com/beyond10x/slot). The test step ends
+  within 2 minutes and no test runs over 60 s. The § 16 performance benchmark runs in a `slow`
+  lane, never in the test step.
+- **Pure core.** Model, resolver, graph and policy do no network IO (§ 12.1). Adapters do.
+- **Fixtures** describe public repositories only. Anything about non-public repositories waits
+  for the owner's decision (§ 22 R2).
+- **Public repository.** No person name, no company or customer name, no non-public repository or
+  service name, no local path and no reference to private instruction files in any file, commit
+  message or pull request text.
+- **Planning** changes go through the `aep` CLI only; never edit a file under
+  `.engineering/planning/` by hand.

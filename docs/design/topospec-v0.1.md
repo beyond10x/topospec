@@ -1,0 +1,708 @@
+# TopoSpec
+
+## Design proposal: executable architecture for software ecosystems
+
+**Status:** Draft for discussion · **Version:** 0.1.0 · **Date:** 2026-11-30  
+**Initial reference ecosystem:** beyond10x (b10x)  
+**Proposed repositories:** `beyond10x/topospec` (generic specification and tooling), `beyond10x/topology` (ecosystem instance)
+
+> A software ecosystem should be specified, reasoned about, governed and evolved as a system—not inferred from its repository layout.
+
+## 1. Executive summary
+
+TopoSpec is a proposed specification framework for the architecture of an evolving software ecosystem. It represents logical systems, their responsibilities, contracts, capabilities, dependencies, ownership, lifecycle and implementation bindings as a typed graph. Its executable semantics validate architecture changes, compare intended and observed architecture, and produce evidence of conformance.
+
+The initial problem is concrete: beyond10x has grown from an incubation environment into a portfolio of specifications, execution systems, services, developer tools and experiments. GitHub's flat organization namespace obscures the logical structure. Moving repositories to multiple organizations or a nested GitLab hierarchy would improve navigation but would not, by itself, protect architectural boundaries.
+
+TopoSpec makes the logical architecture independent of hosting, branding, packaging and deployment. Weft can graduate from `beyond10x/weft` to `weft-systems/weft` without changing its system identity. A shared foundation can serve many products without belonging to one product's hierarchy. Architectural policies become testable constraints rather than prose alone.
+
+The first deliverable should be a working b10x ecosystem instance and a small validator, not a new general-purpose language. Reuse ESS and MetaSpec wherever their verified semantics fit; extend them only where the reference case establishes a need.
+
+## 2. Context and motivation
+
+### 2.1 The incubation problem
+
+Incubation encourages rapid experimentation, extraction, recombination and replacement. Successful experiments eventually acquire external consumers, stable contracts and maintenance obligations. Their historical repository location is not an adequate architectural classification.
+
+A flat repository list mixes specification standards, implementations, shared libraries, deployed services, application products, experiments, documentation, and retired work. These are not equivalent units. One repository can implement several logical systems; one system can span several repositories. A product can compose systems that remain independently maintained.
+
+### 2.2 The boundary problem
+
+Uncontrolled dependencies gradually turn reusable primitives into application-specific code. Duplicate capabilities emerge when teams or agents cannot discover existing owners. Internal implementation details become de facto public interfaces. Experimental dependencies can silently become critical. Changes to protocols can affect consumers that the author did not know existed.
+
+These problems are architectural, not merely organizational. A catalog, diagram or package dependency scanner alone cannot solve them.
+
+### 2.3 The b10x hypothesis
+
+The working portfolio hypothesis is that ESS and MetaSpec provide specification foundations; OrgSpec, CloudSpec and AgenticSpec define domain architectures; Weft, Spindle, Substrate and Loom provide execution capabilities; Cortex and Connectors provide reusable services; Slot and Ratchet offer independent engineering utility; and other repositories explore future directions.
+
+This is an initial classification derived from prior discussion, not an audited dependency graph. TopoSpec must support correcting this model with repository evidence and maintainer decisions.
+
+## 3. Goals, non-goals and principles
+
+### 3.1 Goals
+
+- Provide stable identities for logical systems independently of repositories and brands.
+- Express architectural roles, boundaries, public contracts, capability ownership and typed relationships.
+- Make selected architectural invariants machine-checkable.
+- Discover actual dependencies and compare them against intended architecture with provenance and coverage.
+- Support incremental adoption without blocking incubation unnecessarily.
+- Model graduation, relocation, extraction, consolidation and retirement as explicit changes.
+- Generate consistent views for maintainers, external users, agents and hosting platforms.
+- Support architecture-aware impact analysis and proposed changes before implementation.
+
+### 3.2 Non-goals
+
+- Replace Git, GitHub, GitLab, package registries, build systems or deployment platforms.
+- Replace ESS, MetaSpec, OrgSpec, CloudSpec or AgenticSpec with competing semantics.
+- Infer every architectural relationship automatically from source code.
+- Prove arbitrary semantic correctness, runtime safety or business responsibility from static dependency checks.
+- Force all systems into a monorepo, one technology stack or a universal strict layer hierarchy.
+- Become a mandatory centralized runtime dependency for every product.
+- Require repository moves or rebranding before delivering value.
+
+### 3.3 Design principles
+
+1. Logical identity is independent of physical realization.
+2. A graph is authoritative; trees are projections.
+3. Domains, kinds, layers, ownership and lifecycle are orthogonal.
+4. Intent and observation are separate; discovery cannot silently rewrite policy.
+5. Edges have semantics; a build dependency is not a service interaction.
+6. Contracts define boundaries; repositories are implementation containers.
+7. Unknown is not equivalent to absent or conformant.
+8. Governance is proportional to stability and criticality.
+9. Specifications, diagnostics and generated views are reproducible and portable.
+10. Experiments may be disposable; stable consumer obligations are not.
+
+## 4. Relationship to the specification family
+
+| Specification | Proposed responsibility relative to TopoSpec |
+|---|---|
+| ESS | General system behavior, state transitions and invariants; candidate execution foundation |
+| MetaSpec | Candidate common specification-pack representation, tooling and composition |
+| OrgSpec | Actors, teams, authority, ownership and organizational responsibilities |
+| CloudSpec | Infrastructure architecture, resource and deployment topology |
+| AgenticSpec | Agent architectures, roles, execution and evaluation |
+| TopoSpec | Logical software-system topology, contracts, dependency boundaries and ecosystem evolution |
+
+TopoSpec references external identities and contracts rather than duplicating their definitions. For example, an ownership record may reference an OrgSpec role; a deployment binding may reference a CloudSpec resource; an agent authorized to propose changes may be described in AgenticSpec. None of these integrations is required for the initial validator.
+
+**Integration decision gate:** inspect current ESS/MetaSpec schema, identity, graph, invariant and transition semantics before choosing serialization or execution strategy. The examples below are proposed TopoSpec notation, not claims about existing ESS syntax or implementations.
+
+## 5. Conceptual architecture
+
+```mermaid
+flowchart TD
+  I[Intent: ecosystem and local declarations] --> N[Normalize and resolve identities]
+  O[Observation: repositories, registries, APIs] --> E[Evidence normalization]
+  N --> G[Typed intended graph]
+  E --> H[Typed observed graph]
+  G --> V[Conformance and impact engine]
+  H --> V
+  P[Policies and approved exceptions] --> V
+  V --> R[Diagnostics and evidence]
+  G --> X[Projection engine]
+  R --> X
+  X --> W[Catalog, graphs, agent context, hosting metadata]
+  C[Proposed topology changes] --> N
+```
+
+A generic engine has no knowledge of b10x-specific repository names. The b10x instance defines domains, layer rules, ownership, lifecycle policy and actual systems. Discovery adapters provide observations; projection adapters create derived views. Neither adapter type owns the intended architecture.
+
+## 6. Semantic model
+
+### 6.1 Core entities
+
+| Entity | Meaning | Required minimum |
+|---|---|---|
+| Ecosystem | Governance scope containing related systems | ID, schema version, policy references |
+| System | Independently identifiable unit of architectural responsibility | ID, kind, purpose, lifecycle, owner reference |
+| Domain | Bounded subject area | ID, name |
+| Layer | Architectural role within a named dependency policy | ID, policy membership |
+| Capability | Named responsibility or behavior offered by a system | ID, bounded context, provider/authority |
+| Contract | Versioned boundary describing permitted interaction | ID, provider, kind, stability, reference |
+| Component | Optional internal unit of a system | ID, containing system |
+| Binding | Physical realization or location | ID, system, kind, locator |
+| Relationship | Typed directed edge | ID, source, target, type |
+| Ownership | Governance or maintenance responsibility | subject, role, owner reference |
+| Policy | Constraint over entities, edges or transitions | ID, scope, severity, predicate |
+| Exception | Time-bounded authorization for a policy deviation | ID, policy, scope, rationale, approval, expiry |
+| Observation | Evidence-backed assertion about current realization | subject, assertion, source, revision, collector |
+| Change | Proposed transition from one topology revision to another | ID, base revision, operations, actor |
+
+### 6.2 Identity and references
+
+System IDs are immutable within an ecosystem and never reused after retirement. Use canonical ecosystem-qualified IDs such as `b10x:weft`; short names may resolve locally. Human names, aliases, brands and repository paths may change. Contract and capability IDs are likewise stable and scoped by provider or bounded context.
+
+External ecosystems use qualified references and explicit trust/import policies. A reference can be unresolved during discovery, but unresolved required internal references block strict validation. Alias resolution must reject ambiguity and cycles. Rename operations preserve identity; splits introduce new identities and record lineage.
+
+### 6.3 System classifications
+
+| Dimension | Example values | Cardinality |
+|---|---|---|
+| Kind | specification, library, runtime, service, tool, application, documentation, research | One primary kind; optional secondary roles |
+| Domain | infrastructure, knowledge, agentic, organization, engineering, systems | Primary plus optional additional domains |
+| Layer | semantics, primitives, execution, composition, experience | Per named layer scheme; optional for nonparticipating systems |
+| Lifecycle | experimental, incubating, validated, graduated, deprecated, retired | One current state |
+| Stability | internal, unstable, stable | Per contract, not inferred from lifecycle |
+| Criticality | exploratory, supporting, strategic, critical | Policy-defined classification |
+| Brand | b10x, weft-systems, independent | Optional presentation identity |
+
+Do not use these classifications to infer dependencies. A runtime may expose a stable library contract while other interfaces remain internal. A graduated product can still contain experimental components.
+
+### 6.4 Boundaries and capabilities
+
+Each system declares its purpose, owned responsibilities, explicitly excluded responsibilities and public contracts. A capability may have multiple implementations. Distinguish the authority that defines or controls a capability in a bounded context from providers that implement it. Multiple interchangeable providers are legitimate; competing authoritative owners require explicit delegation or coordination.
+
+Responsibility statements are useful for humans and agents but are not automatically enforceable from free text. Machine checks operate on typed capability IDs, declared contracts, imports and ownership rules. Semantic responsibility violations require structured evidence or human review.
+
+### 6.5 Contracts
+
+Contract kinds include package API, protocol, service API, event schema, specification schema, CLI, plugin interface and data format. Each has provider, visibility, stability, version scheme, compatibility policy and an artifact reference or digest where available.
+
+Consumers declare the contract or capability they require and compatible version range. Internal contracts are inaccessible outside their declared scope except by approved exception. Version compatibility is assessed using contract-specific tooling; a generic version comparison does not prove behavioral compatibility.
+
+### 6.6 Physical bindings
+
+Bindings include repositories, repository subpaths, packages, container images, deployments, documentation sites and source archives. They are many-to-many with systems. A repository observation must be attributable to a system or marked ambiguous; a repo-wide dependency does not automatically imply a dependency for every system within it.
+
+## 7. Relationship algebra
+
+All edge directions below are source to target. Dependency projections select relevant edge types and normalize their direction; not every relation is a dependency.
+
+| Type | Meaning | Typical rule |
+|---|---|---|
+| `build_depends_on` | Source requires target to build | Acyclic in declared build graph |
+| `test_depends_on` | Source uses target for tests | Separate from production build policy |
+| `uses_contract` | Source consumes target's public contract | Visibility and version checks |
+| `requires_capability` | Source needs capability | Resolve provider or explicit external obligation |
+| `provides_capability` | Source implements capability | May have multiple providers |
+| `realizes` | Source implements a specification | Conformance evidence, not automatically a build edge |
+| `runtime_calls` | Source invokes target at runtime | May be cyclic; evaluate contract and failure coupling |
+| `publishes_event` / `subscribes_event` | Source exchanges events via a contract | Schema and authority checks |
+| `deploys_on` | Source is realized on infrastructure | Deployment projection |
+| `contains` | Source contains an internal component | Acyclic containment |
+| `governed_by` | Source is governed by an authority | Ownership projection |
+| `supersedes` | Source replaces target | Lineage, no lineage cycles |
+| `generated_from` | Source artifact derives from target | Provenance, not necessarily runtime coupling |
+
+Edges may carry scope, optionality, feature conditions, environment, version constraints and justification. Conditions use a constrained, deterministic expression model. Evaluate per supported configuration where feasible; report unexamined configurations rather than assuming coverage. Transitive reachability is projection-specific. For example, `realizes` followed by `runtime_calls` does not imply a transitive build dependency.
+
+## 8. Proposed serialization and example
+
+YAML is a human-authored interchange candidate. Normalize into a canonical typed representation before validation and hashing. Reject duplicate keys, ambiguous IDs and unsupported schema versions. JSON Schema may validate shape, but graph and transition constraints require semantic validation.
+
+The following illustrative instance declares a few systems, not a verified b10x baseline. In particular, the proposed Weft/Substrate dependency needs source verification and owner approval.
+
+```yaml
+schema: topospec/v0alpha1
+ecosystem:
+  id: b10x
+  name: beyond10x
+  purpose: Incubate and graduate specification-native systems
+  policy_refs: [b10x:architecture-policy]
+
+owners:
+  - id: b10x:maintainers
+    kind: team
+    label: Proposed maintainer group
+
+systems:
+  - id: b10x:ess
+    name: ESS
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Define executable system semantics
+    bindings:
+      - kind: repository
+        locator: https://github.com/beyond10x/ess
+
+  - id: b10x:cloudspec
+    name: CloudSpec
+    kind: specification
+    domain: infrastructure
+    layer: semantics
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Define infrastructure architectures
+    bindings:
+      - kind: repository
+        locator: https://github.com/beyond10x/cloudspec
+
+  - id: b10x:substrate
+    name: Substrate
+    kind: runtime
+    domain: execution
+    layer: primitives
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Capability-constrained execution
+    bindings:
+      - kind: repository
+        locator: https://github.com/beyond10x/substrate
+    capabilities:
+      - id: b10x:substrate/confined-execution
+        context: execution
+        role: provider
+
+  - id: b10x:weft
+    name: Weft
+    kind: runtime
+    domain: infrastructure
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    brand: weft-systems
+    purpose: Realize specification-defined infrastructure
+    bindings:
+      - kind: repository
+        locator: https://github.com/beyond10x/weft
+    boundaries:
+      owns: [workload-placement, infrastructure-lifecycle]
+      excludes: [specification-translation, general-agent-reasoning]
+
+relationships:
+  - id: b10x:weft-realizes-cloudspec
+    type: realizes
+    source: b10x:weft
+    target: b10x:cloudspec
+    status: proposed
+  - id: b10x:weft-requires-confinement
+    type: requires_capability
+    source: b10x:weft
+    target: b10x:substrate/confined-execution
+    optional: true
+    status: proposed
+```
+
+Proposed edges do not authorize actual dependencies in strict mode until approved. Real declarations must include contract references for any public interaction that policy requires. Ownership and lifecycle values above are placeholders, not actual assignments.
+
+## 9. Architecture policies and invariants
+
+### 9.1 Policy model
+
+Policies have stable IDs, scope selectors, deterministic predicates, severity, enforcement mode and explanation templates. An implementation should initially provide built-in predicates rather than an unrestricted scripting language. Custom policy evaluation must be sandboxed and reproducible.
+
+```yaml
+policies:
+  - id: b10x:acyclic-build
+    select: {edge_types: [build_depends_on]}
+    assert: {graph: acyclic}
+    severity: error
+    mode: report
+  - id: b10x:foundation-independence
+    select: {source_layer: primitives, edge_types: [build_depends_on]}
+    assert: {target_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+  - id: b10x:public-boundaries
+    select: {edge_types: [uses_contract]}
+    assert: {contract_access: permitted}
+    severity: error
+    mode: report
+```
+
+### 9.2 Baseline invariant catalog
+
+| ID | Constraint | Evidence / mechanism |
+|---|---|---|
+| TS001 | Unique immutable system identity | Schema, revision history |
+| TS002 | Valid required references | Resolver |
+| TS003 | No cycles in selected build projection | Strongly connected components; self-loop check |
+| TS004 | Permitted layer dependencies | Policy matrix, resolved edges |
+| TS005 | Foundations independent of their consumers | Direct and configured transitive reachability |
+| TS006 | Observed internal dependencies declared | Manifest/lockfile/import evidence |
+| TS007 | Consumers use permitted contracts | Contract reference, source-level checks where available |
+| TS008 | Required capabilities resolvable | Capability/provider registry |
+| TS009 | Authority ownership unambiguous in context | Ownership records and delegations |
+| TS010 | Stable contracts maintain compatibility | Contract-specific check result |
+| TS011 | Critical required dependencies meet stability policy | Lifecycle and contract metadata |
+| TS012 | Experiments isolated from stable critical paths | Scoped dependency reachability |
+| TS013 | Lifecycle transitions authorized | Transition validator and approval evidence |
+| TS014 | Repository metadata matches projection | Hosting API observations |
+| TS015 | Exceptions authorized and unexpired | Policy exception records |
+| TS016 | Retired systems have no unresolved required consumers | Reverse reachability and obligations |
+| TS017 | Required observation coverage satisfied | Coverage matrix and freshness checks |
+
+### 9.3 Example layer policy
+
+Rows are consumers; columns are dependencies. This matrix applies to production build dependencies only, and is a starting hypothesis for b10x.
+
+| Consumer ↓ / dependency → | Semantics | Primitives | Execution | Composition | Experience |
+|---|---:|---:|---:|---:|---:|
+| Semantics | Allow* | Deny | Deny | Deny | Deny |
+| Primitives | Allow | Allow* | Deny | Deny | Deny |
+| Execution | Allow | Allow | Allow* | Deny | Deny |
+| Composition | Allow | Allow | Allow | Allow* | Deny |
+| Experience | Allow | Allow | Allow | Allow | Allow* |
+
+*Same-layer edges must still satisfy acyclicity and contract constraints. Tools, specifications with implementation tooling, and cross-cutting infrastructure may need component-level classification or separate schemes. Do not assign arbitrary layers merely to make the matrix pass. Runtime service interactions and test tooling have their own policies.
+
+### 9.4 Exceptions and baseline ratchet
+
+An exception is narrowly scoped to policy, edge/system, reason, approver, creation revision and expiry. It never suppresses evidence. Expired exceptions fail strict validation. Existing violations can be baselined individually; new violations and expanded baseline violations fail as enforcement is enabled. No blanket waiver for an entire repository unless explicitly justified.
+
+## 10. Intent, observation and conformance
+
+### 10.1 Sources of truth
+
+- Central ecosystem instance owns global identity, architecture rules, cross-system authorizations and lifecycle decisions.
+- Local declarations own system-provided contracts, components and local metadata within delegated scope.
+- Observations record facts about implementation at specific revisions.
+- Generated views never become authoritative inputs by accident.
+
+Define field-level authority and reject contradictory declarations. Proposed local changes to central architectural facts are submitted as topology changes; they do not overwrite approved intent. Snapshot composition pins local declarations to immutable revisions.
+
+### 10.2 Discovery adapters
+
+| Adapter | Evidence | Important limitation |
+|---|---|---|
+| GitHub/GitLab | Repository inventory, default branches, archive state, metadata | Visibility and API limits; repository is not system |
+| Cargo | Workspace manifests, dependency kinds, feature/target conditions, resolved graph | Registry aliases and optional features require resolution |
+| Other package ecosystems | Manifests and lockfiles | Dynamic imports and generated code may be missed |
+| Source analysis | Imports and internal API use | Language-specific precision and false positives |
+| API/schema | OpenAPI, protobuf, event schemas, CLI metadata | Behavioral semantics not guaranteed |
+| CI/deployment | Workflow references, image and service bindings | Deployment intent may differ from live state |
+| Runtime telemetry | Observed service calls and events | Sampling cannot establish absence |
+| Manual attestation | Design decisions and semantic responsibilities | Requires attributable owner and review |
+
+Start with GitHub and Cargo discovery; do not make a comprehensive language analyzer an MVP prerequisite. Use immutable commit references, collector versions, timestamps, scope and artifact hashes. Keep credentials and sensitive payloads out of public evidence.
+
+### 10.3 Observation record example
+
+```yaml
+observation:
+  id: obs-example-001
+  collector: cargo-adapter@0.1.0
+  subject: b10x:weft
+  assertion:
+    type: build_depends_on
+    target: b10x:substrate
+    scope: production
+  evidence:
+    repository: https://github.com/beyond10x/weft
+    revision: EXAMPLE_COMMIT_SHA
+    path: Cargo.toml
+    locator: dependencies.substrate
+  observed_at: 2026-11-30T00:00:00Z
+  confidence: exact-manifest
+```
+
+This is synthetic evidence illustrating the record format; it does not assert that the referenced dependency or manifest entry actually exists.
+
+### 10.4 Conformance algorithm
+
+1. Load and validate schemas; normalize identities and references.
+2. Compose pinned central and local declarations with authority rules.
+3. Materialize intended graphs per edge type and applicable configuration.
+4. Collect or load observations; map artifacts to systems; record coverage and ambiguity.
+5. Normalize observed relationships; compare with authorized and required relationships.
+6. Evaluate graph, contract, ownership and lifecycle policies; apply scoped exceptions.
+7. Produce deterministic findings, evidence, coverage report and overall verdict.
+8. Generate a change/impact report when comparing revisions.
+
+A finding has stable fingerprint, policy ID, affected entities, expected versus observed values, evidence, severity, exception status and suggested remediation. Fingerprints exclude volatile timestamps. Sort outputs canonically.
+
+### 10.5 Verdict semantics
+
+| Verdict | Meaning |
+|---|---|
+| PASS | All required checks pass with sufficient evidence and coverage |
+| FAIL | At least one enforced constraint is violated |
+| UNKNOWN | Required evidence or coverage is missing and no enforced failure is known |
+| PASS_WITH_EXCEPTIONS | Required checks pass except explicitly authorized deviations |
+
+Report-only findings remain visible and do not imply an enforced failure. Strict CI fails on FAIL or UNKNOWN; approved exceptions may pass according to policy. Missing observations cannot prove a relationship absent. Distinguish unexpected observed edges, missing required edges, unresolved targets and stale evidence.
+
+## 11. Architecture evolution and governance
+
+### 11.1 Lifecycle state machine
+
+```mermaid
+stateDiagram-v2
+  [*] --> experimental
+  experimental --> incubating
+  incubating --> validated
+  validated --> graduated
+  experimental --> retired
+  incubating --> deprecated
+  validated --> deprecated
+  graduated --> deprecated
+  deprecated --> retired
+  validated --> incubating: requalification
+```
+
+Lifecycle is an explicit architectural decision, not a popularity or release-count metric. Graduation is independent of hosting relocation. Consolidation is an operation that may lead to deprecation of an old system; it is not itself a lifecycle state.
+
+### 11.2 Transition operations
+
+| Operation | Preconditions and effects |
+|---|---|
+| Introduce | New immutable identity, purpose, owner; initial lifecycle set |
+| Extract | Identify moved capability/contracts, create new system, preserve consumer compatibility or migration plan |
+| Split | New identities and lineage; map obligations to successors |
+| Consolidate | Resolve overlapping authority, map contracts and consumers, deprecate superseded identity |
+| Delegate | Authorized transfer of a responsibility or capability authority |
+| Graduate | Meet graduation policy; assign governance, stability commitments and public identity |
+| Relocate | Change binding without changing logical identity; verify redirects and consumer references |
+| Deprecate | Publish replacement or migration plan and support window |
+| Retire | No unresolved mandatory consumers; preserve identity tombstone and lineage |
+
+Changes apply transactionally to the intended graph at an explicit base revision. Validate post-state invariants and transition preconditions; reject stale base revisions or require rebase/revalidation. External effects (GitHub transfer, publishing packages) are separate, auditable operations with idempotent retry and compensation plans. A successful spec transition does not assert external actions succeeded.
+
+### 11.3 Graduation criteria
+
+A candidate should have a defined purpose and boundaries, named maintainers, versioned public contracts, documented dependency obligations, reproducible build/release process, security reporting and license clarity, sufficient conformance evidence, and a sustainable support model. Any outstanding exception must be reviewed. Criteria are policy-driven and appropriate to the system kind; a small CLI should not need a cloud platform's governance burden.
+
+### 11.4 Example: Weft graduation and relocation
+
+```yaml
+change:
+  id: b10x:graduate-weft-example
+  base_revision: EXAMPLE_TOPOLOGY_DIGEST
+  operations:
+    - op: graduate
+      system: b10x:weft
+      governance: weft-systems
+    - op: relocate
+      system: b10x:weft
+      from: https://github.com/beyond10x/weft
+      to: https://github.com/weft-systems/weft
+```
+
+This hypothetical change requires separate approvals, evidence and verified destination control. Preserve contract and package identities where practical. Validate redirects, workflows, secrets, registry publishing, documentation, incoming links and integrations before declaring migration complete. No repository transfer is implied by this design document.
+
+## 12. Tooling architecture and interfaces
+
+### 12.1 Logical components
+
+- Model: typed entities, relationships, schema versions and canonical serialization.
+- Resolver: identity, alias, external reference and declaration composition.
+- Graph: typed projections, reachability, SCCs, path explanations and diffs.
+- Policy: built-in predicates, exception handling and transition checks.
+- Discovery: adapter interface and provenance normalization.
+- Conformance: intent/observation comparison, coverage and reporting.
+- Projection: catalog, diagrams, agent context and hosting metadata plans.
+- CLI: thin entry point over the core library.
+
+Rust is a plausible implementation choice given the b10x ecosystem, but verify compatibility with existing ESS/MetaSpec tooling before committing. Keep policy evaluation independent of network I/O. Use a normalized in-memory graph initially; a database or hosted control plane is not required for the MVP.
+
+### 12.2 CLI contract (proposed)
+
+```bash
+topospec validate --spec ecosystem.yaml
+topospec discover --adapter github --adapter cargo --output observations.json
+topospec check --spec ecosystem.yaml --observations observations.json
+topospec graph --view build --format mermaid
+topospec explain --system b10x:weft
+topospec impact --system b10x:substrate --edge build_depends_on
+topospec diff --base REV_A --head REV_B
+topospec change validate --file changes/graduate-weft.yaml
+topospec project --target github --plan
+topospec project --target catalog --output generated/catalog.json
+```
+
+Suggested exit codes: 0 success/pass; 1 enforced violation; 2 invalid input/configuration; 3 insufficient evidence; 4 adapter or operational failure. A report-only mode can return success while preserving actual findings in output. JSON output is versioned; human output is explanatory. Mutating hosting projections require a distinct apply operation with authorization, dry-run preview and audit record.
+
+### 12.3 Agent interface
+
+Provide read-only structured queries for system purpose, owners, allowed dependencies, exported contracts, capability providers, policy explanations and impact paths. Responses include topology revision and evidence status. Agents can propose changes but cannot approve their own exceptions or rewrite intent through discovery. Provide compact per-system architecture context for coding agents and validate their resulting changes against the same rules as human changes.
+
+## 13. Hosting and presentation projections
+
+GitHub organizations remain flat repository namespaces; nested teams are not nested repository paths. GitLab subgroups offer hierarchical namespace projection, but neither hosting model represents the full typed graph.
+
+Generate a portfolio tree (domain/kind/lifecycle), dependency diagrams, contract indexes, public catalog and repository metadata from the canonical graph. GitHub custom properties and topics can express selected classifications where supported; rulesets can target selected repositories subject to plan and permission constraints. The GitLab adapter may propose subgroup placement. Neither should mandate migration.
+
+Branding is another projection: beyond10x can remain the incubator, with graduated brands and shared specification ecosystems presented independently. Public catalogs must filter private systems, private edges and sensitive metadata. Never infer that a private dependency can be disclosed because one endpoint is public.
+
+## 14. Repository layout
+
+```text
+beyond10x/topospec/          # generic semantics and tooling
+  spec/                     # normative model, schema, policy semantics
+  crates/                   # proposed implementation modules
+  adapters/                 # reusable discovery/projection adapters
+  fixtures/                 # synthetic ecosystems
+  tests/                    # conformance and compatibility suite
+  docs/
+
+beyond10x/topology/          # concrete ecosystem instance
+  ecosystem.yaml
+  systems/                  # central identity and boundary declarations
+  contracts/                # cross-system contract references
+  policies/                 # b10x-specific rules
+  lifecycle/                # graduation and retirement policies
+  exceptions/               # approved deviations
+  changes/                  # architecture change proposals/records
+  observations/             # pinned sanitized snapshots or artifact references
+  generated/                # derived catalog, diagrams and metadata plans
+  tests/                    # b10x-specific architecture assertions
+```
+
+Start with one instance repository and a small reusable validator if that reduces overhead. Extract the generic repository after the model has been tested. Existing project-owned ecosystem manifests should be reused or adapted, not duplicated without a migration plan. Local `topospec.yaml` declarations are optional until delegation semantics are established.
+
+## 15. Initial b10x portfolio seed
+
+The following is a **proposed seed taxonomy**, based on prior repository discussion. It is not a complete or current inventory, and does not establish actual dependency edges, owners, stability or maturity. Every entry should be confirmed by discovery and maintainer review before becoming authoritative.
+
+| Family | Candidate systems / repositories | Architectural concern |
+|---|---|---|
+| Specification foundations | ESS, MetaSpec | General system and specification-pack semantics |
+| Domain specifications | OrgSpec, CloudSpec, AgenticSpec | Organization, infrastructure and agentic architecture |
+| Specialized specifications | RFCSpec, CodeSpec, ShellSpec, ModelSpec, Gatter | Domain exploration and supporting semantics |
+| Execution foundations | Spindle, Substrate, Entity Runtime | Execution primitives and system realization |
+| Infrastructure products | Weft, Mantle, Sandbox | Infrastructure and confined environments |
+| Governed autonomy | Canon, AEP, Loom, Harness, MetaHarness, Takt, Conductor | Governed agent and engineering execution |
+| Agent ecosystem support | Engineering Protocols, AEP Service, Workspace, Tools, Extensions, AgentPlugins, A2A, MCP, Runbook | Protocols, integration and coordination |
+| Knowledge | Cortex, Epistemic Knowledge Runtime | Evidence-backed knowledge systems |
+| Shared services | Connectors, Connectors Definitions, Eventlog, Identity, Mandate, Secrets, LLM, LLM Gateway, Inference, Inbox, Thalamus | Integration, authority, persistence, inference and observation |
+| Engineering tools | Slot, Ratchet, Codegate, Gates, Worktree, Repoview, UXUI, UILab | Developer utility and engineering quality |
+| Research | Surf, Swell, Patchback, Swarm, Workflow, Widgets, Research, Agentic Principles | Experiments and demonstrators |
+| Portfolio infrastructure | Website, Docs System, ESS UI Templates, examples, architecture documentation | Presentation and shared documentation |
+| Legacy candidates | Agency, AgentIDE, Control Plane, Service SDK, Commission, Governor, Intake | Verify archive status, lineage and replacement obligations |
+
+Initial architecture hypotheses to review:
+
+- Domain specifications should not require a particular downstream runtime merely to define their semantics.
+- Weft should not own infrastructure format translation if that responsibility is assigned to CloudSpec.
+- Spindle and Substrate should retain general-purpose boundaries rather than acquire product-specific dependencies.
+- Shared knowledge, identity and integration services should expose explicit contracts usable by multiple products.
+- Standalone tools such as Slot should not require adoption of the entire ecosystem.
+- Experimental projects may consume stable foundations; stable critical paths should not silently acquire experimental dependencies.
+
+These are candidate policy decisions, not assertions about today's source code.
+
+## 16. Security, trust and operational requirements
+
+- Read-only discovery credentials with minimum scope; separate credentials for optional projection application.
+- Treat repository contents, local declarations and adapter outputs as untrusted input. Never execute arbitrary repository scripts during default discovery.
+- Pin tool and schema versions; record artifact provenance; verify signatures where policy requires them.
+- Bound graph size, recursion, input size and policy evaluation resources; reject malicious references and YAML expansion attacks.
+- Avoid storing secrets, private source excerpts or sensitive graph edges in public reports.
+- Require independent approval for policy changes, broad exceptions and governance transitions.
+- Separate authoritative intent from generated files; reproducible diffs must show changes to policy and declared dependencies.
+- Cache immutable observations by revision; detect stale observations and unavailable adapters.
+- Define recovery for interrupted discovery and projection; never mark partial apply as complete.
+
+Performance targets for the MVP (proposed, not measured): validate a graph of 1,000 systems and 20,000 edges in under five seconds on a typical development machine, excluding network discovery. Ensure bounded memory and report actual benchmark conditions. Incremental validation may follow once full validation is reliable.
+
+## 17. Verification strategy
+
+| Test category | Required cases |
+|---|---|
+| Schema and identity | Duplicate IDs, unknown version, alias cycle, missing required target |
+| Graph semantics | Build cycle, self-loop, allowed runtime cycle, conditional edges, multiple providers |
+| Layering | Valid downward edge, forbidden upward edge, forbidden transitive consumer coupling |
+| Contracts | Internal access, incompatible version, missing contract evidence |
+| Ownership | Multiple authorized providers, conflicting authority, delegated responsibility |
+| Observations | Undeclared edge, missing required edge with full coverage, partial coverage, ambiguous attribution |
+| Exceptions | Valid exception, expired exception, incorrect scope, baseline expansion |
+| Lifecycle | Valid graduation, rejected retirement with consumers, relocation preserving identity |
+| Reproducibility | Identical canonical digest and findings from reordered equivalent input |
+| Security | Oversized input, untrusted declarations, redaction of private topology |
+| Adapters | Pagination, API failure, rate limiting, renamed repos, workspace feature conditions |
+| Projection | Generated catalog agrees with model; dry-run has no side effects |
+
+Use synthetic fixtures and pinned b10x snapshots. Property tests should verify that relocation does not alter dependency identity, projection never changes intent, and adding an unrelated node cannot eliminate an existing violation. Test negative cases as first-class conformance examples.
+
+## 18. Delivery plan and acceptance criteria
+
+| Milestone | Scope | Exit criteria |
+|---|---|---|
+| M0: Foundation review | Inspect ESS, MetaSpec and existing catalog tooling | Written reuse/extension decision and agreed vocabulary |
+| M1: Inventory | Public/private inventory as authorized, stable IDs, system/repo bindings | All in-scope repositories mapped or explicitly unclassified; coverage report |
+| M2: Semantic MVP | Schema, resolver, typed edges, graph validation | Fixtures pass; deterministic diagnostics; no remote runtime required |
+| M3: Observed topology | GitHub and Cargo adapters | Pinned evidence, explicit coverage, ambiguous/unresolved mappings reported |
+| M4: Boundary governance | Layer rules, contracts, ownership and exceptions | Reviewed b10x baseline; report-only conformance in CI |
+| M5: Ratchet | Enforce selected constraints on changed systems | New violations rejected; legacy baseline and exceptions visible |
+| M6: Projections | Catalog, diagrams, agent context, GitHub metadata plan | Views reproducible from topology; no manual duplication of authoritative metadata |
+| M7: Evolution | Change operations and graduation workflow | Tested relocation and graduation dry-run without identity change |
+| M8: Generalization | Extract reusable TopoSpec model and adapters | At least one non-b10x fixture or real ecosystem supported without hard-coded b10x semantics |
+
+No timeline is prescribed: scope and implementation choices depend on foundation compatibility and inventory quality. The critical path is M0–M4. Hosting migration and broad adapter coverage are not prerequisites.
+
+### 18.1 First useful vertical slice
+
+Model ESS, CloudSpec, Weft, Substrate, Cortex and Slot; map real repositories and Cargo packages; establish two or three reviewed boundary policies; collect pinned dependency evidence; render a graph and conformance report; introduce a deliberate invalid edge in a fixture and demonstrate that CI rejects it. Include a relocation-only change that preserves system identity.
+
+### 18.2 Success measures
+
+Track inventory coverage, dependency attribution coverage, unresolved architectural responsibilities, undeclared internal dependencies, new violations, baseline burn-down, expired exceptions, contract compatibility coverage and projection drift. Do not treat raw repository count, graph density or zero reported violations under incomplete coverage as success.
+
+## 19. Alternatives and tradeoffs
+
+| Alternative | Strength | Limitation / decision |
+|---|---|---|
+| GitLab nested groups | Better physical hierarchy | Not an architecture graph; optional projection only |
+| Multiple GitHub organizations | Independent branding and governance | Can fragment discovery; use for genuine graduation, not taxonomy alone |
+| Monorepo | Atomic changes and easier dependency discovery | Changes development and release model; not required |
+| Service catalog / software catalog | Mature ownership and discovery concepts | Evaluate interoperability; TopoSpec focuses on normative constraints and evolution |
+| Package graph only | Objective build dependency evidence | Misses contracts, capability ownership, runtime and lifecycle |
+| Architecture diagrams / ADRs | Human-readable decisions | Cannot alone provide machine conformance; retain as complementary evidence |
+| Entirely new DSL | Maximum control | Premature duplication; prefer existing ESS/MetaSpec semantics where suitable |
+
+The main risk is building a sophisticated specification framework before validating that it improves real architectural decisions. Mitigate with a small instance, a limited number of high-value rules, and measurable conformance coverage.
+
+## 20. Open decisions
+
+1. Which existing ESS and MetaSpec primitives can express the model and transitions without extension?
+2. Is TopoSpec best represented as a MetaSpec pack, an ESS system, a combination, or an adjacent schema with adapters?
+3. Which identities and contract declarations should be locally authored versus centrally approved?
+4. What is the actual b10x dependency graph, including private repositories and conditional build configurations?
+5. Which architectural invariants are immediately enforceable, and which require manual review?
+6. What constitutes a bounded context for capability authority across the ecosystem?
+7. Which stability/version schemes already exist in the projects?
+8. Who approves cross-system changes, exceptions and graduation decisions?
+9. Which existing project-owned catalog manifests should be migrated or referenced?
+10. Is TopoSpec an available name and namespace? Branding/trademark clearance remains unperformed.
+
+## 21. Recommended decision
+
+Adopt TopoSpec as an architectural initiative, with beyond10x itself as the first reference ecosystem. Preserve the incubator's flexibility while introducing explicit system identity, contract boundaries, dependency evidence and graduation governance.
+
+Do not begin with a repository migration or a fully generalized language. Begin with a concrete model and a conformance checker. When the model can explain why a proposed dependency is permitted, why a boundary is violated, and what a project relocation changes (or does not change), it has delivered its essential value.
+
+> TopoSpec is the specification of how independently evolving systems fit together—and the executable guardrail that keeps those relationships intentional.
+
+## 22. Decision record
+
+Decisions taken since the design was accepted as a project. Each names its date and who took it. Decisions of
+the repository's maintainers are defaults inside the repository; decisions that change the shape of the
+project come from the owner.
+
+| ID | Date | Decision | By |
+|---|---|---|---|
+| R1 | 2026-11-30 | Start with `beyond10x/topospec` only. `beyond10x/topology` is not created: the b10x instance starts as a fixture inside this repository (`fixtures/b10x/`), as § 14 allows ("start with one instance repository and a small reusable validator"). A separate instance repository comes back to the owner as a decision. | owner |
+| R2 | 2026-11-30 | The b10x fixture covers public repositories of the beyond10x organization only. The non-public part of § 18 M1 ("public/private inventory as authorized") and § 20 item 4 are open until the owner authorizes them. | owner |
+| R3 | 2026-11-30 | Planning lives in an AEP store under `.engineering/planning/` (profile `development.standard`). Milestones M0–M4 of § 18 are epics; the vertical slice of § 18.1 is decomposed into stories. M5–M8 are not filed yet. | maintainers |
+| R4 | 2026-11-30 | Specifications first: TopoSpec's nouns get a typed home (ESS or MetaSpec, per the M0 decision) before code. Tests are written in Rust and as ESS scenarios; no shell, AWK or jq tests, and no Python in anything committed. | maintainers |
+| R5 | 2026-11-30 | The test step of the gate ends within 120 s and no test runs over 60 s. The § 16 performance target (1,000 systems, 20,000 edges) is measured in a separate `slow` lane, not in the test step. | maintainers |
+
+| R6 | 2026-11-30 | § 20 items 1–2, the M0 decision: TopoSpec is an ESS system for its nouns, lifecycle and change operations (`spec/`), plus a Rust library and thin CLI for graph checks, canonical digest and verdicts; documents follow MetaSpec's parts/links shape so MetaSpec can render them. The review behind it is [`m0-foundation-review.md`](m0-foundation-review.md), option A there. | owner |
+| R7 | 2026-11-30 | Graph predicates (cycles, reachability, layer matrix, containment tree, graph diff) are written behind a trait in `topospec-core`, not as one more private copy beside those in other specification repositories. A shared graph-predicate library is requested from MetaSpec; TopoSpec moves to it when it lands, and its own implementation of the trait is then removed. | owner |
+| R8 | 2026-11-30 | The vocabulary is the mapping in § 6 of the M0 review: TopoSpec nouns are ESS entities and MetaSpec parts; a relationship is an ESS entity (it carries attributes) and a MetaSpec link. | maintainers |
+
+Open, and decided by the owner: § 20 item 8 (who approves cross-system changes, exceptions and graduation)
+and item 10 (name and trademark clearance).
+
+## Appendix A. Glossary
+
+- **Intended topology:** approved normative architecture at a particular revision.
+- **Observed topology:** evidence-derived assertions about implementation at pinned revisions.
+- **Conformance:** evaluated relationship between intent, observation and policies under declared coverage.
+- **Boundary:** explicit allocation of responsibilities and permitted interfaces.
+- **Capability:** named function or responsibility in a bounded context.
+- **Contract:** versioned interaction boundary exposed by a provider.
+- **Projection:** derived representation optimized for a specific audience or platform.
+- **Graduation:** transition from incubation to defined independent or stable governance; not necessarily a repository move.
+- **Ratchet:** incremental enforcement that prevents new violations while existing ones are resolved.
+
+## Appendix B. Design provenance and limitations
+
+This proposal develops the architecture discussed in the b10x conversation. Repository names, proposed classifications and example relationships are seed inputs, not freshly audited implementation facts. No source tree, private repository, dependency manifest, existing ESS/MetaSpec schema or hosting plan was independently verified during preparation of this document. The YAML, CLI, policy identifiers, state machine, performance targets and repository layout are proposed design choices, not existing TopoSpec features. No external repository or organization was created or modified.
+
+Reference entry points for the foundation review: [beyond10x repositories](https://github.com/orgs/beyond10x/repositories), [ESS](https://github.com/beyond10x/ess), [MetaSpec](https://github.com/beyond10x/metaspec), [OrgSpec](https://github.com/beyond10x/orgspec), [CloudSpec](https://github.com/beyond10x/cloudspec), [AgenticSpec](https://github.com/beyond10x/agenticspec), [Weft](https://github.com/beyond10x/weft).

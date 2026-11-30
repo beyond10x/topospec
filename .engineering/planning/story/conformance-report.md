@@ -1,0 +1,60 @@
+---
+format: aep.planning-md/3
+id: story:conformance-report
+kind: story
+status: proposed
+title: 'M4: topospec check compares intent and observations and prints a verdict with fingerprinted findings'
+relations:
+- decomposes: epic:m4-boundary-governance
+- serves: vision:topospec
+- depends_on: story:boundary-policies
+- depends_on: story:cargo-evidence
+scope:
+- confidence: cited
+  path: crates/topospec-cli/src/cmd/check.rs
+- confidence: cited
+  path: crates/topospec-core/src/conform.rs
+- confidence: cited
+  path: crates/topospec-core/tests/conform.rs
+- confidence: cited
+  path: fixtures/conform
+revision: 6
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
+---
+## Epic
+
+Decomposes `epic:m4-boundary-governance`.
+
+## Context
+
+Design § 10.4 conformance algorithm; § 10.5 verdicts PASS, FAIL, UNKNOWN, PASS_WITH_EXCEPTIONS;
+missing observations never prove absence; a finding has a stable fingerprint that excludes
+timestamps; outputs sorted canonically. § 12.2 exit codes 0, 1, 3.
+
+## Scope
+
+- Files: `crates/topospec-core/src/conform.rs`, `crates/topospec-cli/src/cmd/check.rs`,
+  `crates/topospec-core/tests/conform.rs`, `fixtures/conform/`.
+- `topospec check --spec <file> --observations <file>... [--strict] [--format json|text]`; it
+  evaluates the policies of `story:boundary-policies` through `policy.rs` and adds the comparison.
+- Comparison finding types: `unexpected-edge` and `missing-required-edge` are enforced
+  violations (FAIL, exit 1); `unresolved-target` and `stale-evidence` are missing evidence
+  (UNKNOWN, exit 3, design § 10.5); each finding has policy ID, entities, expected and observed values, evidence
+  and fingerprint.
+- Coverage: a system with no observation gets a `missing-observation` finding and makes the
+  verdict UNKNOWN (exit 3), never PASS. A
+  FAIL outranks UNKNOWN: a run with an enforced violation exits 1 whatever the coverage.
+- Versioned JSON output.
+- Fixtures: one directory per case, holding `ecosystem.yaml` and `observations.json`:
+  `fixtures/conform/fail-unexpected-edge/`, `fixtures/conform/fail-missing-required-edge/`,
+  `fixtures/conform/unknown-unresolved-target/`, `fixtures/conform/unknown-stale-evidence/`,
+  `fixtures/conform/unknown-missing-observation/`, each with a reordered copy
+  `reordered/` beside its files.
+
+## Acceptance
+
+For each directory `fixtures/conform/<verdict>-<type>/`, `topospec check --strict --format json
+--spec <dir>/ecosystem.yaml --observations <dir>/observations.json` exits 1 for `fail` and 3 for
+`unknown`, and prints one finding of that `<type>` whose fingerprint is the same on the copy in
+`<dir>/reordered/`.
