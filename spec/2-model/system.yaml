@@ -167,6 +167,10 @@ errors:
     fields:
       - name: state
         type: topospec.system.System.State
+  - name: topospec.system.SystemNotFound
+    summary: No system holds the ID, so nothing was bound (TS002).
+  - name: topospec.system.BindingIdTaken
+    summary: A binding holds the ID, so nothing was bound (TS001).
 
 # One command per transition of § 11.1. The preconditions of § 11.2 and § 11.3 are checked by
 # the TopoSpec policies, not as ESS guards in v0.1 (§ 22 R10): every transition is authorized
@@ -430,6 +434,45 @@ commands:
         error: topospec.system.SystemStateConflict
         summary: The system is not validated, so nothing moved.
 
+  # A system gets a binding (§ 6.6): the binding a relocation moves (`topospec.change.
+  # RelocateSystem`) exists only once a command created it (§ 22 R18).
+  - name: topospec.system.BindSystem
+    naming:
+      wire: bind-system
+      display: Bind a system
+    input:
+      - name: binding_id
+        type: topospec.shared.BindingId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.BindingKind
+      - name: locator
+        type: String
+    outcomes:
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.system.BindingIdTaken
+        summary: A binding holds the ID, so nothing was bound.
+      - name: unknown-system
+        when_related: {via: input.system_id, exists: false}
+        error: topospec.system.SystemNotFound
+        summary: No system holds the ID, so nothing was bound.
+      - name: bound
+        creates: topospec.system.Binding
+        instance: binding_id
+        sets:
+          system_id: input.system_id
+          kind: input.kind
+          locator: input.locator
+        emits:
+          - topospec.system.SystemBound
+        payload:
+          topospec.system.SystemBound:
+            system_id: input.system_id
+            binding_id: input.binding_id
+        summary: The system has the binding.
+
 events:
   - name: topospec.system.SystemLifecycleChanged
     naming:
@@ -445,6 +488,14 @@ events:
     fields:
       - name: system_id
         type: topospec.shared.SystemId
+  - name: topospec.system.SystemBound
+    naming:
+      summary: A system has a new binding (BindSystem).
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: binding_id
+        type: topospec.shared.BindingId
 
 # The conformance suite observes a system, and a refused one, through a view of its identity, its
 # state and every field a command sets, so a scenario tells a stored value from another; no design
@@ -485,3 +536,20 @@ views:
     naming:
       wire: system-by-id
       display: System by ID
+  # The conformance suite observes a binding through its identity, its system, its kind and its
+  # locator, the field a relocation changes (§ 22 R18).
+  - name: topospec.system.BindingById
+    source: topospec.system.Binding
+    consistency: read_your_writes
+    fields:
+      - name: binding_id
+        type: topospec.shared.BindingId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.BindingKind
+      - name: locator
+        type: String
+    naming:
+      wire: binding-by-id
+      display: Binding by ID

@@ -165,9 +165,10 @@ impl Projection {
 
 /// The graph predicates of design § 9.2 and § 12.1 over a [`Projection`] (design § 22 R7).
 ///
-/// The trait holds what the checks built so far use: cycles (TS003), the layer matrix (TS004) and
-/// reachability with a witness path (TS005). Reverse reachability, the containment tree and the
-/// graph diff join it with the first check that needs each, and with nothing else.
+/// The trait holds what the checks built so far use: cycles (TS003), the layer matrix (TS004),
+/// reachability with a witness path (TS005) and the graph diff (`topospec change validate`).
+/// Reverse reachability and the containment tree join it with the first check that needs each,
+/// and with nothing else.
 pub trait GraphPredicates {
     /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
     /// node with an edge to itself (a cycle of one). Each cycle is its member labels in byte order,
@@ -191,6 +192,18 @@ pub trait GraphPredicates {
         layers: &BTreeMap<String, String>,
         matrix: &BTreeMap<String, BTreeSet<String>>,
     ) -> Vec<(String, String)>;
+
+    /// The edges `after` holds and `before` does not (`added`), and those `before` holds and
+    /// `after` does not (`removed`), each as `(source, target)` in the order of
+    /// [`Projection::edges`].
+    fn diff(&self, before: &Projection, after: &Projection) -> GraphDiff;
+}
+
+/// The edges one projection holds and another does not ([`GraphPredicates::diff`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GraphDiff {
+    pub added: Vec<(String, String)>,
+    pub removed: Vec<(String, String)>,
 }
 
 /// The node labels of `graph` in byte order and, for each, the positions of its edges' targets
@@ -276,6 +289,13 @@ impl GraphPredicates for LocalPredicates {
             })
             .map(|(source, target)| (source.to_string(), target.to_string()))
             .collect()
+    }
+
+    fn diff(&self, before: &Projection, after: &Projection) -> GraphDiff {
+        GraphDiff {
+            added: after.edges.difference(&before.edges).cloned().collect(),
+            removed: before.edges.difference(&after.edges).cloned().collect(),
+        }
     }
 }
 
