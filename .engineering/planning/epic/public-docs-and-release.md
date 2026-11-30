@@ -6,7 +6,7 @@ status: draft
 title: Public documentation site and first release
 relations:
 - serves: vision:topospec
-revision: 1
+revision: 2
 ---
 ## Outcome
 
@@ -23,7 +23,7 @@ is tagged without a trademark search.
 ## Scope
 
 - `story:docs-site`: the site under `website/`, built and checked on every pull request.
-- Publishing the site and tagging the first release, each on the owner's word.
+- Follow-ups on the owner's word, each its own story when given: publishing the site, tagging the first release.
 
 ## Out of Scope
 
@@ -32,5 +32,5 @@ owners.
 
 ## Acceptance
 
-The documentation site builds and passes its check on every pull request, and the published site and
-the first release exist once the owner has given the word for each.
+The check `Documentation validation / Build documentation` passes on the pull requests of the default
+branch, where today the repository has no documentation check.

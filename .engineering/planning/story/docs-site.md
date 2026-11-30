@@ -14,7 +14,7 @@ scope:
   path: AGENTS.md
 - confidence: cited
   path: website
-revision: 7
+revision: 8
 ---
 ## Outcome
 
@@ -56,5 +56,6 @@ outside `docs/` (`../spec/`, `../fixtures/`, `../ci/`, `../kpis/catalogue.yaml`)
 
 ## Acceptance
 
-The check `Documentation validation / Build documentation` of the pull request builds the site from
-`website/` and passes, where today the repository has no site and no such check.
+The check `Documentation validation / Build documentation` of the pull request builds a site whose
+output holds the landing page and the getting-started page and fails on a planted broken link and on
+a planted machine path, where today the repository has no site and no such check.
