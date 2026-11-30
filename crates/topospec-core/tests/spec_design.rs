@@ -386,3 +386,200 @@ fn the_pack_manifest_reads_the_blocks_of_spec() {
     assert_eq!(doc["blocks"]["path"].as_str(), Some("spec"));
     assert_eq!(doc["blocks"]["strip_prefix"].as_str(), Some("topospec."));
 }
+
+/// One block file of a system: the number of its layer directory, the block its `domain:`
+/// names, its path and its text.
+struct BlockFile {
+    layer: u32,
+    block: String,
+    path: PathBuf,
+    text: String,
+}
+
+/// The block files of the system in `root`: each `<n>-<layer>/<block>.yaml` directly under it.
+fn block_files(root: &Path) -> Vec<BlockFile> {
+    let mut files = Vec::new();
+    for entry in std::fs::read_dir(root).expect("a readable system directory") {
+        let dir = entry.expect("a readable directory entry").path();
+        let name = dir
+            .file_name()
+            .expect("a name")
+            .to_string_lossy()
+            .into_owned();
+        let Some((number, _)) = name.split_once('-') else {
+            continue;
+        };
+        let Ok(layer) = number.parse::<u32>() else {
+            continue;
+        };
+        if !dir.is_dir() {
+            continue;
+        }
+        for file in std::fs::read_dir(&dir).expect("a readable layer directory") {
+            let path = file.expect("a readable directory entry").path();
+            if path.extension().is_none_or(|e| e != "yaml") {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path)
+                .unwrap_or_else(|error| panic!("{} reads: {error}", path.display()));
+            files.push(BlockFile {
+                layer,
+                block: String::new(),
+                path,
+                text,
+            });
+        }
+    }
+    for file in &mut files {
+        let doc: serde_yaml_ng::Value = serde_yaml_ng::from_str(&file.text)
+            .unwrap_or_else(|error| panic!("{} parses: {error}", file.path.display()));
+        let domain = doc["domain"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{} declares no domain", file.path.display()));
+        file.block = domain
+            .strip_prefix("topospec.")
+            .unwrap_or_else(|| panic!("{} declares {domain}", file.path.display()))
+            .to_string();
+    }
+    files
+}
+
+/// The block of every qualified reference `topospec.<block>.<name>` in `text`.
+fn referenced_blocks(text: &str, found: &mut Vec<String>) {
+    const PREFIX: &str = "topospec.";
+    let mut rest = text;
+    while let Some(at) = rest.find(PREFIX) {
+        let before = rest[..at].chars().next_back();
+        let after = &rest[at + PREFIX.len()..];
+        rest = after;
+        if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
+            continue;
+        }
+        let end = after
+            .find(|c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'))
+            .unwrap_or(after.len());
+        let qualified = after[end..]
+            .strip_prefix('.')
+            .and_then(|name| name.chars().next())
+            .is_some_and(|c| c.is_ascii_alphabetic());
+        if end > 0 && qualified {
+            found.push(after[..end].to_string());
+        }
+    }
+}
+
+/// Every string of a YAML document, keys included.
+fn yaml_strings<'a>(value: &'a serde_yaml_ng::Value, found: &mut Vec<&'a str>) {
+    match value {
+        serde_yaml_ng::Value::String(text) => found.push(text),
+        serde_yaml_ng::Value::Sequence(items) => {
+            for item in items {
+                yaml_strings(item, found);
+            }
+        }
+        serde_yaml_ng::Value::Mapping(map) => {
+            for (key, item) in map {
+                yaml_strings(key, found);
+                yaml_strings(item, found);
+            }
+        }
+        serde_yaml_ng::Value::Tagged(tagged) => yaml_strings(&tagged.value, found),
+        _ => {}
+    }
+}
+
+/// Each reference of a block file to a block of a higher layer, or to a block the system does
+/// not hold, as `<path>: <block> (layer n) -> <block> (layer m)`.
+fn upward_references(files: &[BlockFile]) -> Vec<String> {
+    let layers: std::collections::BTreeMap<&str, u32> = files
+        .iter()
+        .map(|file| (file.block.as_str(), file.layer))
+        .collect();
+    let mut found = BTreeSet::new();
+    for file in files {
+        let doc: serde_yaml_ng::Value = serde_yaml_ng::from_str(&file.text)
+            .unwrap_or_else(|error| panic!("{} parses: {error}", file.path.display()));
+        let mut strings = Vec::new();
+        yaml_strings(&doc, &mut strings);
+        let mut blocks = Vec::new();
+        for text in strings {
+            referenced_blocks(text, &mut blocks);
+        }
+        for block in blocks {
+            match layers.get(block.as_str()) {
+                Some(layer) if *layer <= file.layer => {}
+                Some(layer) => {
+                    found.insert(format!(
+                        "{}: {} (layer {}) -> {block} (layer {layer})",
+                        file.path.display(),
+                        file.block,
+                        file.layer
+                    ));
+                }
+                None => {
+                    found.insert(format!(
+                        "{}: {} (layer {}) -> {block}, a block the system does not hold",
+                        file.path.display(),
+                        file.block,
+                        file.layer
+                    ));
+                }
+            }
+        }
+    }
+    found.into_iter().collect()
+}
+
+/// Design § 22 R13 (5): a block references only blocks of its own or a lower layer, the number
+/// of its layer directory. Read from the files of `spec/` and of each negative example, which
+/// keep their blocks where `spec/` keeps them.
+#[test]
+fn each_block_references_only_blocks_of_its_own_or_a_lower_layer() {
+    let mut roots = vec![spec_dir()];
+    for entry in std::fs::read_dir(spec_dir().join("negative")).expect("spec/negative/ exists") {
+        let dir = entry.expect("a readable directory entry").path();
+        if dir.is_dir() {
+            roots.push(dir);
+        }
+    }
+    for root in roots {
+        let files = block_files(&root);
+        assert!(
+            !files.is_empty(),
+            "{} holds no block file in a numbered layer directory",
+            root.display()
+        );
+        let upward = upward_references(&files);
+        assert!(
+            upward.is_empty(),
+            "a block references a block of a higher layer:\n{}",
+            upward.join("\n")
+        );
+    }
+}
+
+/// The check above finds a planted upward reference: Exception (layer 1) to System (layer 2).
+#[test]
+fn a_reference_from_a_lower_to_a_higher_layer_is_found() {
+    let mut files = block_files(&spec_dir());
+    let policy = files
+        .iter_mut()
+        .find(|file| file.block == "policy")
+        .expect("spec/ holds the policy block");
+    let anchor = "      - name: expiry\n        type: Timestamp\n";
+    assert!(
+        policy.text.contains(anchor),
+        "the Exception of spec/1-governance/policy.yaml has an `expiry` field"
+    );
+    policy.text = policy.text.replace(
+        anchor,
+        &format!("{anchor}      - name: system\n        type: topospec.system.System\n"),
+    );
+    let upward = upward_references(&files);
+    assert_eq!(upward.len(), 1, "one upward reference: {upward:?}");
+    assert!(
+        upward[0].ends_with("policy (layer 1) -> system (layer 2)"),
+        "{}",
+        upward[0]
+    );
+}

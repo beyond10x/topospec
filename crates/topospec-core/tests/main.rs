@@ -13,3 +13,4 @@ mod observe;
 mod policy;
 mod resolve;
 mod spec_design;
+mod spec_layers_adversary;
