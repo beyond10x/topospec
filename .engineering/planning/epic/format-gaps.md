@@ -6,7 +6,7 @@ status: draft
 title: Format gaps found by a second ecosystem written in topospec/0.1
 relations:
 - serves: vision:topospec
-revision: 2
+revision: 3
 ---
 ## Outcome
 
@@ -36,8 +36,15 @@ ecosystem declares and assessments per system, is `story:declared-lifecycle`.
 5. A lifecycle state between candidate and draft, and states an ecosystem adds to the system
    lifecycle (`story:declared-lifecycle`).
 6. Evidence attached to authored edges and contracts, including the mechanism an edge was found by.
-7. Intermediaries on an edge (a call that passes through a gateway or broker).
-8. Infrastructure and tenancy as nouns (where a system runs, for whom).
+7. Intermediaries on an edge (a call that passes through a gateway or broker): a reference into a
+   CloudSpec architecture, not a topospec noun (design § 4: TopoSpec references CloudSpec and does
+   not duplicate it). CloudSpec models endpoints, routes, gateways and link protocols; the edge names
+   the CloudSpec part it passes through.
+8. Infrastructure and tenancy (where a system runs, for whom): a `deployment` binding whose locator
+   names a CloudSpec architecture and part, `{architecture: <path or repo@commit:path>, part:
+   <name>}`, not topospec nouns. CloudSpec models scopes, node pools, placement and scope ownership,
+   and every part has a stable name and a `source`. Agreed with the CloudSpec maintainers on
+   2026-11-30; they offered a parts list by name as JSON for a check to resolve the locator.
 9. References across ecosystems.
 10. Locators other than GitHub URLs (other forges, registries, a `forge:owner/repo` data locator).
 11. Relationships declared outside the ecosystem file (in system files).
