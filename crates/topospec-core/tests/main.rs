@@ -11,3 +11,4 @@ mod no_network;
 mod observe;
 mod policy;
 mod resolve;
+mod spec_design;

@@ -36,6 +36,31 @@ fn validate(path: &str) -> Output {
         .expect("the `ess` CLI runs (install the release spec/ess-inputs.yaml requires)")
 }
 
+/// The one `requires: ess …` line of an `ess-inputs.yaml`. `spec/ess-inputs.yaml` is the
+/// authority; each negative example carries a copy, since `ess` refuses a `..` path in a
+/// specification list.
+fn requires_line(path: &Path) -> String {
+    let text = std::fs::read_to_string(path)
+        .unwrap_or_else(|error| panic!("{} reads: {error}", path.display()));
+    let lines: Vec<&str> = text
+        .lines()
+        .filter(|line| line.starts_with("requires:"))
+        .collect();
+    assert_eq!(
+        lines.len(),
+        1,
+        "{} has not exactly one `requires:` line",
+        path.display()
+    );
+    assert!(
+        lines[0].starts_with("requires: ess "),
+        "{} requires no `ess` release: {}",
+        path.display(),
+        lines[0]
+    );
+    lines[0].to_string()
+}
+
 fn text(output: &Output) -> String {
     format!(
         "{}{}",
@@ -70,7 +95,14 @@ fn each_negative_example_is_refused_for_its_defect() {
         found, known,
         "spec/negative/ and the NEGATIVE list differ: give each directory its expected refusal"
     );
+    let pin = requires_line(&spec_dir().join("ess-inputs.yaml"));
     for (name, refusal) in NEGATIVE {
+        let negative_pin =
+            requires_line(&spec_dir().join(format!("negative/{name}/ess-inputs.yaml")));
+        assert_eq!(
+            negative_pin, pin,
+            "spec/negative/{name}/ess-inputs.yaml pins another ess release than spec/ess-inputs.yaml"
+        );
         let output = validate(&format!("negative/{name}"));
         let text = text(&output);
         assert!(

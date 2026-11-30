@@ -33,6 +33,22 @@ types:
         The primary kind of a system (§ 6.3), a closed set; a new value is a design change
         (§ 22 R10).
 
+  - name: topospec.topology.DomainId
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        The ID of a domain, such as `infrastructure` (§ 6.3, § 8). Domain is not a noun of the
+        first slice, so no ESS relation carries it (§ 22 R10).
+
+  - name: topospec.topology.Layer
+    kind: enum
+    variants: [semantics, primitives, execution, composition, experience]
+    naming:
+      summary: >-
+        The layer of a system (§ 6.3, § 9.3), a closed set; a new value is a design change
+        (§ 22 R10).
+
   - name: topospec.topology.OwnerRef
     kind: newtype
     of: String
@@ -237,6 +253,14 @@ entities:
         type: String
       - name: owner
         type: topospec.topology.OwnerRef
+      - name: domain
+        type: topospec.topology.DomainId
+        summary: The primary domain (§ 6.3).
+      - name: layer
+        type: Optional<topospec.topology.Layer>
+        summary: >-
+          The layer the layer matrix reads (§ 9.3, TS004); absent for a system that takes no
+          part in the layer scheme (§ 6.3).
     relations:
       # A Binding belongs to one System, and a System has many Bindings. One repository that
       # hosts several systems is several Bindings with the same locator; that is the
@@ -528,6 +552,10 @@ commands:
         type: String
       - name: owner
         type: topospec.topology.OwnerRef
+      - name: domain
+        type: topospec.topology.DomainId
+      - name: layer
+        type: Optional<topospec.topology.Layer>
     outcomes:
       - name: introduced
         creates: topospec.topology.System
@@ -536,6 +564,8 @@ commands:
           kind: input.kind
           purpose: input.purpose
           owner: input.owner
+          domain: input.domain
+          layer: input.layer
         emits:
           - topospec.topology.SystemLifecycleChanged
         payload:
