@@ -27,7 +27,9 @@ builds on that system, so a build cycle closed through a provider's contract or 
 capability or contract whose provider does not resolve stays its own node, `capability <id>` or
 `contract <id>`; `topospec validate` refuses such an endpoint before (`TS002`), so only a topology
 built in code holds one. A projection selected by edge types alone (`Projection::select`, no view
-of the command line yet) keeps every capability and contract as its own node.
+of the command line yet) keeps every capability and contract as its own node. A policy judges
+the projection of its edge types with each capability and contract standing for its provider, as
+the build view does (`Projection::select_by_provider`, [`policy.md`](policy.md)).
 
 | view | edge types | capability and contract endpoints |
 |---|---|---|
@@ -36,9 +38,10 @@ of the command line yet) keeps every capability and contract as its own node.
 ## Graph predicates
 
 The predicates sit behind the trait `GraphPredicates` (design § 22 R7). The trait holds what a
-built check uses, cycles for TS003 so far; reachability with a witness path, reverse reachability,
-the layer matrix, the containment tree and the graph diff join it with the first check that needs
-each. `LocalPredicates` implements it until MetaSpec's shared graph-predicate library does.
+built check uses: cycles for TS003, the layer matrix for TS004 and reachability with a witness path
+for TS005 ([`policy.md`](policy.md)); reverse reachability, the containment tree and the graph diff
+join it with the first check that needs each. `LocalPredicates` implements it until MetaSpec's
+shared graph-predicate library does.
 
 A cycle is a strongly connected component of two or more nodes, or one node with an edge to
 itself. It is reported as its member labels in byte order; cycles come in byte order of those

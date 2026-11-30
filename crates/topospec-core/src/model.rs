@@ -9,6 +9,8 @@ use std::fmt;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
+use crate::policy::Policy;
+
 /// The one schema version this crate reads.
 pub const SCHEMA: &str = "topospec/0.1";
 
@@ -52,6 +54,8 @@ macro_rules! closed_enum {
         }
     };
 }
+
+pub(crate) use closed_enum;
 
 closed_enum! {
     /// The primary kind of a system (§ 6.3).
@@ -193,6 +197,10 @@ pub struct Topology {
     pub systems: Vec<System>,
     pub aliases: Vec<Alias>,
     pub relationships: Vec<Relationship>,
+    /// The policies of the topology (§ 9.1); absent from the canonical form when there are none,
+    /// so a topology without policies keeps the digest it had before policies were read.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub policies: Vec<Policy>,
 }
 
 /// The governance scope of the topology (§ 6.1).

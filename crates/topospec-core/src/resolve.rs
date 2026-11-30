@@ -1,8 +1,8 @@
 //! Identity, alias, external reference and declaration composition.
 //!
-//! Every declared ID (ecosystem, system, binding, capability, contract, relationship) is unique
-//! in one namespace (TS001). An alias names a system, directly or through other aliases, without
-//! ambiguity (TS-ALIAS-AMBIGUOUS) or a cycle (TS-ALIAS-CYCLE). Every reference TopoSpec owns
+//! Every declared ID (ecosystem, system, binding, capability, contract, relationship, policy) is
+//! unique in one namespace (TS001). An alias names a system, directly or through other aliases,
+//! without ambiguity (TS-ALIAS-AMBIGUOUS) or a cycle (TS-ALIAS-CYCLE). Every reference TopoSpec owns
 //! resolves (TS002); endpoints another specification owns (authority, infrastructure, artifact)
 //! are not resolved here. Every ID is an ASCII letter or digit followed by ASCII letters, digits,
 //! `.`, `_`, `:`, `/` or `-` (TS-ID-CHARS, design § 22 R9 and R11), so it never holds `->`, `#`, `?`,
@@ -74,6 +74,9 @@ fn id_fields(topology: &Topology) -> Vec<(String, &str)> {
         fields.push((format!("{path}.source.id"), &r.source.id));
         fields.push((format!("{path}.target.id"), &r.target.id));
     }
+    for p in &topology.policies {
+        fields.push((format!("$.policies[{}].id", p.id), &p.id));
+    }
     fields
 }
 
@@ -136,6 +139,9 @@ fn declared_ids<'a>(topology: &'a Topology, diagnostics: &mut Vec<Diagnostic>) -
     }
     for r in &topology.relationships {
         declare(&r.id, format!("$.relationships[{}]", r.id));
+    }
+    for p in &topology.policies {
+        declare(&p.id, format!("$.policies[{}]", p.id));
     }
     for (id, mut paths) in locations {
         declared.all.insert(id);

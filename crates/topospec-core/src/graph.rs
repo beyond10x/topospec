@@ -6,7 +6,7 @@
 //! implements the trait and [`LocalPredicates`] is removed. Callers use the trait only. The
 //! rendering and the checks of this module are documented in `docs/graph.md`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
 use crate::model::{EdgeType, EndpointKind, EndpointRef};
@@ -62,6 +62,14 @@ impl Projection {
     /// capability or contract endpoint is its own node.
     pub fn select(resolved: &Resolved, edge_types: &[EdgeType]) -> Self {
         Self::project(resolved, edge_types, false)
+    }
+
+    /// The projection of `resolved` onto the relationships whose type is one of `edge_types`, a
+    /// capability or contract endpoint standing for the system that provides it, as in the build
+    /// view; one whose provider does not resolve is its own node. Policies judge this projection
+    /// (`docs/policy.md`).
+    pub fn select_by_provider(resolved: &Resolved, edge_types: &[EdgeType]) -> Self {
+        Self::project(resolved, edge_types, true)
     }
 
     /// The projection of `resolved` that `view` names. In the build view a capability or contract
@@ -157,14 +165,45 @@ impl Projection {
 
 /// The graph predicates of design § 9.2 and § 12.1 over a [`Projection`] (design § 22 R7).
 ///
-/// The trait holds what the checks built so far use: cycles (TS003). Reachability with a witness
-/// path, reverse reachability, the layer matrix, the containment tree and the graph diff join it
-/// with the first check that needs each, and with nothing else.
+/// The trait holds what the checks built so far use: cycles (TS003), the layer matrix (TS004) and
+/// reachability with a witness path (TS005). Reverse reachability, the containment tree and the
+/// graph diff join it with the first check that needs each, and with nothing else.
 pub trait GraphPredicates {
     /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
     /// node with an edge to itself (a cycle of one). Each cycle is its member labels in byte order,
     /// and the cycles come in byte order of their member lists; each cycle comes once.
     fn cycles(&self, graph: &Projection) -> Vec<Vec<String>>;
+
+    /// Every node reachable from the node `from` by a path of one or more edges of `graph`, each
+    /// as a witness path from `from` to it, both ends included: a shortest path, found breadth
+    /// first with the targets of each node taken in byte order. The paths come in byte order of
+    /// the node they reach; `from` reaches itself only through a cycle, and a label that is no
+    /// node of `graph` reaches nothing.
+    fn reachable(&self, graph: &Projection, from: &str) -> Vec<Vec<String>>;
+
+    /// Every edge of `graph` that the layer matrix `matrix` refuses, as `(source, target)` in the
+    /// order of [`Projection::edges`]: both ends have a layer in `layers`, the source's layer has
+    /// a row in `matrix`, and the row does not hold the target's layer. A node without a layer,
+    /// and a source whose layer has no row, are not judged.
+    fn layer_violations(
+        &self,
+        graph: &Projection,
+        layers: &BTreeMap<String, String>,
+        matrix: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Vec<(String, String)>;
+}
+
+/// The node labels of `graph` in byte order and, for each, the positions of its edges' targets
+/// in byte order.
+fn adjacency(graph: &Projection) -> (Vec<&str>, Vec<Vec<usize>>) {
+    let ids: Vec<&str> = graph.nodes().collect();
+    let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); ids.len()];
+    for (source, target) in graph.edges() {
+        let s = ids.binary_search(&source).expect("an edge joins two nodes");
+        let t = ids.binary_search(&target).expect("an edge joins two nodes");
+        adjacency[s].push(t);
+    }
+    (ids, adjacency)
 }
 
 /// TopoSpec's own implementation of [`GraphPredicates`], until the shared library lands.
@@ -173,13 +212,7 @@ pub struct LocalPredicates;
 
 impl GraphPredicates for LocalPredicates {
     fn cycles(&self, graph: &Projection) -> Vec<Vec<String>> {
-        let ids: Vec<&str> = graph.nodes().collect();
-        let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); ids.len()];
-        for (source, target) in graph.edges() {
-            let s = ids.binary_search(&source).expect("an edge joins two nodes");
-            let t = ids.binary_search(&target).expect("an edge joins two nodes");
-            adjacency[s].push(t);
-        }
+        let (ids, adjacency) = adjacency(graph);
         let mut cycles: Vec<Vec<String>> = strongly_connected(&adjacency)
             .into_iter()
             .filter(|c| c.len() > 1 || adjacency[c[0]].contains(&c[0]))
@@ -191,6 +224,58 @@ impl GraphPredicates for LocalPredicates {
             .collect();
         cycles.sort();
         cycles
+    }
+
+    fn reachable(&self, graph: &Projection, from: &str) -> Vec<Vec<String>> {
+        let (ids, adjacency) = adjacency(graph);
+        let Ok(start) = ids.binary_search(&from) else {
+            return Vec::new();
+        };
+        let mut parent: Vec<Option<usize>> = vec![None; ids.len()];
+        let mut queue = VecDeque::from([start]);
+        while let Some(v) = queue.pop_front() {
+            for &w in &adjacency[v] {
+                if parent[w].is_none() {
+                    parent[w] = Some(v);
+                    if w != start {
+                        queue.push_back(w);
+                    }
+                }
+            }
+        }
+        (0..ids.len())
+            .filter_map(|reached| {
+                let mut at = parent[reached]?;
+                let mut path = vec![ids[reached].to_string()];
+                loop {
+                    path.push(ids[at].to_string());
+                    if at == start {
+                        break;
+                    }
+                    at = parent[at].expect("a node reached has a parent");
+                }
+                path.reverse();
+                Some(path)
+            })
+            .collect()
+    }
+
+    fn layer_violations(
+        &self,
+        graph: &Projection,
+        layers: &BTreeMap<String, String>,
+        matrix: &BTreeMap<String, BTreeSet<String>>,
+    ) -> Vec<(String, String)> {
+        graph
+            .edges()
+            .filter(|(source, target)| {
+                let (Some(from), Some(to)) = (layers.get(*source), layers.get(*target)) else {
+                    return false;
+                };
+                matrix.get(from).is_some_and(|row| !row.contains(to))
+            })
+            .map(|(source, target)| (source.to_string(), target.to_string()))
+            .collect()
     }
 }
 
