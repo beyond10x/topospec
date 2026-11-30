@@ -10,7 +10,6 @@ relations:
 - depends_on: story:spec-layers
 - depends_on: story:graph-projection
 - depends_on: story:kpi-catalogue
-- depends_on: story:conformance-report
 scope:
 - confidence: cited
   path: AGENTS.md
@@ -19,36 +18,36 @@ scope:
 - confidence: cited
   path: ci/pack-manifest.yaml
 - confidence: cited
+  path: docs/metaspec-pack-check.json
+- confidence: cited
   path: docs/metaspec-pack.md
-revision: 3
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 ---
 ## Epic
 
-Decomposes `epic:metaspec-pack`. Needs `story:spec-layers`, `story:graph-projection`,
-`story:kpi-catalogue` and the `topospec-check/1` answer of `story:conformance-report`.
+Decomposes `epic:metaspec-pack`. Follows `story:spec-layers`, `story:kpi-catalogue` and
+`story:graph-projection`.
 
 ## Context
 
-MetaSpec keeps the manifest of each pack it knows in its own repository. Until it adds topospec's,
-topospec carries a draft at `ci/pack-manifest.yaml` (a name MetaSpec's directory check does not flag)
-and is read with `--manifest`.
+MetaSpec keeps the manifest of each pack it knows in its own repository; until it adds topospec's
+(owner's answer 7), topospec carries the draft `ci/pack-manifest.yaml`, read with `--manifest`.
+`story:spec-layers` wrote its `blocks` section and `story:kpi-catalogue` its `kpis` section.
 
 ## Scope
 
-- `ci/pack-manifest.yaml`: `format: metaspec-pack/1`, `pack: topospec`, `visibility: public`, the
-  `blocks`, `kpis`, `documents` (class `ecosystem`, `paths: [fixtures/b10x/generated/*.yaml]`, `formats:
-  [topospec-graph/1]`, `shape: parts-links/1`, `name: ecosystem`, `contain: {in: in}`, views per edge
-  family: build, contracts, runtime, lineage) and `tool` (verb `check` over `topospec check --format
-  json --projection`, exit 0, 1, 3, findings from `violations` and `warnings`, `not_run`) sections.
-- `docs/metaspec-pack.md` (how to run MetaSpec over topospec), a map row in `AGENTS.md`, a line in
-  `README.md`.
-- The acceptance run is recorded as evidence; topospec's own gate does not run MetaSpec.
+- Adds the `documents` section to `ci/pack-manifest.yaml`: class `ecosystem`, `paths:
+  [fixtures/b10x/generated/*.yaml]`, `formats: [topospec-graph/1]`, `shape: parts-links/1`, `name:
+  ecosystem`, `contain: {in: in}`, `ignore: [source]`, views per edge family (build, contracts,
+  runtime, lineage; `collapse.groups by: layer` for the build view, owner's answer 2).
+- `docs/metaspec-pack.md`: how to build `metaspec` (tag 0.2.0, `cargo install` through slot) and run
+  it over topospec; a map row in `AGENTS.md`; a line in `README.md`.
+- The run's output is committed as `docs/metaspec-pack-check.json` and recorded as `test_result`
+  evidence on this story naming the MetaSpec tag. topospec's own gate does not run MetaSpec.
 
 ## Acceptance
 
-With a `metaspec` built from its default branch and a scratch `XDG_STATE_HOME`: `metaspec trust`, then
-`metaspec render --manifest ci/pack-manifest.yaml --pack . --out <dir>` prints `check ran` for the b10x
-document with each finding on a part or link marked, and `metaspec docs build --manifest
-ci/pack-manifest.yaml --pack . --out <dir>` exits 0 with one document page and one page per block.
+`metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json`, with `metaspec` built from tag
+0.2.0, prints `valid: true`, `warnings: []` and one document.

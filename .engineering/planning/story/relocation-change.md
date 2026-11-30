@@ -20,7 +20,7 @@ scope:
   path: fixtures/change
 - confidence: cited
   path: spec
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
 ---
@@ -50,4 +50,4 @@ does not alter dependency identity.
 
 `topospec change validate --spec fixtures/b10x/ecosystem.yaml --file
 fixtures/change/pass-relocate-weft.yaml` exits 0 and its diff names one binding changed, zero
-systems changed and zero edges changed.
+systems changed and zero edges changed; each `fixtures/change/fail-<code>.yaml` exits 2 printing `<code>`; and `ess specify inspect` on `spec/` resolves the command `RelocateSystem`.

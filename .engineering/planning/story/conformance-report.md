@@ -20,7 +20,9 @@ scope:
   path: crates/topospec-core/tests/conform.rs
 - confidence: cited
   path: fixtures/conform
-revision: 7
+- confidence: cited
+  path: kpis/catalogue.yaml
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
 ---
@@ -47,6 +49,7 @@ timestamps; outputs sorted canonically. § 12.2 exit codes 0, 1, 3.
 - Coverage: a system with no observation gets a `missing-observation` finding and makes the
   verdict UNKNOWN (exit 3), never PASS. A
   FAIL outranks UNKNOWN: a run with an enforced violation exits 1 whatever the coverage.
+- Moves the catalogue `status` of each KPI it computes to `computed` (`kpis/catalogue.yaml`).
 - Versioned JSON output, `topospec-check/1`: `format`, `ecosystem`, `verdict`, `valid` (false only when an enforced violation exists), `revision` (the topology digest), `counts` per policy, `violations` and `warnings` (each `rule`, `gate`, `subject`, `message`; `subject` is a part ID or the link ID `<from>-><to>:<type>` that `story:graph-projection` writes), `not_run` (policies that need observations when none are given) and, from `story:kpi-catalogue`, `kpis` with the values it can compute. Exit 2 prints `{"error": "<text>"}` on stdout. `--projection <file>` reads a `topospec-graph/1` projection, refuses one whose source digest is stale, and checks its source. This is the answer the `tool` section of the MetaSpec manifest reads (`epic:metaspec-pack`).
 - Fixtures: one directory per case, holding `ecosystem.yaml` and `observations.json`:
   `fixtures/conform/fail-unexpected-edge/`, `fixtures/conform/fail-missing-required-edge/`,
@@ -59,4 +62,4 @@ timestamps; outputs sorted canonically. § 12.2 exit codes 0, 1, 3.
 For each directory `fixtures/conform/<verdict>-<type>/`, `topospec check --strict --format json
 --spec <dir>/ecosystem.yaml --observations <dir>/observations.json` exits 1 for `fail` and 3 for
 `unknown`, and prints one finding of that `<type>` whose fingerprint is the same on the copy in
-`<dir>/reordered/`.
+`<dir>/reordered/`, and its standard output is byte-identical to the committed `<dir>/expected.json`, a `topospec-check/1` document; `fixtures/conform/error-stale-projection/`, checked with `--projection`, exits 2 printing `{"error": …}` byte-identical to its `expected.json`.

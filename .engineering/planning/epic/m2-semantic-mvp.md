@@ -7,7 +7,7 @@ title: 'M2: semantic MVP: model, resolver, typed edges and graph validation'
 relations:
 - serves: vision:topospec
 - depends_on: epic:m0-foundation-review
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 3, decided_on: {"recorded":{"review_outcome":1}}}
 - {from: "proposed", to: "active", at: "2026-11-30T01:30:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
@@ -33,6 +33,8 @@ runtime. Serves objectives 1 and 2 of `vision:topospec`.
   Reproducibility).
 - Fixture naming: `pass-<name>.yaml` must validate; `fail-<code>[-<name>].yaml` must be rejected
   with `<code>`.
+- A compatibility gate on the specification: a breaking change to `spec/` fails the gate until it
+  is acknowledged (ESS hardening technique 7).
 
 ## Out of Scope
 

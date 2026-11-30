@@ -10,6 +10,8 @@ relations:
 - depends_on: story:spec-layers
 scope:
 - confidence: cited
+  path: Taskfile.yml
+- confidence: cited
   path: crates/topospec-core/tests/spec_design.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
@@ -17,7 +19,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 3
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -29,7 +31,8 @@ Decomposes `epic:m2-semantic-mvp`. Follows `story:spec-layers` (same files).
 
 ESS hardening technique 8, the design review of `spec/` against design v0.1, recorded as
 `review-result:design-review-spec`: 31 findings, after the review reported a planted defect. This
-story fixes the ones marked NEEDS-CHANGE and records each decision in design § 22 R13.
+story fixes the ones marked NEEDS-CHANGE and records each decision in design § 22 R13, one item per
+finding, citing the finding's message.
 
 ## Scope
 
@@ -53,16 +56,19 @@ Owner's defaults, taken:
    `created_revision`.
 10. The ID character set of R11 on the ID types, if ESS can state a pattern; otherwise an ESS-limit
     note in R13.
-11. ESS scenarios: each lifecycle transition, each wrong-state refusal, and the refused reintroduction.
-12. R6's "change operations": each operation enters `spec/` with the story that implements it
-    (Relocate with `story:relocation-change`); R13 says so. Graduate and Deprecate inputs, a named
-    layer scheme and the base-revision check stay with M7, recorded in R13.
+11. ESS scenarios in `spec/`: each lifecycle transition, each wrong-state refusal and the refused
+    reintroduction; `task spec` runs them with `ess verify conform synthesize` and `ess verify conform
+    run` against the ESS reference implementation.
+12. R6's "change operations": each operation enters `spec/` with the story that implements it;
+    Relocate, with its stale-base rule, enters with `story:relocation-change`. Graduate and Deprecate
+    inputs, a named layer scheme and the general apply-a-Change base-revision check stay with M7,
+    recorded in R13.
 
 The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does
 not read yet.
 
 ## Acceptance
 
-`ess specify validate --path spec` exits 0 with no warning, `ess verify scenarios` (or the ESS
-command that runs a specification's own scenarios) passes, and `aep plan artifact findings
-review-result:design-review-spec` lists no NEEDS-CHANGE finding that R13 does not answer.
+`task spec` exits 0, and its output shows `ess specify validate` with no warning and `ess verify
+conform run` with 0 failed scenarios out of at least 14 (7 transitions, 6 wrong-state refusals, 1
+refused reintroduction).

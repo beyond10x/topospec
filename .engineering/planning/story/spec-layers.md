@@ -8,6 +8,7 @@ relations:
 - decomposes: epic:metaspec-pack
 - serves: vision:topospec
 - depends_on: story:model-spec
+- depends_on: story:slice-fixture
 scope:
 - confidence: cited
   path: ci/pack-manifest.yaml
@@ -18,18 +19,21 @@ scope:
 - confidence: cited
   path: crates/topospec-core/tests/spec_design.rs
 - confidence: cited
+  path: docs/design/metaspec-pack-answers.md
+- confidence: cited
   path: docs/design/topospec-v0.1.md
 - confidence: cited
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 3
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
 ## Epic
 
-Decomposes `epic:metaspec-pack`.
+Decomposes `epic:metaspec-pack`. Follows `story:slice-fixture`, which also edits
+`crates/topospec-core/src/model.rs` and `docs/format.md`.
 
 ## Context
 
@@ -48,10 +52,11 @@ and page per block (ESS domain). `spec/` has one domain, `topospec.topology`, in
 - `spec/ess-inputs.yaml`, `spec/system.yaml`, both `spec/negative/*/`, and every test and document
   that cites the old path or qualified names (`crates/topospec-core/tests/{model,spec_design}.rs`,
   `crates/topospec-core/src/model.rs`, `docs/format.md`, design § 22 R13).
-- A draft manifest at `ci/pack-manifest.yaml` with the `blocks` section only (`strip_prefix:
-  topospec.`).
+- Creates `ci/pack-manifest.yaml` (`format: metaspec-pack/1`, `pack: topospec`, `visibility: public`)
+  with the `blocks` section (`strip_prefix: topospec.`); later stories add their own sections.
+- `docs/design/metaspec-pack-answers.md`: the MetaSpec owner's answers of 2026-11-30.
 
 ## Acceptance
 
-`metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json`, with a `metaspec` built from
-its default branch, prints `valid: true` and no `block_without_layer` warning, and `task check` passes.
+`metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json`, with `metaspec` built from tag
+0.2.0, reports 9 blocks in 7 layers and no `block_without_layer` warning.

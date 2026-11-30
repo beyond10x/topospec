@@ -6,16 +6,15 @@ status: proposed
 title: 'TopoSpec as a MetaSpec pack: layered blocks, KPI catalogue, parts/links document and check tool'
 relations:
 - serves: vision:topospec
-revision: 2
+revision: 3
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 2}
 ---
 ## Outcome
 
 MetaSpec reads topospec as a specification pack: its blocks in numbered layers, a KPI catalogue, the
-b10x topology as a document in the parts/links shape, and `topospec check` as the pack's tool. A
-`metaspec pack check`, `render` and `docs build` over topospec succeed, with the manifest carried in
-topospec until MetaSpec adds it to its own list of packs.
+b10x topology as a document in the parts/links shape, and `topospec check` as the pack's tool. The
+manifest stays in topospec at `ci/pack-manifest.yaml` until MetaSpec adds `packs/topospec.yaml` from it.
 
 ## Context
 
@@ -23,24 +22,35 @@ Design § 22 R6 and R8: TopoSpec's documents follow the MetaSpec parts/links sha
 entities and MetaSpec parts, relationships are links. A pack (MetaSpec README) is an ESS system of
 building blocks in numbered layers, a KPI catalogue, documents that compose the blocks into a graph of
 parts and links, and a tool that checks such a document. Gap analysis of 2026-11-30: `metaspec pack
-check` over topospec today reports 1 block, 0 layers and the warning `block_without_layer`; the
-authored `topospec/0.1` file is no parts/links document; `topospec check` is a skeleton.
+check` over topospec reports 1 block, 0 layers and the warning `block_without_layer`; the authored
+`topospec/0.1` file is no parts/links document; `topospec check` is a skeleton.
 
-Design § 18.2 lists the success measures; the KPI catalogue states them as KPIs with a definition, a
-direction, a gate and the policy or entity each reads.
+MetaSpec owner's answers (2026-11-30, `docs/design/metaspec-pack-answers.md`): a committed projection
+is a valid document; UNKNOWN and excepted results map to `not_run` and `gate: false` warnings; link IDs
+are derived from document order until MetaSpec lets a class name a link-ID field; MetaSpec is built
+from its tag or default branch with `cargo install` (no release binaries yet).
 
 ## Scope
 
-- `story:spec-layers`: one ESS domain per block in numbered layer directories.
-- `story:spec-review-fixes`: the specification gaps of the design review (ESS hardening technique 8).
-- `story:spec-diff-gate`: `ess verify diff` in the gate (ESS hardening technique 7).
+- `story:spec-layers`: one ESS domain per block in numbered layer directories; creates
+  `ci/pack-manifest.yaml` with its `blocks` section.
+- `story:kpi-catalogue`: `kpis/catalogue.yaml`, `docs/kpis.md` and the manifest's `kpis` section.
 - `story:graph-projection`: `topospec graph --format parts-links`, a committed projection of the b10x
   topology in `topospec-graph/1`.
-- `story:kpi-catalogue`: `kpis/catalogue.yaml` and `docs/kpis.md`.
-- `story:pack-manifest`: the draft manifest and the MetaSpec acceptance run.
-- `story:conformance-report` gains the `topospec-check/1` JSON answer the manifest's tool section reads.
+- `story:pack-manifest`: the manifest's `documents` section, `pack check` over the whole manifest and
+  the docs site.
+- `story:pack-tool`: the manifest's `tool` section over the `topospec-check/1` answer of
+  `story:conformance-report`, and a render that draws a finding.
+
+Related work in `epic:m2-semantic-mvp`, not part of this epic: `story:spec-review-fixes` and
+`story:spec-diff-gate` (ESS hardening).
 
 ## Out of Scope
 
-Any change in the MetaSpec repository (its `packs/topospec.yaml`, its schema); those are requests to
-MetaSpec's owner. A studio. KPIs computed from observations before `story:conformance-report`.
+Any change in the MetaSpec repository; those are requests to its owner. A studio.
+
+## Acceptance
+
+With `metaspec` built from tag 0.2.0 or a later commit of its default branch, `metaspec pack check
+--manifest ci/pack-manifest.yaml --pack . --json` prints `valid: true` and `warnings: []`, `metaspec
+docs build` over it exits 0, and `metaspec render` prints `check ran` for the b10x document.

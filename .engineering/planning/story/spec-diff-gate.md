@@ -8,6 +8,8 @@ relations:
 - decomposes: epic:m2-semantic-mvp
 - serves: vision:topospec
 - depends_on: story:model-spec
+- depends_on: story:spec-review-fixes
+- depends_on: story:relocation-change
 scope:
 - confidence: cited
   path: .github/workflows/check.yml
@@ -19,20 +21,22 @@ scope:
   path: crates/topospec-core/tests/spec_diff.rs
 - confidence: cited
   path: spec/acknowledgements.yaml
-revision: 3
+revision: 4
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
 ## Epic
 
-Decomposes `epic:m2-semantic-mvp`.
+Decomposes `epic:m2-semantic-mvp` (its specification, held by the gate). Follows
+`story:spec-review-fixes` and `story:relocation-change`, the stories that still change `spec/`, so the
+gate arms after their renames and additions; `story:invalid-edge-in-ci`, which also edits
+`.github/workflows/check.yml`, follows this story.
 
 ## Context
 
 ESS hardening technique 7: a breaking change to `spec/` must fail the gate until it is acknowledged.
 Probe of 2026-11-30: `ess verify diff --fail-on breaking-or-unknown` of `spec/` against itself exits
-0; against a copy with the edge type `supersedes` removed it exits 4 naming
-`type/topospec.topology.EdgeType/variant-removed/supersedes`.
+0; against a copy with one edge type removed it exits 4 naming the removed variant.
 
 ## Scope
 
@@ -44,10 +48,11 @@ Probe of 2026-11-30: `ess verify diff --fail-on breaking-or-unknown` of `spec/` 
 - `spec/acknowledgements.yaml` (`ess-diff-acknowledgements/1`) for a reviewed breaking change, with
   the reason; stale endpoint digests refuse.
 - The CI job fetches the history the baseline needs.
-- A Rust test that runs the task's diff on a fixture pair: an unchanged copy (exit 0) and a copy with
-  one enum variant removed (exit 4).
+- A Rust test in `crates/topospec-core/tests/spec_diff.rs` that runs the diff on a fixture pair under
+  `crates/topospec-core/tests/fixtures/spec-diff/`: an unchanged copy and a copy with one enum variant
+  removed.
 
 ## Acceptance
 
-On a branch that removes one `EdgeType` variant, `task check` fails naming the change, and passes once
-the change is acknowledged in `spec/acknowledgements.yaml`.
+The test `spec_diff::a_removed_variant_fails_until_acknowledged` passes: the diff of the fixture pair
+exits 4 naming the removed variant, and exits 0 once an acknowledgement of that change is given.

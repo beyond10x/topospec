@@ -9,6 +9,7 @@ relations:
 - serves: vision:topospec
 - depends_on: story:conformance-report
 - depends_on: story:ci-path-skip
+- depends_on: story:spec-diff-gate
 scope:
 - confidence: cited
   path: .github/workflows/check.yml
