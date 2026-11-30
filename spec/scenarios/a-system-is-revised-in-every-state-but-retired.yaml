@@ -30,6 +30,7 @@ timeline:
       domains: [modelling]
       criticality: exploratory
       brand: alpha-one
+      placeholders: [owner, lifecycle]
     outcome: introduced
     capture: {instance: revised, event: topospec.system.SystemLifecycleChanged, field: system_id}
 
@@ -44,6 +45,7 @@ timeline:
       domains: []
       criticality: supporting
       brand: alpha-two
+      placeholders: [owner]
     outcome: revised
 
   - at: 2026-11-30T10:00:02Z
@@ -63,6 +65,7 @@ timeline:
       domains: [engineering]
       criticality: strategic
       brand: alpha-three
+      placeholders: []
     outcome: revised
 
   - at: 2026-11-30T10:00:04Z
@@ -82,6 +85,7 @@ timeline:
       domains: [systems]
       criticality: critical
       brand: alpha-four
+      placeholders: [lifecycle]
     outcome: revised
 
   - at: 2026-11-30T10:00:06Z
@@ -101,6 +105,7 @@ timeline:
       domains: [modelling, engineering]
       criticality: strategic
       brand: alpha-five
+      placeholders: [owner, layer]
     outcome: revised
 
   - at: 2026-11-30T10:00:08Z
@@ -120,6 +125,7 @@ timeline:
       domains: [research]
       criticality: supporting
       brand: alpha-six
+      placeholders: [purpose]
     outcome: revised
 
   - at: 2026-11-30T10:00:10Z
@@ -139,6 +145,7 @@ timeline:
       domains: []
       criticality: critical
       brand: alpha-seven
+      placeholders: [kind]
     outcome: retired
 
 assert:
@@ -158,3 +165,4 @@ assert:
       domains: [research]
       criticality: supporting
       brand: alpha-six
+      placeholders: [purpose]

@@ -1,0 +1,51 @@
+# An authored scenario (design § 8, § 22 R14 (21), R17): a system's `placeholders` names its
+# fields whose value is a placeholder. IntroduceSystem marks them, ReviseSystem changes the marks
+# without changing the values they mark, and SystemById publishes them, as the KPI
+# `placeholder_value_share` reads them.
+type: ess-scenario/1
+domain: topospec.system
+scenario: a-placeholder-is-marked-and-settled
+summary: >-
+  A system is introduced with its owner and lifecycle marked as placeholders, then revised so
+  that only the owner stays marked; the owner and the state are unchanged.
+
+arrange:
+  - instance: marked
+    entity: topospec.system.System
+
+timeline:
+  - at: 2026-11-30T11:00:00Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:alpha
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: [owner, lifecycle]
+    outcome: introduced
+    capture: {instance: marked, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T11:00:01Z
+    command: topospec.system.ReviseSystem
+    input:
+      system_id: {$instance: marked}
+      owns: [the nouns]
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: [owner]
+    outcome: revised
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: marked}
+      state: Experimental
+      owner: demo:maintainers
+      owns: [the nouns]
+      placeholders: [owner]

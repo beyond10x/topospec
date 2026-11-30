@@ -12,19 +12,25 @@ target of § 16. The decisions behind this file are § 22 R17. Test:
 ```yaml
 format: topospec-kpis/1
 kpis:
-  - id: build_cycle_count         # snake case, unique
-    block: relationship           # a block of spec/ (spec/<n>-<layer>/<block>.yaml)
+  - id: undeclared_internal_dependency_count   # snake case, unique
+    block: observation            # a block of spec/ (spec/<n>-<layer>/<block>.yaml)
     kind: correctness             # correctness, coverage, quality, performance
     unit: count                   # count, share (0 to 1), seconds
     summary: ...                  # one line
     how: ...                      # how it is computed, from what
-    direction: lower              # lower or higher is better
-    modes: { report: lower, enforce: lower }   # the direction in each mode of § 9.1
-    gate: true                    # a gated KPI must be 0
-    reads: [TS003]                # what it reads, see below
+    direction: lower_is_better    # lower_is_better or higher_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }   # the direction in each mode of § 9.1
+    gate: 0                       # the threshold of a gated KPI, 0; false on every other KPI
+    under: [inventory_coverage_share, dependency_attribution_share, stale_observation_share]
+                                  # a gated KPI over observations only: the coverage it is computed under
+    reads: [TS006, topospec.observation.Observation, topospec.relationship.Relationship]
+                                  # what it reads, see below
     status: planned               # planned until a story computes it, then computed
-    source: § 9.2                 # the design sections it comes from
+    source: § 18.2                # the design sections it comes from
 ```
+
+The keys come in this order; `under` is on a gated KPI that reads observations and on no other
+row.
 
 `reads` lists, per entry, one of:
 
@@ -35,14 +41,25 @@ kpis:
   violations, § 9.4), `projections` (the committed generated projections, § 13), `verdicts` (the
   verdicts of a conformance run, § 10.5) or `benchmark` (the § 16 benchmark of the `slow` lane).
 
-The `modes` are the enforcement modes of a policy, § 9.1. A KPI has the same direction in both:
-`enforce` makes a gated KPI fail the run; `report` shows it and fails nothing.
+`reads` names every § 9.2 code whose findings a KPI counts: a code that the row's `summary` or
+`how`, or the KPI's section below, names is in its `reads` (a test holds this).
 
-A gated KPI is a count whose only passing value is 0. Each KPI is reported with the coverage it
-was computed under (`inventory_coverage_share`, `dependency_attribution_share`,
+`direction` is `lower_is_better` or `higher_is_better`, the words MetaSpec 0.2.0 reads when the
+manifest has no `kpis.directions`; it reads any other word, `lower` and `higher` included, as no
+direction. The `modes` are the enforcement modes of a policy, § 9.1, each mapped to the same word:
+a KPI has the same direction in both; `enforce` makes a gated KPI fail the run, `report` shows it
+and fails nothing.
+
+A gated KPI is a count whose only passing value is 0, and writes that threshold as `gate: 0`:
+MetaSpec 0.2.0 reads a numeric `gate` as the threshold and `gate: true` as a gate with none, which
+leaves the row incomplete (`metaspec quality kpis`, `completeness.fields`). Each KPI is reported
+with the coverage it was computed under (`inventory_coverage_share`, `dependency_attribution_share`,
 `stale_observation_share`): a zero under incomplete coverage is not a pass, and the run's verdict
-is then UNKNOWN, not PASS (§ 10.5, § 18.2). Raw repository count, graph density and the number of
-reported violations alone are not KPIs (§ 18.2).
+is then UNKNOWN, not PASS (§ 10.5, § 18.2). A gated KPI that reads observations (an entry under
+`topospec.observation.`, or TS006, TS014 or TS017, whose evidence is observed) names those
+coverage KPIs in `under`; today that is `undeclared_internal_dependency_count`. MetaSpec 0.2.0
+loads `under` with no warning and does not read it. Raw repository count, graph density and the
+number of reported violations alone are not KPIs (§ 18.2).
 
 `status` is `planned` on every KPI until a story computes it; story `conformance-report` moves the
 `status` of each KPI it computes to `computed`.
@@ -50,6 +67,7 @@ reported violations alone are not KPIs (§ 18.2).
 MetaSpec reads the catalogue through the `kpis` section of
 [`../ci/pack-manifest.yaml`](../ci/pack-manifest.yaml): `path: kpis/catalogue.yaml` and `fields:
 {measure: kind, modes: modes}`, the catalogue's names for MetaSpec's measure kind and modes.
+`metaspec quality kpis` reports `completeness.fields` 1.0 on the catalogue.
 
 ## duplicate_identity_count
 
@@ -78,8 +96,10 @@ must be 0. Block `relationship`; § 9.2.
 
 Observed dependencies between two systems of the ecosystem (manifest, lockfile or import
 evidence) that no declared relationship of the same ends and edge type covers (TS006). Reported
-with the observation coverage it was computed under. Gated: must be 0. Block `observation`; reads
-`Observation` and `Relationship`; § 18.2.
+with the observation coverage it was computed under, the three KPIs of its `under`
+(`inventory_coverage_share`, `dependency_attribution_share`, `stale_observation_share`); a zero
+under incomplete coverage is UNKNOWN, not a pass. Gated: must be 0. Block `observation`; reads
+TS006, `Observation` and `Relationship`; § 18.2.
 
 ## new_violation_count
 
@@ -90,8 +110,8 @@ baseline finding that grew in scope counts as new (§ 9.4). Gated: must be 0. Bl
 ## expired_exception_count
 
 Exceptions whose `expiry` lies before the time of the validation (TS015). An expired exception
-fails strict validation (§ 9.4). Gated: must be 0. Block `policy`; reads `Exception.expiry`; § 9.4,
-§ 18.2.
+fails strict validation (§ 9.4). Gated: must be 0. Block `policy`; reads TS015 and
+`Exception.expiry`; § 9.4, § 18.2.
 
 ## retired_dependency_count
 
@@ -128,14 +148,19 @@ baseline that grows makes new violations (`new_violation_count`). Lower is bette
 ## contract_compatibility_share
 
 Relationships of type `uses_contract` whose contract has a compatibility check result for the
-used version (TS010), divided by all relationships of type `uses_contract`. Higher is better.
-Block `contract`; reads `Contract` and `Relationship`; § 18.2.
+used version, divided by all relationships of type `uses_contract`. A compatibility check result
+is a finding of TS010 ("Contract-specific check result", § 9.2). No entity of the design's model or
+of `spec/` holds such a result yet (a contract's `compatibility_policy` says what a compatible
+change is, not whether a version passed), so the KPI reads it from the verdicts of the conformance
+run that produced it (§ 10.4, § 10.5). Higher is better. Block `contract`; reads TS010, `Contract`,
+`Relationship` and the verdicts; § 18.2.
 
 ## projection_drift_count
 
 Committed projections (catalog, diagrams, agent context, repository metadata plan) whose bytes
 differ from a regeneration from the topology, plus hosting metadata that differs from its
-projection (TS014). Lower is better. Block `ecosystem`; reads the projections; § 13, § 18.2.
+projection (TS014). Lower is better. Block `ecosystem`; reads TS014 and the projections; § 13,
+§ 18.2.
 
 ## proposed_relationship_share
 
@@ -145,11 +170,17 @@ authorize actual dependencies in strict mode until approved (§ 8). Lower is bet
 
 ## placeholder_value_share
 
-Systems whose owner or lifecycle state the instance marks as a placeholder rather than an actual
-assignment (§ 8; the b10x instance lists its placeholders in
-[`../fixtures/b10x/README.md`](../fixtures/b10x/README.md)), divided by all declared systems.
-Lower is better. Block `system`; reads `System.owner` and the lifecycle state `System.State`,
-since the lifecycle is no field of the ESS `System`; § 8.
+Systems whose owner or lifecycle state is a placeholder rather than an actual assignment (§ 8),
+divided by all declared systems. A system's placeholders are part of the model: `System.placeholders`
+names its fields whose value is a placeholder, from the closed set `SystemField` (each field of a
+system but its ID and `placeholders`, and `lifecycle`, its state), empty when every value is
+established. IntroduceSystem and ReviseSystem set it and `SystemById` publishes it
+(`spec/2-model/system.yaml`). The KPI counts a system whose `placeholders` names `owner` or
+`lifecycle`. The loader does not read the field yet ([`format.md`](format.md)); the b10x
+instance lists its placeholders in [`../fixtures/b10x/README.md`](../fixtures/b10x/README.md).
+Lower is better. Block `system`; reads `System.placeholders` and the two values it counts,
+`System.owner` and the lifecycle state `System.State`, since the lifecycle is no field of the ESS
+`System`; § 8.
 
 ## stale_observation_share
 

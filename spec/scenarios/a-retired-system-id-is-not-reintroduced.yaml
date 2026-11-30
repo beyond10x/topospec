@@ -24,6 +24,7 @@ timeline:
       excludes: []
       roles: []
       domains: []
+      placeholders: [owner]
     outcome: introduced
     capture: {instance: retired, event: topospec.system.SystemLifecycleChanged, field: system_id}
 
@@ -45,6 +46,7 @@ timeline:
       excludes: [the nouns]
       roles: [documentation]
       domains: [systems]
+      placeholders: [kind, purpose]
     outcome: identity-taken
 
 assert:
@@ -60,3 +62,4 @@ assert:
       excludes: []
       roles: []
       domains: []
+      placeholders: [owner]

@@ -648,6 +648,7 @@ fn the_fields_the_design_review_found_missing_have_their_types() {
                 ("domains", "List<topospec.shared.DomainId>"),
                 ("criticality", "Optional<topospec.shared.Criticality>"),
                 ("brand", "Optional<string>"),
+                ("placeholders", "List<topospec.shared.SystemField>"),
             ],
         ),
         (
@@ -884,8 +885,9 @@ fn introduce_system_sets_every_field_of_a_system() {
 
 /// The fields ReviseSystem changes (R14 (16)): the mutable ones. Kind, purpose, owner, domain
 /// and layer change through the operations of § 11.2 (Delegate, Relocate and the like), and the
-/// ID never.
-const MUTABLE: [&str; 7] = [
+/// ID never. `placeholders` (R14 (21), R17) is mutable too: marking a value as settled is no
+/// change of the value.
+const MUTABLE: [&str; 8] = [
     "name",
     "owns",
     "excludes",
@@ -893,7 +895,24 @@ const MUTABLE: [&str; 7] = [
     "domains",
     "criticality",
     "brand",
+    "placeholders",
 ];
+
+/// Design § 22 R14 (21), R17: a system's `placeholders` names its fields whose value is a
+/// placeholder (§ 8: "Ownership and lifecycle values above are placeholders"), so it names each
+/// field of a system but itself, and its lifecycle, which is the state and no field.
+#[test]
+fn placeholders_can_name_every_field_of_a_system_and_its_lifecycle() {
+    let ir = inspect("topospec.shared.SystemField");
+    assert_eq!(ir["types"]["body"]["kind"], "enum", "{ir}");
+    let variants: BTreeSet<String> = strings(&ir["types"]["body"]["variants"])
+        .into_iter()
+        .collect();
+    let mut expected = system_fields();
+    assert!(expected.remove("placeholders"), "{expected:?}");
+    expected.insert("lifecycle".to_string());
+    assert_eq!(variants, expected);
+}
 
 /// Design § 22 R14 (16): ReviseSystem changes the mutable fields of a system in every state but
 /// retired, never its ID; a retired system is refused unchanged.
@@ -1200,6 +1219,7 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
     required.push(
         "topospec.system/authored/a-system-is-revised-in-every-state-but-retired".to_string(),
     );
+    required.push("topospec.system/authored/a-placeholder-is-marked-and-settled".to_string());
     for outcome in ["bound", "identity-taken", "unknown-system"] {
         required.push(format!("topospec.system.BindSystem/outcome/{outcome}"));
     }
@@ -1217,7 +1237,8 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
 }
 
 /// Design § 22 R14 holds one item for each item of the story's scope (story
-/// `spec-review-fixes`), numbered (1) to (13), and one for each decision of its fixes, (14) to (20).
+/// `spec-review-fixes`), numbered (1) to (13), one for each decision of its fixes, (14) to (20),
+/// and (21), the placeholders of story `kpi-catalogue` (R17 (10)).
 #[test]
 fn the_decision_record_holds_r14_with_one_item_per_scope_item() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/topospec-v0.1.md");
@@ -1226,7 +1247,7 @@ fn the_decision_record_holds_r14_with_one_item_per_scope_item() {
         .lines()
         .find(|line| line.starts_with("| R14 |"))
         .expect("§ 22 has a row R14");
-    for n in 1..=20 {
+    for n in 1..=21 {
         assert!(row.contains(&format!("({n})")), "R14 has no item ({n})");
     }
     assert!(row.contains("`spec-review-fixes`"), "R14 names its story");

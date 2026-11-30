@@ -77,6 +77,28 @@ types:
         The criticality of a system (§ 6.3), the policy-defined classification TS011 reads; a
         closed set, a new value is a design change (§ 22 R14).
 
+  - name: topospec.shared.SystemField
+    kind: enum
+    variants:
+      - kind
+      - purpose
+      - owner
+      - domain
+      - layer
+      - lifecycle
+      - name
+      - owns
+      - excludes
+      - roles
+      - domains
+      - criticality
+      - brand
+    naming:
+      summary: >-
+        A field of a system that can hold a placeholder rather than an actual assignment (§ 8):
+        each field of a system but its ID and its placeholders, and `lifecycle`, its state
+        (§ 22 R14 (21), R17).
+
   - name: topospec.shared.OwnerRef
     kind: newtype
     of: topospec.shared.Id

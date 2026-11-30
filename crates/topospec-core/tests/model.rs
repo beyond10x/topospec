@@ -75,7 +75,7 @@ fn the_specification_validates() {
     let text = text(&output);
     assert!(output.status.success(), "spec/ is refused:\n{text}");
     assert!(
-        text.contains("topospec v1 — 10 file(s), 3 scenario(s), valid"),
+        text.contains("topospec v1 — 10 file(s), 4 scenario(s), valid"),
         "spec/ does not report itself valid:\n{text}"
     );
 }
