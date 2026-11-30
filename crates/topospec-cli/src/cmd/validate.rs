@@ -1,12 +1,15 @@
 //! `topospec validate --spec <file> [--digest]`: loads, normalizes and resolves one declaration
-//! file and the system files it names (`docs/format.md`). Exit 0 when it is valid, printing its
-//! digest with `--digest`; exit 2 with one `<code> <path>: <message>` line per finding on stderr,
-//! sorted; exit 4 when the output cannot be written (design § 12.2).
+//! file and the system files it names (`docs/format.md`), then runs the built-in graph check TS003
+//! (`docs/graph.md`). Exit 0 when it is valid, printing its digest with `--digest`; exit 2 with
+//! one `<code> <path>: <message>` line per finding on stderr, sorted; exit 1 with one TS003 line
+//! per cycle of the build projection on stderr, sorted, and no digest; exit 4 when the output
+//! cannot be written (design § 12.2).
 
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use topospec_core::graph::{LocalPredicates, build_cycles};
 use topospec_core::load::load_and_resolve_file;
 
 const USAGE: &str = "usage: topospec validate --spec <file> [--digest]";
@@ -46,7 +49,15 @@ pub fn run(args: &[String]) -> ExitCode {
         return usage("--spec is required");
     };
 
-    match load_and_resolve_file(Path::new(spec)) {
+    let resolved = load_and_resolve_file(Path::new(spec));
+    if let Ok(resolved) = &resolved {
+        let cycles = build_cycles(resolved, &LocalPredicates);
+        if !cycles.is_empty() {
+            let text: String = cycles.iter().map(|c| format!("{c}\n")).collect();
+            return to_stderr(&text, 1);
+        }
+    }
+    match resolved {
         Ok(resolved) if digest => {
             let mut stdout = io::stdout().lock();
             let written =

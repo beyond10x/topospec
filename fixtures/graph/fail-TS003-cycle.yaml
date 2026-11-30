@@ -1,0 +1,41 @@
+# TS003: three systems whose build_depends_on edges close one cycle, alpha -> beta -> gamma ->
+# alpha. A runtime_calls edge beside it is not part of the build projection.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+  - id: demo:beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Resolve the nouns
+  - id: demo:gamma
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+relationships:
+  - id: demo:gamma-builds-on-alpha
+    type: build_depends_on
+    source: {kind: system, id: demo:gamma}
+    target: {kind: system, id: demo:alpha}
+  - id: demo:alpha-builds-on-beta
+    type: build_depends_on
+    source: {kind: system, id: demo:alpha}
+    target: {kind: system, id: demo:beta}
+  - id: demo:beta-builds-on-gamma
+    type: build_depends_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:gamma}
+  - id: demo:alpha-calls-gamma
+    type: runtime_calls
+    source: {kind: system, id: demo:alpha}
+    target: {kind: system, id: demo:gamma}

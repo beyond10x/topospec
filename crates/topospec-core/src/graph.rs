@@ -1,1 +1,257 @@
 //! Typed projections, reachability, cycles, path explanations and diffs.
+//!
+//! A [`Projection`] selects the relationships of some edge types from a resolved topology (design
+//! § 7). Graph predicates over a projection sit behind the trait [`GraphPredicates`] (design § 22
+//! R7): a shared graph-predicate library is requested from MetaSpec, and when it lands it
+//! implements the trait and [`LocalPredicates`] is removed. Callers use the trait only. The
+//! rendering and the checks of this module are documented in `docs/graph.md`.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use crate::model::{EdgeType, EndpointKind};
+use crate::resolve::Resolved;
+
+/// A named projection of `topospec graph --view` (design § 12.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum View {
+    /// The declared build graph: `build_depends_on` edges (design § 7, § 9.2 TS003).
+    Build,
+}
+
+impl View {
+    /// Every view, in declaration order.
+    pub const ALL: &[View] = &[View::Build];
+
+    /// The name of the view on the command line.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            View::Build => "build",
+        }
+    }
+
+    /// The view named `wire`, if any.
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        Self::ALL.iter().copied().find(|v| v.as_str() == wire)
+    }
+
+    /// The edge types the view selects.
+    pub fn edge_types(self) -> &'static [EdgeType] {
+        match self {
+            View::Build => &[EdgeType::BuildDependsOn],
+        }
+    }
+}
+
+/// The directed graph of the relationships of some edge types. Its nodes are every declared system
+/// and every endpoint of a selected relationship, by ID; a system endpoint named by an alias is the
+/// system the alias resolves to. Its edges run from source to target; two relationships between
+/// the same two nodes are one edge.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Projection {
+    edge_types: Vec<EdgeType>,
+    nodes: BTreeSet<String>,
+    edges: BTreeSet<(String, String)>,
+}
+
+impl Projection {
+    /// The projection of `resolved` onto the relationships whose type is one of `edge_types`.
+    pub fn select(resolved: &Resolved, edge_types: &[EdgeType]) -> Self {
+        let mut edge_types = edge_types.to_vec();
+        edge_types.sort();
+        edge_types.dedup();
+        let mut nodes: BTreeSet<String> = resolved
+            .topology
+            .systems
+            .iter()
+            .map(|s| s.id.clone())
+            .collect();
+        let mut edges = BTreeSet::new();
+        let node = |kind: EndpointKind, id: &str| -> String {
+            match (kind, resolved.aliases.get(id)) {
+                (EndpointKind::System, Some(system)) => system.clone(),
+                _ => id.to_string(),
+            }
+        };
+        for r in &resolved.topology.relationships {
+            if !edge_types.contains(&r.edge_type) {
+                continue;
+            }
+            let source = node(r.source.kind, &r.source.id);
+            let target = node(r.target.kind, &r.target.id);
+            nodes.insert(source.clone());
+            nodes.insert(target.clone());
+            edges.insert((source, target));
+        }
+        Self {
+            edge_types,
+            nodes,
+            edges,
+        }
+    }
+
+    /// The projection of `resolved` that `view` names.
+    pub fn view(resolved: &Resolved, view: View) -> Self {
+        Self::select(resolved, view.edge_types())
+    }
+
+    /// The edge types the projection selects, sorted.
+    pub fn edge_types(&self) -> &[EdgeType] {
+        &self.edge_types
+    }
+
+    /// The node IDs, in byte order.
+    pub fn nodes(&self) -> impl Iterator<Item = &str> {
+        self.nodes.iter().map(String::as_str)
+    }
+
+    /// The edges as `(source, target)`, in byte order of source, then target.
+    pub fn edges(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.edges.iter().map(|(s, t)| (s.as_str(), t.as_str()))
+    }
+
+    /// The projection as a mermaid flowchart: one node `n<i>` per node in ID order, labelled with
+    /// its ID, then one `-->` line per edge in the order of [`Projection::edges`].
+    pub fn mermaid(&self) -> String {
+        let index: Vec<&str> = self.nodes().collect();
+        let at = |id: &str| index.binary_search(&id).expect("an edge joins two nodes");
+        let mut out = String::from("flowchart LR\n");
+        for (i, id) in index.iter().enumerate() {
+            out.push_str(&format!("    n{i}[\"{id}\"]\n"));
+        }
+        for (source, target) in self.edges() {
+            out.push_str(&format!("    n{} --> n{}\n", at(source), at(target)));
+        }
+        out
+    }
+}
+
+/// The graph predicates of design § 9.2 and § 12.1 over a [`Projection`] (design § 22 R7).
+///
+/// The trait holds what the checks built so far use: cycles (TS003). Reachability with a witness
+/// path, reverse reachability, the layer matrix, the containment tree and the graph diff join it
+/// with the first check that needs each, and with nothing else.
+pub trait GraphPredicates {
+    /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
+    /// node with an edge to itself (a cycle of one). Each cycle is its member IDs in byte order,
+    /// and the cycles come in byte order of their member lists; each cycle comes once.
+    fn cycles(&self, graph: &Projection) -> Vec<Vec<String>>;
+}
+
+/// TopoSpec's own implementation of [`GraphPredicates`], until the shared library lands.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct LocalPredicates;
+
+impl GraphPredicates for LocalPredicates {
+    fn cycles(&self, graph: &Projection) -> Vec<Vec<String>> {
+        let ids: Vec<&str> = graph.nodes().collect();
+        let mut adjacency: Vec<Vec<usize>> = vec![Vec::new(); ids.len()];
+        for (source, target) in graph.edges() {
+            let s = ids.binary_search(&source).expect("an edge joins two nodes");
+            let t = ids.binary_search(&target).expect("an edge joins two nodes");
+            adjacency[s].push(t);
+        }
+        let mut cycles: Vec<Vec<String>> = strongly_connected(&adjacency)
+            .into_iter()
+            .filter(|c| c.len() > 1 || adjacency[c[0]].contains(&c[0]))
+            .map(|c| {
+                let mut members: Vec<String> = c.iter().map(|&i| ids[i].to_string()).collect();
+                members.sort();
+                members
+            })
+            .collect();
+        cycles.sort();
+        cycles
+    }
+}
+
+/// The strongly connected components of the graph `adjacency` (Tarjan's algorithm, with an
+/// explicit stack so that a long path does not exhaust the thread's stack).
+fn strongly_connected(adjacency: &[Vec<usize>]) -> Vec<Vec<usize>> {
+    const UNSEEN: usize = usize::MAX;
+    let n = adjacency.len();
+    let mut index = vec![UNSEEN; n];
+    let mut low = vec![0; n];
+    let mut on_stack = vec![false; n];
+    let mut stack: Vec<usize> = Vec::new();
+    let mut next = 0;
+    let mut components = Vec::new();
+    for root in 0..n {
+        if index[root] != UNSEEN {
+            continue;
+        }
+        index[root] = next;
+        low[root] = next;
+        next += 1;
+        stack.push(root);
+        on_stack[root] = true;
+        let mut calls: Vec<(usize, usize)> = vec![(root, 0)];
+        while let Some(frame) = calls.last_mut() {
+            let v = frame.0;
+            if let Some(&w) = adjacency[v].get(frame.1) {
+                frame.1 += 1;
+                if index[w] == UNSEEN {
+                    index[w] = next;
+                    low[w] = next;
+                    next += 1;
+                    stack.push(w);
+                    on_stack[w] = true;
+                    calls.push((w, 0));
+                } else if on_stack[w] {
+                    low[v] = low[v].min(index[w]);
+                }
+                continue;
+            }
+            calls.pop();
+            if let Some(&(parent, _)) = calls.last() {
+                low[parent] = low[parent].min(low[v]);
+            }
+            if low[v] == index[v] {
+                let mut component = Vec::new();
+                loop {
+                    let w = stack.pop().expect("v is on the stack");
+                    on_stack[w] = false;
+                    component.push(w);
+                    if w == v {
+                        break;
+                    }
+                }
+                components.push(component);
+            }
+        }
+    }
+    components
+}
+
+/// One TS003 finding (design § 9.2): a cycle of the build projection, as its sorted member IDs.
+/// It prints as one line, `TS003 $.relationships: a cycle in the build projection: <a>, <b>`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BuildCycle {
+    pub members: Vec<String>,
+}
+
+impl BuildCycle {
+    /// The code of the finding.
+    pub const CODE: &str = "TS003";
+}
+
+impl fmt::Display for BuildCycle {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{} $.relationships: a cycle in the build projection: {}",
+            Self::CODE,
+            self.members.join(", ")
+        )
+    }
+}
+
+/// TS003: every cycle of the build projection of `resolved`, each once, sorted, found through
+/// `predicates`. A self-loop is a cycle of one.
+pub fn build_cycles(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<BuildCycle> {
+    predicates
+        .cycles(&Projection::view(resolved, View::Build))
+        .into_iter()
+        .map(|members| BuildCycle { members })
+        .collect()
+}

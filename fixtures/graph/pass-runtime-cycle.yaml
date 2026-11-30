@@ -1,0 +1,35 @@
+# runtime_calls may be cyclic (design § 7): alpha and beta call each other, and beta calls
+# itself. The build projection, beta -> alpha, has no cycle.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: service
+    domain: execution
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the work
+  - id: demo:beta
+    kind: service
+    domain: execution
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Place the work
+relationships:
+  - id: demo:alpha-calls-beta
+    type: runtime_calls
+    source: {kind: system, id: demo:alpha}
+    target: {kind: system, id: demo:beta}
+  - id: demo:beta-calls-alpha
+    type: runtime_calls
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:alpha}
+  - id: demo:beta-calls-beta
+    type: runtime_calls
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:beta}
+  - id: demo:beta-builds-on-alpha
+    type: build_depends_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:alpha}

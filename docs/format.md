@@ -144,3 +144,6 @@ not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-Y
 `TS-DUPLICATE-KEY` findings is read no further. An unknown `schema` is the
 only finding reported for its file. `TS-SCHEMA` findings stop the run before the resolver. The
 findings of every file read come out together, sorted.
+
+A file without these findings is then checked against the graph checks of
+[`graph.md`](graph.md): `TS003`, a cycle in the build projection, exits 1.
