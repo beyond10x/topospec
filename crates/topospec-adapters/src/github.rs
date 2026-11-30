@@ -14,7 +14,8 @@
 //!
 //! A rate-limit response (403 with no requests remaining or a `Retry-After`, or 429), a response
 //! with another unexpected status, an unreadable body and a link or redirect off the API host
-//! end the run with an [`Error`]; no partial result is returned.
+//! end the run with an [`Error`]; no partial result is returned. So does a request the transport
+//! does not complete, such as one over the live transport's timeouts (`crate::http::Live`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -104,6 +105,49 @@ struct Target<'a> {
     name: String,
 }
 
+/// The fields of a repository this adapter reads; [`Repo`] has exactly these.
+pub const READ_FIELDS: &[&str] = &[
+    "full_name",
+    "html_url",
+    "visibility",
+    "archived",
+    "default_branch",
+];
+
+/// A response body as a recording keeps it: a repository, or a listing of them, reduced to the
+/// [`READ_FIELDS`]; any other body as it is.
+pub fn trim_for_recording(body: &[u8]) -> Vec<u8> {
+    use serde_json::Value;
+    fn trim(repo: &Value) -> Option<Value> {
+        let fields = repo.as_object().filter(|o| o.contains_key("full_name"))?;
+        let kept = fields
+            .iter()
+            .filter(|(key, _)| READ_FIELDS.contains(&key.as_str()))
+            .map(|(key, value)| (key.clone(), value.clone()))
+            .collect();
+        Some(Value::Object(kept))
+    }
+    let Ok(value) = serde_json::from_slice::<Value>(body) else {
+        return body.to_vec();
+    };
+    let trimmed = match &value {
+        Value::Array(repos) => repos
+            .iter()
+            .map(trim)
+            .collect::<Option<Vec<_>>>()
+            .map(Value::Array),
+        repo => trim(repo),
+    };
+    match trimmed {
+        Some(trimmed) => {
+            let mut text = serde_json::to_vec_pretty(&trimmed).expect("a JSON value serializes");
+            text.push(b'\n');
+            text
+        }
+        None => body.to_vec(),
+    }
+}
+
 /// The fields of a repository the API returns that an observation needs.
 #[derive(Clone, Deserialize)]
 struct Repo {
@@ -114,8 +158,21 @@ struct Repo {
     default_branch: String,
 }
 
-/// Observes every repository binding of `topology` through `transport`, at `observed_at`.
+/// Observes every repository binding of `topology` through `transport`, at `observed_at`, on
+/// the GitHub REST API at [`API`].
 pub fn discover(
+    topology: &Topology,
+    transport: &mut dyn Transport,
+    observed_at: &str,
+) -> Result<Discovery, Error> {
+    discover_at(API, topology, transport, observed_at)
+}
+
+/// [`discover`] against a stand-in for the REST API at `api` (a proxy, or a test server): an
+/// `https://` base URL with no final `/`. Locators still name `https://github.com/`; links and
+/// redirects must stay on `api`.
+pub fn discover_at(
+    api: &str,
     topology: &Topology,
     transport: &mut dyn Transport,
     observed_at: &str,
@@ -149,7 +206,7 @@ pub fn discover(
         .collect();
     let mut listed: BTreeMap<String, Repo> = BTreeMap::new();
     for owner in &owners {
-        for repo in list(transport, owner)? {
+        for repo in list(transport, api, owner)? {
             listed.insert(repo.full_name.to_ascii_lowercase(), repo);
         }
     }
@@ -159,13 +216,17 @@ pub fn discover(
         let key = format!("{}/{}", target.owner, target.name).to_ascii_lowercase();
         let repo = match listed.get(&key) {
             Some(repo) => repo.clone(),
-            None => lookup(transport, target)?,
+            None => lookup(transport, api, target)?,
         };
-        let head = head(transport, &repo)?;
-        let visibility = Visibility::from_wire(&repo.visibility).ok_or_else(|| Error::Response {
-            url: format!("{API}/repos/{}", repo.full_name),
-            message: format!("visibility {:?} is not public, private or internal", repo.visibility),
-        })?;
+        let head = head(transport, api, &repo)?;
+        let visibility =
+            Visibility::from_wire(&repo.visibility).ok_or_else(|| Error::Response {
+                url: format!("{api}/repos/{}", repo.full_name),
+                message: format!(
+                    "visibility {:?} is not public, private or internal",
+                    repo.visibility
+                ),
+            })?;
         observations.push(Observation {
             id: format!("{ADAPTER}:{}", target.binding),
             subject: EndpointRef {
@@ -187,7 +248,7 @@ pub fn discover(
         });
     }
     let observations = ObservationSet::new(observations).map_err(|refusal| Error::Response {
-        url: API.to_string(),
+        url: api.to_string(),
         message: refusal.to_string(),
     })?;
     Ok(Discovery {
@@ -208,7 +269,10 @@ fn parse_locator(locator: &str) -> Option<(String, String)> {
 
 /// A GitHub account name: letters, digits and `-`.
 fn is_owner(owner: &str) -> bool {
-    !owner.is_empty() && owner.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    !owner.is_empty()
+        && owner
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
 }
 
 /// A GitHub repository name: letters, digits, `.`, `_` and `-`, not `.` or `..`.
@@ -268,19 +332,19 @@ fn parse_json<T: for<'de> Deserialize<'de>>(url: &str, body: &[u8]) -> Result<T,
 }
 
 /// `target` resolved against the API: an absolute URL on the API host; anything else is refused.
-fn on_api(from: &str, target: &str) -> Result<String, Error> {
-    if target.starts_with(&format!("{API}/")) {
+fn on_api(api: &str, from: &str, target: &str) -> Result<String, Error> {
+    if target.starts_with(&format!("{api}/")) {
         Ok(target.to_string())
     } else {
         Err(Error::Response {
             url: from.to_string(),
-            message: format!("{target} is not on {API}"),
+            message: format!("{target} is not on {api}"),
         })
     }
 }
 
 /// The `rel="next"` URL of a `Link` header, if any.
-fn next_link(url: &str, response: &Response) -> Result<Option<String>, Error> {
+fn next_link(api: &str, url: &str, response: &Response) -> Result<Option<String>, Error> {
     let Some(link) = response.header("link") else {
         return Ok(None);
     };
@@ -303,20 +367,20 @@ fn next_link(url: &str, response: &Response) -> Result<Option<String>, Error> {
                 message: format!("malformed link {part:?}"),
             });
         };
-        return on_api(url, target).map(Some);
+        return on_api(api, url, target).map(Some);
     }
     Ok(None)
 }
 
 /// Every repository of `owner` the API lists, page by page.
-fn list(transport: &mut dyn Transport, owner: &str) -> Result<Vec<Repo>, Error> {
-    let mut url = format!("{API}/users/{owner}/repos?per_page=100");
+fn list(transport: &mut dyn Transport, api: &str, owner: &str) -> Result<Vec<Repo>, Error> {
+    let mut url = format!("{api}/users/{owner}/repos?per_page=100");
     let mut repos = Vec::new();
     for _ in 0..MAX_PAGES {
         let response = send_ok(transport, &url, ACCEPT_JSON)?;
         let page: Vec<Repo> = parse_json(&url, &response.body)?;
         repos.extend(page);
-        match next_link(&url, &response)? {
+        match next_link(api, &url, &response)? {
             Some(next) => url = next,
             None => return Ok(repos),
         }
@@ -328,8 +392,8 @@ fn list(transport: &mut dyn Transport, owner: &str) -> Result<Vec<Repo>, Error> 
 }
 
 /// The repository `target` names, read on its own, following redirects on the API host.
-fn lookup(transport: &mut dyn Transport, target: &Target<'_>) -> Result<Repo, Error> {
-    let first = format!("{API}/repos/{}/{}", target.owner, target.name);
+fn lookup(transport: &mut dyn Transport, api: &str, target: &Target<'_>) -> Result<Repo, Error> {
+    let first = format!("{api}/repos/{}/{}", target.owner, target.name);
     let mut url = first.clone();
     for _ in 0..=MAX_REDIRECTS {
         let response = send(transport, &url, ACCEPT_JSON)?;
@@ -342,7 +406,7 @@ fn lookup(transport: &mut dyn Transport, target: &Target<'_>) -> Result<Repo, Er
                         message: format!("status {} without a location", response.status),
                     });
                 };
-                url = on_api(&url, location)?;
+                url = on_api(api, &url, location)?;
             }
             404 => {
                 return Err(Error::NotFound {
@@ -360,26 +424,30 @@ fn lookup(transport: &mut dyn Transport, target: &Target<'_>) -> Result<Repo, Er
 }
 
 /// The head commit of `repo`'s default branch.
-fn head(transport: &mut dyn Transport, repo: &Repo) -> Result<String, Error> {
+fn head(transport: &mut dyn Transport, api: &str, repo: &Repo) -> Result<String, Error> {
     let named = repo
         .full_name
         .split_once('/')
         .is_some_and(|(owner, name)| is_owner(owner) && is_name(name));
     if !named {
         return Err(Error::Response {
-            url: API.to_string(),
+            url: api.to_string(),
             message: format!("{:?} is not <owner>/<name>", repo.full_name),
         });
     }
     let branch = &repo.default_branch;
-    if branch.is_empty() || branch.split('/').any(|part| part.is_empty() || part == "..") {
+    if branch.is_empty()
+        || branch
+            .split('/')
+            .any(|part| part.is_empty() || part == "..")
+    {
         return Err(Error::Response {
-            url: format!("{API}/repos/{}", repo.full_name),
+            url: format!("{api}/repos/{}", repo.full_name),
             message: format!("{branch:?} is not a branch name"),
         });
     }
     let url = format!(
-        "{API}/repos/{}/commits/{}",
+        "{api}/repos/{}/commits/{}",
         repo.full_name,
         encode_ref(&repo.default_branch)
     );

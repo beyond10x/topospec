@@ -1,23 +1,58 @@
 //! `topospec discover --adapter github --spec <file> --output <file> [--replay <dir> | --record
-//! <dir>]`: observes each repository binding of the spec on GitHub and writes the observations
-//! (`docs/observations.md`). `--replay` answers every request from a recording and makes no
-//! network request; `--record` writes the responses of a live run as such a recording.
+//! <dir>] [--api <url>] [--timeout <seconds>]`: observes each repository binding of the spec on
+//! GitHub and writes the observations (`docs/observations.md`). `--replay` answers every request
+//! from a recording and makes no network request; `--record` writes the responses of a live run
+//! as such a recording. `--api` replaces the API's base URL; `--timeout` bounds each live request
+//! (default `REQUEST_TIMEOUT`, at most `MAX_TIMEOUT_SECS`).
 //!
 //! Exit codes (design § 12.2): 0 written; 2 invalid arguments, spec or recording; 4 the adapter
-//! failed (a rate limit, no or an unexpected response) or the output could not be written. Nothing
-//! is written to `--output` unless the run succeeds.
+//! failed (a rate limit, no or an unexpected response, a request over its timeout) or the output
+//! could not be written. Nothing is written to `--output` unless the run succeeds.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::time::Duration;
 
 use topospec_adapters::clock;
-use topospec_adapters::github::{self, ADAPTER};
-use topospec_adapters::http::{Live, Replay};
+use topospec_adapters::github::{self, ADAPTER, API};
+use topospec_adapters::http::{Live, REQUEST_TIMEOUT, Replay};
 use topospec_core::load::load_and_resolve_file;
 
 const USAGE: &str = "usage: topospec discover --adapter github --spec <file> --output <file> \
-                     [--replay <dir> | --record <dir>]";
+                     [--replay <dir> | --record <dir>] [--api <url>] [--timeout <seconds>]";
+
+/// The longest `--timeout` accepted, in seconds.
+const MAX_TIMEOUT_SECS: u64 = 300;
+
+/// `--api`'s value as a base URL: `https://`, a host, no query, fragment or whitespace; a final
+/// `/` is dropped.
+fn api_base(value: &str) -> Result<&str, String> {
+    let base = value.strip_suffix('/').unwrap_or(value);
+    let host = base.strip_prefix("https://").unwrap_or("");
+    if host.is_empty()
+        || host.starts_with('/')
+        || base.contains(['?', '#'])
+        || base.chars().any(char::is_whitespace)
+    {
+        return Err(format!(
+            "--api {value:?} is not an https:// URL without a query"
+        ));
+    }
+    Ok(base)
+}
+
+/// `--timeout`'s value: whole seconds, 1 to [`MAX_TIMEOUT_SECS`].
+fn timeout(value: &str) -> Result<Duration, String> {
+    match value.parse::<u64>() {
+        Ok(seconds) if (1..=MAX_TIMEOUT_SECS).contains(&seconds) => {
+            Ok(Duration::from_secs(seconds))
+        }
+        _ => Err(format!(
+            "--timeout {value:?} is not whole seconds from 1 to {MAX_TIMEOUT_SECS}"
+        )),
+    }
+}
 
 /// Writes `text` to stderr; a failed write is exit 4, else `code`.
 fn to_stderr(text: &str, code: u8) -> ExitCode {
@@ -59,6 +94,8 @@ pub fn run(args: &[String]) -> ExitCode {
     let mut output = None;
     let mut replay = None;
     let mut record = None;
+    let mut api = None;
+    let mut request_timeout = None;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let taken = match arg.as_str() {
@@ -67,6 +104,8 @@ pub fn run(args: &[String]) -> ExitCode {
             "--output" => take(&mut output, arg, args.next()),
             "--replay" => take(&mut replay, arg, args.next()),
             "--record" => take(&mut record, arg, args.next()),
+            "--api" => take(&mut api, arg, args.next()),
+            "--timeout" => take(&mut request_timeout, arg, args.next()),
             other => Err(format!("unknown argument {other:?}")),
         };
         if let Err(problem) = taken {
@@ -87,6 +126,14 @@ pub fn run(args: &[String]) -> ExitCode {
     if replay.is_some() && record.is_some() {
         return usage("--replay and --record exclude each other");
     }
+    let api = match api.map(api_base).transpose() {
+        Ok(api) => api.unwrap_or(API),
+        Err(problem) => return usage(&problem),
+    };
+    let request_timeout = match request_timeout.map(timeout).transpose() {
+        Ok(request_timeout) => request_timeout.unwrap_or(REQUEST_TIMEOUT),
+        Err(problem) => return usage(&problem),
+    };
 
     let topology = match load_and_resolve_file(Path::new(spec)) {
         Ok(resolved) => resolved.topology,
@@ -103,15 +150,16 @@ pub fn run(args: &[String]) -> ExitCode {
                 Err(error) => return to_stderr(&format!("topospec discover: {error}\n"), 2),
             };
             let observed_at = replay.recorded_at().to_string();
-            github::discover(&topology, &mut replay, &observed_at)
+            github::discover_at(api, &topology, &mut replay, &observed_at)
         }
         None => {
             let observed_at = clock::now();
+            let live = Live::with_timeout(request_timeout);
             let mut live = match record {
-                Some(dir) => Live::recording(PathBuf::from(dir)),
-                None => Live::new(),
+                Some(dir) => live.recording(PathBuf::from(dir), github::trim_for_recording),
+                None => live,
             };
-            let result = github::discover(&topology, &mut live, &observed_at);
+            let result = github::discover_at(api, &topology, &mut live, &observed_at);
             if let Err(error) = live.write_recording(&observed_at) {
                 return to_stderr(&format!("topospec discover: {error}\n"), 4);
             }

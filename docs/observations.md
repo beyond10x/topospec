@@ -1,9 +1,12 @@
 # Observations `topospec-observations/0.1`
 
 What `topospec discover` writes: observations of the realization of a topology, each read by
-one collector at one immutable revision (design § 10.2, § 10.3). The record mirrors the
-`Observation` entity of `spec/domains/topology.yaml`; `topospec_core::observe` reads and writes
-it, and adapters in `crates/topospec-adapters` produce it.
+one collector at one immutable revision (design § 10.2, § 10.3). The record follows the
+`Observation` entity of `spec/5-evidence/observation.yaml`; `topospec_core::observe` reads and
+writes it, and adapters in `crates/topospec-adapters` produce it. Version 0.1 of the file does
+not yet carry the entity's `confidence`, `attribution` and `artifact_digest` (§ 22 R14): no
+reader of this file uses them yet, and the GitHub adapter's observations are all exact reads of
+one repository each.
 
 ## Shape
 
@@ -56,6 +59,7 @@ file over 16 MiB.
 
 ```console
 topospec discover --adapter github --spec <file> --output <file> [--replay <dir> | --record <dir>]
+                  [--api <url>] [--timeout <seconds>]
 ```
 
 For each repository binding of the spec whose locator is `https://github.com/<owner>/<name>`
@@ -72,12 +76,24 @@ anonymous rate limit.
 3. Per binding, the default branch's head commit, `/repos/<owner>/<name>/commits/<branch>` with
    `Accept: application/vnd.github.sha`.
 
+Every live request is bounded, so a run cannot hang on a stalled server: connecting, the TLS
+handshake included, within 10 s, and the whole request, from its start to the last byte of its
+body, within 30 s. `--timeout <seconds>` (1 to 300) replaces the 30 s; connecting is then
+bounded by 10 s or that value, whichever is shorter. The recorded run over the six bindings of
+`fixtures/b10x/` made 7 requests.
+
+`--api <url>` replaces the API's base URL `https://api.github.com` with another `https://` URL
+(a proxy, or a test server: the stalled-server test runs against one on the loopback
+interface). Locators still name `https://github.com/`; links and redirects must stay on that
+base URL.
+
 Exit codes (design § 12.2): 0 the output is written; 2 invalid arguments, spec or recording;
 4 the adapter failed or the output could not be written. The adapter fails, naming itself
 (`topospec discover: github: …`), on a rate-limit response (403 with no requests remaining or a
 `Retry-After`, or 429; the message gives the reset time when the API sends one), on any other
 status it does not expect, on a repository the API does not show (404), on a body it cannot
-read, and on a link or redirect off `api.github.com`. A failed run writes no output.
+read, on a request over its timeout (`no response from <url>: timeout: …`), and on a link or
+redirect off the API's base URL. A failed run writes no output.
 
 ### Recordings
 
@@ -98,14 +114,25 @@ run byte for byte.
 ```
 
 A recording keeps the response status, the body and these headers only: `link`, `location`,
-`retry-after`, `x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-reset`. It keeps
-nothing of the request.
+`retry-after`, `x-ratelimit-limit`, `x-ratelimit-remaining`, `x-ratelimit-reset`. Of a body
+that is a repository or a listing of them it keeps the fields the adapter reads, `full_name`,
+`html_url`, `visibility`, `archived` and `default_branch`; any other body is kept whole. It
+keeps nothing of the request.
 
 ## Fixtures
 
 - `fixtures/b10x/observations/github.json`: the observations of the six repository bindings of
-  `fixtures/b10x/`, written by one live run with `--record fixtures/adapters/github/b10x`; the
-  test step replays that recording and compares the result with the committed file byte for
-  byte.
+  `fixtures/b10x/`, written by one live run, unauthenticated, outside the tests:
+
+  ```console
+  topospec discover --adapter github --spec fixtures/b10x/ecosystem.yaml \
+    --record fixtures/adapters/github/b10x --output fixtures/b10x/observations/github.json
+  ```
+
+  The test step replays that recording and compares the result with the committed file byte for
+  byte. Each revision was the head of the repository's default branch at `observed_at`.
 - `fixtures/adapters/github/paginated/`, `rate-limited/`, `renamed/`: hand-written recordings
   with invented names (`example-org`), each beside the spec it is replayed for.
+- No body under `fixtures/adapters/github/` is over 16 KiB, and the live recording holds only
+  the fields the adapter reads (`topospec-adapters` test
+  `github::the_recorded_fixtures_are_small_and_the_live_one_is_trimmed`).

@@ -1,8 +1,41 @@
-//! Tests of `topospec_adapters::http`: the replay of a recording.
+//! Tests of `topospec_adapters::http`: the replay of a recording, and the timeouts of the live
+//! transport against a stalled server on the loopback interface.
 
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use topospec_adapters::http::{Replay, Transport};
+use topospec_adapters::http::{CONNECT_TIMEOUT, Live, REQUEST_TIMEOUT, Replay, Transport};
+
+#[test]
+fn a_live_request_to_a_stalled_server_ends_within_its_timeout() {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind on the loopback interface");
+    let port = listener.local_addr().expect("a local address").port();
+    std::thread::spawn(move || {
+        let mut held: Vec<TcpStream> = Vec::new();
+        for stream in listener.incoming().flatten() {
+            held.push(stream);
+        }
+    });
+    let mut live = Live::with_timeout(Duration::from_secs(1));
+    let started = Instant::now();
+    let error = live
+        .get(
+            &format!("https://127.0.0.1:{port}/stalled"),
+            "application/json",
+        )
+        .expect_err("a server that never answers");
+    let elapsed = started.elapsed();
+    assert!(error.contains("timeout"), "{error}");
+    assert!(elapsed < Duration::from_secs(10), "took {elapsed:?}");
+}
+
+#[test]
+fn the_live_transport_bounds_the_connection_and_the_request() {
+    assert_eq!(CONNECT_TIMEOUT, Duration::from_secs(10));
+    assert_eq!(REQUEST_TIMEOUT, Duration::from_secs(30));
+    assert!(CONNECT_TIMEOUT <= REQUEST_TIMEOUT);
+}
 
 fn case(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

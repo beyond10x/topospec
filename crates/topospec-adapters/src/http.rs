@@ -13,8 +13,9 @@
 //! }
 //! ```
 //!
-//! A recording keeps only the headers an adapter reads ([`KEPT_HEADERS`]); nothing of the
-//! request is kept, so no credential can reach it.
+//! A recording keeps only the headers an adapter reads ([`KEPT_HEADERS`]) and, of each body, what
+//! the adapter's trim keeps (`Live::recording`); nothing of the request is kept, so no credential
+//! can reach it.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -37,6 +38,12 @@ pub const MAX_BODY_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The most responses one recording holds.
 pub const MAX_RECORDED: usize = 10_000;
+
+/// The longest a live request may take to connect, the TLS handshake included.
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The longest one live request may take from its start to the last byte of its body.
+pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// One HTTP response: its status, the headers an adapter reads (names in lowercase) and its body.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -114,10 +121,7 @@ impl Replay {
                     let meta = std::fs::metadata(&path)
                         .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
                     if meta.len() > MAX_BODY_BYTES {
-                        return Err(format!(
-                            "{}: over {MAX_BODY_BYTES} bytes",
-                            path.display()
-                        ));
+                        return Err(format!("{}: over {MAX_BODY_BYTES} bytes", path.display()));
                     }
                     std::fs::read(&path)
                         .map_err(|error| format!("cannot read {}: {error}", path.display()))?
@@ -167,22 +171,36 @@ impl Transport for Replay {
     }
 }
 
+/// What a recording keeps of a response body: the adapter's reduction of it to what it reads.
+pub type Trim = fn(&[u8]) -> Vec<u8>;
+
 /// GET over HTTPS with no credential; with a recording directory, keeps each response to write
 /// it there. Redirects are not followed here: the adapter follows them, so a replay sees them.
+///
+/// Each request is bounded: connecting, the TLS handshake included, by [`CONNECT_TIMEOUT`], and
+/// the whole request, from its start to the last byte of its body, by [`REQUEST_TIMEOUT`]
+/// (or the timeout given to [`Live::with_timeout`]). A request over its bound is an error.
 pub struct Live {
     agent: ureq::Agent,
-    record: Option<PathBuf>,
+    record: Option<(PathBuf, Trim)>,
     recorded: Vec<(String, Response)>,
 }
 
 impl Live {
-    /// A live transport that records nothing.
+    /// A live transport with the default bounds that records nothing.
     pub fn new() -> Self {
+        Self::with_timeout(REQUEST_TIMEOUT)
+    }
+
+    /// A live transport whose requests each end within `request`; connecting is bounded by
+    /// [`CONNECT_TIMEOUT`] or `request`, whichever is shorter. Records nothing.
+    pub fn with_timeout(request: Duration) -> Self {
         let agent = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
             .https_only(true)
-            .timeout_global(Some(Duration::from_secs(60)))
+            .timeout_connect(Some(CONNECT_TIMEOUT.min(request)))
+            .timeout_global(Some(request))
             .user_agent(concat!("topospec/", env!("CARGO_PKG_VERSION")))
             .build()
             .into();
@@ -193,18 +211,19 @@ impl Live {
         }
     }
 
-    /// A live transport that keeps each response for [`Live::write_recording`] into `dir`.
-    pub fn recording(dir: PathBuf) -> Self {
+    /// This transport, keeping each response for [`Live::write_recording`] into `dir`, its body
+    /// passed through `trim` (an adapter drops there what it does not read).
+    pub fn recording(self, dir: PathBuf, trim: Trim) -> Self {
         Self {
-            record: Some(dir),
-            ..Self::new()
+            record: Some((dir, trim)),
+            ..self
         }
     }
 
     /// Writes the responses read so far as a recording made at `recorded_at`, into the
     /// directory given to [`Live::recording`]; does nothing for a transport that records nothing.
     pub fn write_recording(&self, recorded_at: &str) -> Result<(), String> {
-        let Some(dir) = &self.record else {
+        let Some((dir, trim)) = &self.record else {
             return Ok(());
         };
         std::fs::create_dir_all(dir)
@@ -217,7 +236,7 @@ impl Live {
                 let json = matches!(response.body.first(), Some(b'{' | b'['));
                 let name = format!("{:02}.{}", index + 1, if json { "json" } else { "txt" });
                 let path = dir.join(&name);
-                std::fs::write(&path, &response.body)
+                std::fs::write(&path, trim(&response.body))
                     .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
                 Some(name)
             };

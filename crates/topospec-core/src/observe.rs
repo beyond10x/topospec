@@ -1,10 +1,10 @@
 //! Observation records and the provenance of discovered facts (design § 10.2, § 10.3).
 //!
 //! An observation is one assertion about the realization of an entity, read by one collector at
-//! one immutable revision (`spec/domains/topology.yaml`, `Observation`). A set of observations has
-//! one JSON form, `topospec-observations/0.1`, described in `docs/observations.md`. This module
-//! reads and writes that form; it does no network IO. Adapters that collect observations live in
-//! `topospec-adapters`.
+//! one immutable revision (`spec/5-evidence/observation.yaml`, `Observation`). A set of
+//! observations has one JSON form, `topospec-observations/0.1`, described in
+//! `docs/observations.md`. This module reads and writes that form; it does no network IO.
+//! Adapters that collect observations live in `topospec-adapters`.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -219,12 +219,16 @@ impl ObservationSet {
 
 /// Refuses a malformed field of `observation`, at `path`.
 fn check(path: &str, observation: &Observation) -> Result<(), Refusal> {
-    let refuse = |field: &str, message: String| Err(Refusal::new(format!("{path}.{field}"), message));
+    let refuse =
+        |field: &str, message: String| Err(Refusal::new(format!("{path}.{field}"), message));
     if !is_id(&observation.id) {
         return refuse("id", format!("{:?} is not an ID", observation.id));
     }
     if !is_id(&observation.subject.id) {
-        return refuse("subject.id", format!("{:?} is not an ID", observation.subject.id));
+        return refuse(
+            "subject.id",
+            format!("{:?} is not an ID", observation.subject.id),
+        );
     }
     let Assertion::Repository(repository) = &observation.assertion;
     if !is_id(&repository.binding) {
@@ -280,9 +284,7 @@ pub fn is_timestamp(text: &str) -> bool {
     if !fits {
         return false;
     }
-    let number = |range: std::ops::Range<usize>| -> u32 {
-        text[range].parse().expect("digits")
-    };
+    let number = |range: std::ops::Range<usize>| -> u32 { text[range].parse().expect("digits") };
     (1..=12).contains(&number(5..7))
         && (1..=31).contains(&number(8..10))
         && number(11..13) < 24

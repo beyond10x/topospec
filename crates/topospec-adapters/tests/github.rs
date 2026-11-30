@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use topospec_adapters::github::{COLLECTOR, Error, discover};
+use topospec_adapters::github::{COLLECTOR, Error, READ_FIELDS, discover, trim_for_recording};
 use topospec_adapters::http::{Replay, Response, Transport};
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::model::Topology;
@@ -183,7 +183,10 @@ fn a_server_error_is_an_adapter_failure_naming_the_url_and_status() {
     let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("502");
     let message = error.to_string();
     assert!(message.starts_with("github: "), "{message}");
-    assert!(message.contains("502") && message.contains(LISTING), "{message}");
+    assert!(
+        message.contains("502") && message.contains(LISTING),
+        "{message}"
+    );
 }
 
 #[test]
@@ -200,14 +203,12 @@ fn an_unrecorded_request_is_an_adapter_failure() {
 
 #[test]
 fn a_repository_the_api_does_not_show_is_not_found() {
-    let mut canned = Canned::default()
-        .with(LISTING, 200, &[], "[]")
-        .with(
-            "https://api.github.com/repos/example-org/alpha",
-            404,
-            &[],
-            r#"{"message": "Not Found"}"#,
-        );
+    let mut canned = Canned::default().with(LISTING, 200, &[], "[]").with(
+        "https://api.github.com/repos/example-org/alpha",
+        404,
+        &[],
+        r#"{"message": "Not Found"}"#,
+    );
     let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("404");
     assert_eq!(
         error,
@@ -237,7 +238,10 @@ fn a_link_or_redirect_off_the_api_is_refused() {
     let mut canned = Canned::default().with(
         LISTING,
         200,
-        &[("link", "<https://elsewhere.example/repos?page=2>; rel=\"next\"")],
+        &[(
+            "link",
+            "<https://elsewhere.example/repos?page=2>; rel=\"next\"",
+        )],
         "[]",
     );
     let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("link");
@@ -257,9 +261,12 @@ fn a_link_or_redirect_off_the_api_is_refused() {
 #[test]
 fn a_redirect_loop_and_an_endless_listing_are_bounded() {
     let repo = "https://api.github.com/repos/example-org/alpha";
-    let mut canned = Canned::default()
-        .with(LISTING, 200, &[], "[]")
-        .with(repo, 301, &[("location", repo)], "{}");
+    let mut canned = Canned::default().with(LISTING, 200, &[], "[]").with(
+        repo,
+        301,
+        &[("location", repo)],
+        "{}",
+    );
     let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("loop");
     assert!(matches!(error, Error::Response { .. }), "{error:?}");
     assert!(canned.requests <= 10, "{} requests", canned.requests);
@@ -270,8 +277,81 @@ fn a_redirect_loop_and_an_endless_listing_are_bounded() {
         &[("link", &format!("<{LISTING}>; rel=\"next\""))],
         "[]",
     );
-    let error =
-        discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("endless");
+    let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("endless");
     assert!(matches!(error, Error::Response { .. }), "{error:?}");
     assert!(canned.requests <= 1_000, "{} requests", canned.requests);
+}
+
+#[test]
+fn a_recorded_body_keeps_only_the_fields_the_adapter_reads() {
+    let repo = r#"{"id": 1, "name": "alpha", "full_name": "example-org/alpha",
+      "html_url": "https://github.com/example-org/alpha", "archived": false,
+      "visibility": "public", "default_branch": "main", "owner": {"login": "example-org"},
+      "description": "words", "stargazers_count": 3}"#;
+    let trimmed = |body: &str| -> serde_json::Value {
+        serde_json::from_slice(&trim_for_recording(body.as_bytes())).expect("JSON stays JSON")
+    };
+    let expected: serde_json::Value = serde_json::from_str(ALPHA).expect("ALPHA is JSON");
+
+    assert_eq!(trimmed(repo), expected);
+    assert_eq!(
+        trimmed(&format!("[{repo}, {repo}]")),
+        serde_json::json!([expected, expected])
+    );
+    // A body that is not a repository or a listing of them is kept as it is.
+    for kept in [
+        "3333333333333333333333333333333333333333",
+        r#"{"message": "Moved Permanently"}"#,
+    ] {
+        assert_eq!(trim_for_recording(kept.as_bytes()), kept.as_bytes());
+    }
+}
+
+/// The fixtures stay small: no body over 16 KiB, and the recording of a live run holds only the
+/// fields the adapter reads of each repository.
+#[test]
+fn the_recorded_fixtures_are_small_and_the_live_one_is_trimmed() {
+    const MAX_FIXTURE_BODY: u64 = 16 * 1024;
+    let root = case("");
+    let mut bodies = 0;
+    for dir in std::fs::read_dir(&root).expect("read fixtures/adapters/github") {
+        let dir = dir.expect("a directory entry").path();
+        for file in std::fs::read_dir(&dir).expect("read a recording") {
+            let file = file.expect("a directory entry").path();
+            let name = file.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if name == "responses.json" || name == "ecosystem.yaml" {
+                continue;
+            }
+            bodies += 1;
+            let size = std::fs::metadata(&file).expect("stat a body").len();
+            assert!(size <= MAX_FIXTURE_BODY, "{}: {size} bytes", file.display());
+            if dir.ends_with("b10x") && name.ends_with(".json") {
+                let body: serde_json::Value =
+                    serde_json::from_slice(&std::fs::read(&file).expect("read a body"))
+                        .expect("a JSON body");
+                let repos = match body {
+                    serde_json::Value::Array(repos) => repos,
+                    repo => vec![repo],
+                };
+                for repo in repos {
+                    let keys: Vec<&str> = repo
+                        .as_object()
+                        .expect("a repository object")
+                        .keys()
+                        .map(String::as_str)
+                        .collect();
+                    assert!(
+                        keys.iter().all(|key| READ_FIELDS.contains(key)),
+                        "{}: {keys:?}",
+                        file.display()
+                    );
+                }
+            }
+        }
+    }
+    assert!(
+        bodies >= 10,
+        "{bodies} bodies found under {}",
+        root.display()
+    );
 }

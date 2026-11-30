@@ -49,7 +49,10 @@ fn a_set_is_sorted_by_id_and_round_trips_through_its_json_form() {
     let ids: Vec<&str> = set.observations().iter().map(|o| o.id.as_str()).collect();
     assert_eq!(
         ids,
-        ["github:demo:alpha/repository", "github:demo:beta/repository"]
+        [
+            "github:demo:alpha/repository",
+            "github:demo:beta/repository"
+        ]
     );
 
     let json = set.to_json();
@@ -69,18 +72,33 @@ fn two_observations_with_one_id_are_refused() {
         observation("demo:alpha", "alpha", COMMIT_B),
     ])
     .expect_err("a duplicate ID");
-    assert!(refusal.message.contains("github:demo:alpha/repository"), "{refusal}");
+    assert!(
+        refusal.message.contains("github:demo:alpha/repository"),
+        "{refusal}"
+    );
 }
 
 #[test]
 fn a_malformed_field_is_refused_with_its_path() {
     for (field, bad, path) in [
         ("revision", "main", "$.observations[0].revision"),
-        ("revision", &COMMIT_A.to_uppercase(), "$.observations[0].revision"),
+        (
+            "revision",
+            &COMMIT_A.to_uppercase(),
+            "$.observations[0].revision",
+        ),
         ("revision", &COMMIT_A[..39], "$.observations[0].revision"),
         ("observed_at", "2026-11-30", "$.observations[0].observed_at"),
-        ("observed_at", "2026-11-30T12:00:00+01:00", "$.observations[0].observed_at"),
-        ("collector", "topospec-github", "$.observations[0].collector"),
+        (
+            "observed_at",
+            "2026-11-30T12:00:00+01:00",
+            "$.observations[0].observed_at",
+        ),
+        (
+            "collector",
+            "topospec-github",
+            "$.observations[0].collector",
+        ),
         ("id", "github:demo alpha", "$.observations[0].id"),
     ] {
         let mut observation = observation("demo:alpha", "alpha", COMMIT_A);
@@ -119,7 +137,13 @@ fn the_json_form_refuses_an_unknown_key_a_wrong_schema_and_an_unknown_kind() {
 #[test]
 fn a_commit_is_40_lowercase_hex_digits() {
     assert!(is_commit(COMMIT_A));
-    for bad in ["", "main", &COMMIT_A[..39], &format!("{COMMIT_A}0"), &COMMIT_A.to_uppercase()] {
+    for bad in [
+        "",
+        "main",
+        &COMMIT_A[..39],
+        &format!("{COMMIT_A}0"),
+        &COMMIT_A.to_uppercase(),
+    ] {
         assert!(!is_commit(bad), "{bad:?}");
     }
 }
@@ -150,7 +174,11 @@ fn the_b10x_observations_hold_one_per_repository_binding_at_a_commit() {
     let text = std::fs::read_to_string(root.join("fixtures/b10x/observations/github.json"))
         .expect("read fixtures/b10x/observations/github.json");
     let set = ObservationSet::from_json(&text).expect("the committed observations are valid");
-    assert_eq!(set.to_json(), text, "the committed file is not in its canonical form");
+    assert_eq!(
+        set.to_json(),
+        text,
+        "the committed file is not in its canonical form"
+    );
 
     let observed: BTreeSet<(String, String, String)> = set
         .observations()

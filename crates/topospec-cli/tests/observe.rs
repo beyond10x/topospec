@@ -1,8 +1,11 @@
 //! Command-line tests of what `topospec_core::observe` does: `topospec discover --adapter github`
-//! replaying recorded responses (`--replay`), which makes no network request.
+//! replaying recorded responses (`--replay`), which makes no network request, and a live run
+//! against a stalled server on the loopback interface, which leaves the machine neither.
 
+use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::time::{Duration, Instant};
 
 fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -26,6 +29,54 @@ fn topospec(args: &[&str]) -> Output {
 
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+/// A server on the loopback interface that accepts every connection and never answers: a
+/// stalled API. Returns its `https://` base URL; the connections stay open for the test's life.
+fn stalled_server() -> String {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind on the loopback interface");
+    let port = listener.local_addr().expect("a local address").port();
+    std::thread::spawn(move || {
+        let mut held: Vec<TcpStream> = Vec::new();
+        for stream in listener.incoming().flatten() {
+            held.push(stream);
+        }
+    });
+    format!("https://127.0.0.1:{port}")
+}
+
+/// A live run against an API that never answers ends with exit 4, naming the adapter and the
+/// request, within its request timeout; nothing is written.
+#[test]
+fn a_stalled_api_exits_4_within_the_request_timeout() {
+    let api = stalled_server();
+    let output_path = scratch("stalled.json");
+    let started = Instant::now();
+    let output = topospec(&[
+        "discover",
+        "--adapter",
+        "github",
+        "--spec",
+        "fixtures/adapters/github/rate-limited/ecosystem.yaml",
+        "--api",
+        &api,
+        "--timeout",
+        "2",
+        "--output",
+        output_path.to_str().expect("a UTF-8 path"),
+    ]);
+    let elapsed = started.elapsed();
+    let stderr = stderr(&output);
+    assert_eq!(output.status.code(), Some(4), "stderr: {stderr}");
+    assert!(
+        stderr.contains(&format!(
+            "topospec discover: github: no response from {api}/users/example-org/repos?per_page=100"
+        )),
+        "stderr: {stderr}"
+    );
+    assert!(stderr.contains("timeout"), "stderr: {stderr}");
+    assert!(elapsed < Duration::from_secs(15), "took {elapsed:?}");
+    assert!(!output_path.exists(), "an output was written");
 }
 
 /// The committed b10x observations are what the adapter makes of the recorded responses of the
@@ -92,8 +143,15 @@ fn a_skipped_binding_is_named_on_stderr_and_the_rest_is_written() {
     assert_eq!(output.status.code(), Some(0), "stderr: {stderr}");
     assert!(stderr.contains("demo:delta/repository"), "stderr: {stderr}");
     let written = std::fs::read_to_string(&output_path).expect("the output is written");
-    assert!(written.contains("\"observed_at\": \"2026-11-30T12:00:00Z\""), "{written}");
-    assert_eq!(written.matches("\"type\": \"repository\"").count(), 2, "{written}");
+    assert!(
+        written.contains("\"observed_at\": \"2026-11-30T12:00:00Z\""),
+        "{written}"
+    );
+    assert_eq!(
+        written.matches("\"type\": \"repository\"").count(),
+        2,
+        "{written}"
+    );
 }
 
 #[test]
@@ -104,15 +162,96 @@ fn bad_arguments_and_a_bad_spec_exit_2() {
     let replay = "fixtures/adapters/github/rate-limited";
     for args in [
         vec!["discover"],
-        vec!["discover", "--adapter", "cargo", "--spec", spec, "--output", out],
+        vec![
+            "discover",
+            "--adapter",
+            "cargo",
+            "--spec",
+            spec,
+            "--output",
+            out,
+        ],
         vec!["discover", "--spec", spec, "--output", out],
         vec!["discover", "--adapter", "github", "--output", out],
         vec!["discover", "--adapter", "github", "--spec", spec],
         vec![
-            "discover", "--adapter", "github", "--spec", spec, "--output", out, "--replay",
-            replay, "--record", replay,
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--replay",
+            replay,
+            "--record",
+            replay,
         ],
-        vec!["discover", "--adapter", "github", "--spec", spec, "--output", out, "--colour"],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--colour",
+        ],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--api",
+            "http://127.0.0.1:1",
+        ],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--api",
+            "https://api.example/?q=1",
+        ],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--timeout",
+            "0",
+        ],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--timeout",
+            "301",
+        ],
+        vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--timeout",
+            "2s",
+        ],
         vec![
             "discover",
             "--adapter",
