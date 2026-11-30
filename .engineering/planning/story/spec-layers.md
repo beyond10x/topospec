@@ -26,7 +26,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -59,4 +59,5 @@ and page per block (ESS domain). `spec/` has one domain, `topospec.topology`, in
 ## Acceptance
 
 `metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json`, with `metaspec` built from tag
-0.2.0, reports 9 blocks in 7 layers and no `block_without_layer` warning.
+0.2.0, reports 9 blocks in 7 layers and no `block_without_layer` warning; `git grep topospec.topology` finds the
+old domain name only in design § 22 rows R6 to R12; and design § 22 has row R13.

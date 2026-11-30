@@ -21,7 +21,7 @@ scope:
   path: crates/topospec-core/tests/spec_diff.rs
 - confidence: cited
   path: spec/acknowledgements.yaml
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -55,4 +55,5 @@ Probe of 2026-11-30: `ess verify diff --fail-on breaking-or-unknown` of `spec/` 
 ## Acceptance
 
 The test `spec_diff::a_removed_variant_fails_until_acknowledged` passes: the diff of the fixture pair
-exits 4 naming the removed variant, and exits 0 once an acknowledgement of that change is given.
+exits 4 naming the removed variant, and exits 0 once an acknowledgement of that change is given; and the `check` task of `Taskfile.yml` runs
+the `spec-diff` task.

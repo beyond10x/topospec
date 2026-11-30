@@ -21,7 +21,7 @@ scope:
   path: docs/projection.md
 - confidence: cited
   path: fixtures/b10x/generated/b10x.topospec-graph.yaml
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 ---
@@ -57,4 +57,6 @@ text name key. The authored `topospec/0.1` topology is lists, mapping ends and s
 ## Acceptance
 
 `topospec graph --spec fixtures/b10x/ecosystem.yaml --format parts-links` is byte-identical to
-`fixtures/b10x/generated/b10x.topospec-graph.yaml`.
+`fixtures/b10x/generated/b10x.topospec-graph.yaml`, and the test
+`project::links_sharing_a_derived_id_are_numbered` passes on a topology with two relationships of one
+type between the same pair.

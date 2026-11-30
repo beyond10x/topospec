@@ -3,7 +3,7 @@ format: aep.planning-md/3
 id: story:spec-review-fixes
 kind: story
 status: proposed
-title: 'M2: the specification gaps of the design review are fixed and recorded as R13'
+title: 'M2: the specification gaps of the design review are fixed and recorded as R14'
 relations:
 - decomposes: epic:m2-semantic-mvp
 - serves: vision:topospec
@@ -19,7 +19,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 6
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -64,7 +64,8 @@ Owner's defaults, taken:
     inputs, a named layer scheme and the general apply-a-Change base-revision check stay with M7,
     recorded in R14.
 
-The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does
+Items 6, 8 and 9 specify the Observation, Policy and Exception nouns only; evaluating observations stays
+with M3 and evaluating policies and exceptions with M4. The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does
 not read yet.
 
 ## Acceptance

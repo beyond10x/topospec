@@ -18,7 +18,7 @@ scope:
   path: docs/kpis.md
 - confidence: cited
   path: kpis
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 ---
@@ -75,4 +75,5 @@ it computes to `computed`.
 The test `kpis::every_kpi_names_a_block_and_reads_what_exists` passes: the catalogue has the 19 rows
 above, each `block` is a block of `spec/`, and each `reads` entry is a § 9.2 policy code, a qualified
 ESS name of `spec/` (`topospec.<block>.<Entity>` or `topospec.<block>.<Entity>.<field>`), or `source <name>` with
-`<name>` one of `baseline`, `projections`, `verdicts`, `benchmark`.
+`<name>` one of `baseline`, `projections`, `verdicts`, `benchmark`; `docs/kpis.md` has a section headed with each
+KPI id; and `ci/pack-manifest.yaml` has a `kpis` section whose path is `kpis/catalogue.yaml`.

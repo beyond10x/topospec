@@ -23,7 +23,7 @@ scope:
   path: fixtures/conform
 - confidence: cited
   path: kpis/catalogue.yaml
-revision: 10
+revision: 11
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
 ---
@@ -54,8 +54,10 @@ timestamps; outputs sorted canonically. § 12.2 exit codes 0, 1, 3.
   `story:build-graph`; a TS003 finding's `subject` is the smallest link ID, in byte order, among the
   links of the cycle (link IDs as `story:graph-projection` defines them).
 - Moves the catalogue `status` of each KPI it computes to `computed` (`kpis/catalogue.yaml`); the test
-  `conform::every_computed_kpi_is_answered` holds that each KPI with `status: computed` appears in the
-  `kpis` of every `expected.json`.
+  `conform::every_computed_kpi_is_answered` holds that `duplicate_identity_count`,
+  `unresolved_reference_count`, `build_cycle_count` and `layer_violation_count` have `status: computed`,
+  and that each KPI with `status: computed` appears in the `kpis` of every `expected.json` outside the
+  `error-*` directories.
 - `fixtures/conform/error-stale-projection/` holds `ecosystem.yaml`, a `projection.yaml` whose
   `source.digest` is not the digest of that `ecosystem.yaml`, and `expected.json`.
 - Versioned JSON output, `topospec-check/1`: `format`, `ecosystem`, `verdict`, `valid` (false only when an enforced violation exists), `revision` (the topology digest), `counts` per policy, `violations` and `warnings` (each `rule`, `gate`, `subject`, `message`; `subject` is a part ID or the link ID `<from>-><to>:<type>` that `story:graph-projection` writes), `not_run` (policies that need observations when none are given) and, from `story:kpi-catalogue`, `kpis` with the values it can compute. Exit 2 prints `{"error": "<text>"}` on stdout. `--projection <file>` reads a `topospec-graph/1` projection, refuses one whose source digest is stale, and checks its source. This is the answer the `tool` section of the MetaSpec manifest reads (`epic:metaspec-pack`).

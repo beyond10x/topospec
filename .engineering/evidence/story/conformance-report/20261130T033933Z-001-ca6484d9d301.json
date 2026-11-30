@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T03:39:33Z",
+  "actor": "human:operator",
+  "artifact": "story:conformance-report",
+  "kind": "story",
+  "revision": 11,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "plan revised after round 2",
+    "review": "review-result:pack-parallel-round-2",
+    "outcome": "fixed"
+  }
+}
