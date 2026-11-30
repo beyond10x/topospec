@@ -14,7 +14,7 @@ scope:
   path: Taskfile.yml
 - confidence: cited
   path: spec
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":4}}}
 - {from: "proposed", to: "active", at: "2026-11-30T01:50:41Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":4}}}
@@ -40,8 +40,13 @@ before it moves to active.
   `publishes_event`, `subscribes_event`, `deploys_on`, `contains`, `governed_by`, `supersedes`,
   `generated_from`.
 - The lifecycle values of § 6.3 and the transitions of § 11.1 as an ESS lifecycle.
-- Relations between the nouns as ESS `relations:` entries (System owns Binding; Relationship
-  references a source and a target).
+- Relations between the nouns as ESS `relations:` entries (System owns Binding; Contract and
+  Exception reference their System and Policy). A Relationship's source and target, and an
+  Observation's subject, are an `EndpointRef { kind, id }` checked by the resolver (TS002), not
+  ESS relations (design § 22 R10).
+- System carries `domain` and `layer` reference fields; Domain and Layer are not nouns of their own.
+- The `ess` pin lives in `spec/ess-inputs.yaml`; each negative example repeats it (ESS refuses `..`
+  paths) and a test fails when a copy differs.
 - Negative examples under `spec/negative/`: a duplicate entity name and an edge type outside the
   enumeration.
 - A `spec` step in `Taskfile.yml` that `task check` runs, and the `ess` version it needs pinned
