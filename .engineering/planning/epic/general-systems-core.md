@@ -6,7 +6,7 @@ status: draft
 title: TopoSpec as a general systems specification with domain packs
 relations:
 - serves: vision:topospec
-revision: 1
+revision: 2
 ---
 ## Outcome
 
@@ -20,7 +20,9 @@ and Cargo adapters); an organizations pack reads orgspec documents.
 
 The owner's direction of 2026-11-30: TopoSpec describes systems in general, not only software
 development, with packs for domains such as software architecture and organizations (orgspec).
-beyond10x incubates; graduated products live in the entaxis organization. The instance of the
+beyond10x incubates; graduated products live in the entaxis organization. TopoSpec stays in
+beyond10x for now, on the same layer as orgspec and the other domain specifications (owner,
+2026-11-30). The instance of the
 beyond10x ecosystem is entaxis/topology (76 systems, 297 relationships), which moves to
 topospec/0.1 and is checked by topospec (agreed with its maintainers the same day). `epic:format-gaps`
 lists 15 gaps a second ecosystem found; several belong to the core. The word "pack" is MetaSpec's;
@@ -35,7 +37,7 @@ the design calls these domain packs.
 
 ## Out of Scope
 
-Moving the repository to the entaxis organization (graduation, the owner's word).
+Moving the repository to the entaxis organization: the owner keeps all products in beyond10x for now.
 
 ## Acceptance
 

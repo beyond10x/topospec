@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:example-sources
 kind: story
-status: active
+status: implemented
 title: 'Pack: check finds each example''s own source; the example class holds several examples'
 relations:
 - decomposes: epic:metaspec-pack
@@ -24,10 +24,11 @@ scope:
   path: docs/pack-check.json
 - confidence: cited
   path: fixtures/pack
-revision: 12
+revision: 13
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:29:09Z", actor: "human:operator", revision: 11}
 - {from: "proposed", to: "active", at: "2026-11-30T08:29:09Z", actor: "human:operator", revision: 12}
+- {from: "active", to: "implemented", at: "2026-11-30T08:58:31Z", actor: "human:operator", revision: 13, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 
