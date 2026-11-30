@@ -250,36 +250,13 @@ fn every_field_of_every_noun_the_loader_reads_is_held_by_the_model() {
 /// `unobserved_field`: `SystemById` publishes only `system_id` and `state`, so no scenario can
 /// tell a target that stores other values, or that overwrites them on the refused
 /// reintroduction, from a correct one.
+///
+/// The audit runs once per change of `spec/` (design § 22 R29): this test reads the committed
+/// result `task slow` makes, whose digest `mutation_audit::the_committed_mutation_audit_is_of_spec_as_it_is`
+/// holds to `spec/` as it is.
 #[test]
 fn the_mutation_audit_observes_every_field_introduce_system_sets() {
-    let report = ess_json(&[
-        "verify",
-        "conform",
-        "mutate",
-        "--path",
-        ".",
-        "--target",
-        "interpreted",
-        "--scenarios",
-        "scenarios",
-        "--strict-requires",
-        "--format",
-        "json",
-    ]);
-    assert_eq!(
-        report["counts"]["survived"], 0,
-        "a mutant survived: {}",
-        report["counts"]
-    );
-    let unobserved: Vec<&str> = report["unmutated_sites"]
-        .as_array()
-        .expect("the report lists its unmutated sites")
-        .iter()
-        .filter(|s| s["reason"] == "unobserved_field")
-        .map(|s| s["id"].as_str().expect("a site id"))
-        .collect();
-    assert!(
-        unobserved.is_empty(),
-        "sets no view observes, so no scenario pins them: {unobserved:?}"
-    );
+    let report = crate::mutation_audit::committed_report();
+    let found = crate::mutation_audit::findings(&report);
+    assert!(found.is_empty(), "{found:?}");
 }

@@ -232,7 +232,7 @@ fn a_tag_is_refused_and_a_yaml_error_comes_first() {
     );
 }
 
-fn taskfile() -> Yaml {
+pub(crate) fn taskfile() -> Yaml {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Taskfile.yml");
     let text = std::fs::read_to_string(&path).expect("Taskfile.yml");
     serde_yaml_ng::from_str(&text).expect("Taskfile.yml is YAML")
@@ -240,7 +240,7 @@ fn taskfile() -> Yaml {
 
 /// The command lines of `task` in `taskfile` (each `cmds` entry, a string or a `cmd`), and the
 /// tasks it runs (`deps` and the `task` entries of `cmds`).
-fn task_parts(taskfile: &Yaml, task: &str) -> (Vec<String>, Vec<String>) {
+pub(crate) fn task_parts(taskfile: &Yaml, task: &str) -> (Vec<String>, Vec<String>) {
     let body = &taskfile["tasks"][task];
     assert!(!body.is_null(), "Taskfile.yml has no task `{task}`");
     let mut lines = Vec::new();
@@ -264,7 +264,7 @@ fn task_parts(taskfile: &Yaml, task: &str) -> (Vec<String>, Vec<String>) {
 }
 
 /// Every command line `task` runs, through the tasks it runs, each task once.
-fn expanded(taskfile: &Yaml, task: &str) -> Vec<String> {
+pub(crate) fn expanded(taskfile: &Yaml, task: &str) -> Vec<String> {
     let mut seen = std::collections::BTreeSet::new();
     let mut open = vec![task.to_string()];
     let mut lines = Vec::new();
