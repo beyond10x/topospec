@@ -13,6 +13,7 @@ mod load_adversary;
 mod model;
 mod negative;
 mod observe;
+mod observe_adversary;
 mod policy;
 mod policy_adversary;
 mod project;
