@@ -1,0 +1,22 @@
+# One alias naming two systems.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+  - id: demo:beta
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+aliases:
+  - name: core
+    target: demo:alpha
+  - name: core
+    target: demo:beta

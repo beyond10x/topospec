@@ -1,0 +1,16 @@
+# A relationship whose target system is not declared.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+relationships:
+  - id: demo:alpha-builds-on-missing
+    type: build_depends_on
+    source: {kind: system, id: demo:alpha}
+    target: {kind: system, id: demo:missing}

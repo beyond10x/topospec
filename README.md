@@ -13,7 +13,8 @@ node in the graph.
 
 The first ecosystem described with it is beyond10x itself, starting with its public repositories.
 
-**Status:** under construction. The Rust workspace and its checks exist; the CLI does nothing yet. Read
+**Status:** under construction. The Rust workspace and its checks exist; `topospec validate` checks one declaration file
+([`docs/format.md`](docs/format.md)); the other subcommands do nothing yet. Read
 [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md).
 
 ## Checks

@@ -1,0 +1,12 @@
+# A key given twice in one mapping: YAML keeps one of the two values without a word.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    lifecycle: retired
+    owner: demo:maintainers
+    purpose: Read the nouns
