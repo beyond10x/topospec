@@ -61,8 +61,11 @@ coverage KPIs in `under`; today that is `undeclared_internal_dependency_count`. 
 loads `under` with no warning and does not read it. Raw repository count, graph density and the
 number of reported violations alone are not KPIs (§ 18.2).
 
-`status` is `planned` on every KPI until a story computes it; story `conformance-report` moves the
-`status` of each KPI it computes to `computed`.
+`status` is `planned` on every KPI until a story computes it, then `computed`. `topospec check`
+([`conformance.md`](conformance.md)) computes `duplicate_identity_count`,
+`unresolved_reference_count`, `build_cycle_count` and `layer_violation_count` and answers them in
+its `kpis`; `topospec_core::conform::COMPUTED_KPIS` lists them, and the tests hold that list
+against the catalogue's `computed` rows.
 
 MetaSpec reads the catalogue through the `kpis` section of
 [`../ci/pack-manifest.yaml`](../ci/pack-manifest.yaml): `path: kpis/catalogue.yaml` and `fields:

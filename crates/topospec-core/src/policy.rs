@@ -166,6 +166,11 @@ pub struct Finding {
     pub message: String,
     pub severity: Severity,
     pub mode: Mode,
+    /// The labels of the projection's nodes the finding names: a cycle's members in byte order
+    /// (TS003), the source and target of a refused edge (TS004), or the witness path from the
+    /// selected system to the system it may not reach (TS005). `topospec check` reads them; the
+    /// line does not print them.
+    pub nodes: Vec<String>,
 }
 
 impl Finding {
@@ -222,13 +227,14 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
     for policy in &resolved.topology.policies {
         let graph = Projection::select_by_provider(resolved, &policy.select.edge_types);
         let types = names(graph.edge_types(), ", ");
-        let mut found = |code: &'static str, message: String| {
+        let mut found = |code: &'static str, message: String, nodes: Vec<String>| {
             findings.push(Finding {
                 code,
                 policy: policy.id.clone(),
                 message,
                 severity: policy.severity,
                 mode: policy.mode,
+                nodes,
             })
         };
         match &policy.predicate {
@@ -240,6 +246,7 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                             "a cycle in the projection of {types}: {}",
                             members.join(", ")
                         ),
+                        members,
                     );
                 }
             }
@@ -275,6 +282,7 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                             "{source} ({from}) depends on {target} ({to}) in the projection of {types}; {from} may depend on {}",
                             allowed(&rows[&from])
                         ),
+                        vec![source, target],
                     );
                 }
             }
@@ -307,6 +315,7 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                                 path.join(" -> "),
                                 allowed(reachable)
                             ),
+                            path,
                         );
                     }
                 }

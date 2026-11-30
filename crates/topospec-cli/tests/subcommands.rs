@@ -1,5 +1,6 @@
-//! The `topospec` command registers its subcommands, refuses an unknown one with exit 2, and
-//! each subcommand no story has implemented yet exits 2 with "not implemented".
+//! The `topospec` command registers its subcommands and refuses an unknown one with exit 2. Each
+//! subcommand's behaviour is tested in its own module; `check`, the last skeleton, is tested in
+//! `conform`.
 
 use std::process::{Command, Output};
 
@@ -51,23 +52,4 @@ fn every_subcommand_is_registered() {
             "{name} ended without an exit code"
         );
     }
-}
-
-/// A skeleton subcommand exits exactly 2 and says it is not implemented, naming itself.
-///
-/// Each `<name>_is_a_skeleton` test below holds until the story that implements `<name>`; that
-/// story deletes its test and replaces it with tests of the behaviour in its own module.
-fn assert_skeleton(name: &str) {
-    let output = topospec(&[name]);
-    let stderr = String::from_utf8_lossy(&output.stderr);
-    assert_eq!(output.status.code(), Some(2), "{name}: stderr: {stderr}");
-    assert!(
-        stderr.contains(&format!("topospec {name}: not implemented")),
-        "{name}: stderr: {stderr}"
-    );
-}
-
-#[test]
-fn check_is_a_skeleton() {
-    assert_skeleton("check");
 }

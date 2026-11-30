@@ -1,0 +1,28 @@
+format: topospec-graph/1
+ecosystem: demo
+source:
+  digest: sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1
+parts:
+  demo:alpha:
+    block: system
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+    - id: demo:alpha/repository
+      kind: repository
+      locator: https://github.com/example-org/alpha
+  demo:beta:
+    block: system
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Write the nouns
+    bindings:
+    - id: demo:beta/repository
+      kind: repository
+      locator: https://github.com/example-org/beta
+links: []

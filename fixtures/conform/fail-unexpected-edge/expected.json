@@ -1,0 +1,40 @@
+{
+  "format": "topospec-check/1",
+  "ecosystem": "demo",
+  "verdict": "FAIL",
+  "valid": false,
+  "revision": "sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1",
+  "counts": {
+    "TS003": 0,
+    "TS006": 1,
+    "TS017": 0
+  },
+  "violations": [
+    {
+      "rule": "TS006",
+      "code": "TS006",
+      "type": "unexpected-edge",
+      "gate": true,
+      "subject": "demo:alpha",
+      "message": "demo:alpha has a build_depends_on on demo:beta in its manifests; no relationship declares it",
+      "entities": [
+        "demo:alpha",
+        "demo:beta"
+      ],
+      "expected": "no build_depends_on from demo:alpha to demo:beta",
+      "observed": "demo:alpha->demo:beta:build_depends_on",
+      "evidence": [
+        "cargo:demo:alpha/Cargo.toml/dependencies.beta"
+      ],
+      "fingerprint": "sha256:7b82b8ee942ff5b2b1874248547bff73d1a1e84b1bbb3cfdc3ef437cb86cb631"
+    }
+  ],
+  "warnings": [],
+  "not_run": [],
+  "kpis": {
+    "build_cycle_count": 0,
+    "duplicate_identity_count": 0,
+    "layer_violation_count": 0,
+    "unresolved_reference_count": 0
+  }
+}

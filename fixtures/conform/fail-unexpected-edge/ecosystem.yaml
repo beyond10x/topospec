@@ -1,0 +1,22 @@
+# A manifest of demo:alpha names demo:beta at the head of demo:alpha, and the topology declares no
+# build_depends_on from demo:alpha to demo:beta: one unexpected-edge finding (TS006), FAIL, exit 1.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+      - {id: demo:alpha/repository, kind: repository, locator: https://github.com/example-org/alpha}
+  - id: demo:beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Write the nouns
+    bindings:
+      - {id: demo:beta/repository, kind: repository, locator: https://github.com/example-org/beta}

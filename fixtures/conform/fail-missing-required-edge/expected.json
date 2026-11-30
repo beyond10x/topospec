@@ -1,0 +1,40 @@
+{
+  "format": "topospec-check/1",
+  "ecosystem": "demo",
+  "verdict": "FAIL",
+  "valid": false,
+  "revision": "sha256:f4a6ff78ce95012a1a050d70b74651d6d5672c72d557c054dc36237cdc5070e8",
+  "counts": {
+    "TS003": 0,
+    "TS006": 1,
+    "TS017": 0
+  },
+  "violations": [
+    {
+      "rule": "TS006",
+      "code": "TS006",
+      "type": "missing-required-edge",
+      "gate": true,
+      "subject": "demo:alpha->demo:beta:build_depends_on",
+      "message": "demo:alpha has no build_depends_on on demo:beta in its manifests, which were read whole; demo:alpha-builds-on-beta declares it",
+      "entities": [
+        "demo:alpha",
+        "demo:beta"
+      ],
+      "expected": "demo:alpha->demo:beta:build_depends_on",
+      "observed": "no build_depends_on from demo:alpha to demo:beta in the whole evidence of demo:alpha",
+      "evidence": [
+        "demo:alpha-builds-on-beta"
+      ],
+      "fingerprint": "sha256:d8e0bca4c5d2ecd6079ed1b15f33e820391a7b8715c39d017b70c5d230722cbb"
+    }
+  ],
+  "warnings": [],
+  "not_run": [],
+  "kpis": {
+    "build_cycle_count": 0,
+    "duplicate_identity_count": 0,
+    "layer_violation_count": 0,
+    "unresolved_reference_count": 0
+  }
+}

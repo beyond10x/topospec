@@ -520,8 +520,15 @@ fn every_kpi_names_a_block_and_reads_what_exists() {
                 problems.push(format!("{id}: `{key}` is empty"));
             }
         }
-        if row["status"].as_str() != Some("planned") {
-            problems.push(format!("{id}: `status` is not `planned`"));
+        // `computed` on each KPI `topospec check` computes (story `conformance-report`),
+        // `planned` on every other.
+        let status = if topospec_core::conform::COMPUTED_KPIS.contains(&id) {
+            "computed"
+        } else {
+            "planned"
+        };
+        if row["status"].as_str() != Some(status) {
+            problems.push(format!("{id}: `status` is not `{status}`"));
         }
         let direction = row["direction"].as_str().unwrap_or_default();
         if ![LOWER, HIGHER].contains(&direction) {

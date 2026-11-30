@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
 
-use crate::model::{EdgeType, EndpointKind, EndpointRef};
+use crate::model::{EdgeType, EndpointKind, EndpointRef, Relationship};
 use crate::resolve::Resolved;
 
 /// A named projection of `topospec graph --view` (design § 12.2).
@@ -83,10 +83,21 @@ impl Projection {
         Self::project(resolved, view.edge_types(), by_provider)
     }
 
-    fn project(resolved: &Resolved, edge_types: &[EdgeType], by_provider: bool) -> Self {
-        let mut edge_types = edge_types.to_vec();
-        edge_types.sort();
-        edge_types.dedup();
+    /// Each relationship of `resolved` whose type is one of `edge_types`, in the topology's order,
+    /// as `(relationship, source, target)` with its ends named by their node labels in
+    /// [`Projection::select_by_provider`]: the edge of that projection the relationship makes.
+    pub fn relationship_edges_by_provider<'a>(
+        resolved: &'a Resolved,
+        edge_types: &[EdgeType],
+    ) -> Vec<(&'a Relationship, String, String)> {
+        Self::relationship_edges(resolved, edge_types, true)
+    }
+
+    fn relationship_edges<'a>(
+        resolved: &'a Resolved,
+        edge_types: &[EdgeType],
+        by_provider: bool,
+    ) -> Vec<(&'a Relationship, String, String)> {
         let mut providers: BTreeMap<(EndpointKind, &str), &str> = BTreeMap::new();
         if by_provider {
             for system in &resolved.topology.systems {
@@ -109,6 +120,19 @@ impl Projection {
                 },
             }
         };
+        resolved
+            .topology
+            .relationships
+            .iter()
+            .filter(|r| edge_types.contains(&r.edge_type))
+            .map(|r| (r, node(&r.source), node(&r.target)))
+            .collect()
+    }
+
+    fn project(resolved: &Resolved, edge_types: &[EdgeType], by_provider: bool) -> Self {
+        let mut edge_types = edge_types.to_vec();
+        edge_types.sort();
+        edge_types.dedup();
         let mut nodes: BTreeSet<String> = resolved
             .topology
             .systems
@@ -116,12 +140,7 @@ impl Projection {
             .map(|s| s.id.clone())
             .collect();
         let mut edges = BTreeSet::new();
-        for r in &resolved.topology.relationships {
-            if !edge_types.contains(&r.edge_type) {
-                continue;
-            }
-            let source = node(&r.source);
-            let target = node(&r.target);
+        for (_, source, target) in Self::relationship_edges(resolved, &edge_types, by_provider) {
             nodes.insert(source.clone());
             nodes.insert(target.clone());
             edges.insert((source, target));
