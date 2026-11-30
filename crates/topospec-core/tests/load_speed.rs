@@ -341,8 +341,9 @@ fn the_benchmark_runs_what_the_validate_command_runs() {
 
 /// Design § 22 R28 (6): a file whose flow collections nest deeper than [`MAX_FLOW_DEPTH`] is
 /// refused before either parser reads it, with TS-INPUT-SIZE naming the line, and the scan is
-/// linear: the adversary's inputs of 16 MiB, nested flow sequences, nested flow mappings and
-/// unclosed ones, are each refused within one second together.
+/// linear: the adversary's inputs of 16 MiB, nested flow sequences, nested flow mappings,
+/// sequences of mappings, one bracket per line, and lines that each nest one deeper than the
+/// bound, are refused within one second together.
 #[test]
 fn flow_collections_nested_deeper_than_the_bound_are_refused_before_parsing() {
     const SIZE: usize = 16 * 1024 * 1024;
@@ -352,12 +353,30 @@ fn flow_collections_nested_deeper_than_the_bound_are_refused_before_parsing() {
     let depth = MAX_FLOW_DEPTH + 1;
     let item = format!("  - {}a{}\n", "[".repeat(depth), "]".repeat(depth));
     let inputs = [
-        ("sequences", fill("schema: topospec/0.1\nsystems: ", "[")),
-        ("mappings", fill("schema: topospec/0.1\nsystems: ", "{a: ")),
-        ("balanced", fill("schema: topospec/0.1\nsystems:\n", &item)),
+        ("sequences", 2, fill("schema: topospec/0.1\nsystems: ", "[")),
+        (
+            "mappings",
+            2,
+            fill("schema: topospec/0.1\nsystems: ", "{a: "),
+        ),
+        (
+            "sequences of mappings",
+            2,
+            fill("schema: topospec/0.1\nsystems: ", "[{a: "),
+        ),
+        (
+            "one per line",
+            34,
+            fill("schema: topospec/0.1\nsystems: ", "[\n"),
+        ),
+        (
+            "balanced",
+            3,
+            fill("schema: topospec/0.1\nsystems:\n", &item),
+        ),
     ];
     let started = Instant::now();
-    for (name, text) in &inputs {
+    for (name, line, text) in &inputs {
         assert!(
             text.len() > SIZE - item.len() && text.len() <= SIZE,
             "{name}"
@@ -367,7 +386,6 @@ fn flow_collections_nested_deeper_than_the_bound_are_refused_before_parsing() {
             .iter()
             .map(ToString::to_string)
             .collect();
-        let line = if *name == "balanced" { 3 } else { 2 };
         assert_eq!(
             lines,
             [format!(
@@ -377,7 +395,7 @@ fn flow_collections_nested_deeper_than_the_bound_are_refused_before_parsing() {
         );
     }
     let took = started.elapsed();
-    eprintln!("three inputs of 16 MiB refused in {took:?}");
+    eprintln!("five inputs of 16 MiB refused in {took:?}");
     assert!(took < Duration::from_secs(1), "{took:?}");
 }
 
