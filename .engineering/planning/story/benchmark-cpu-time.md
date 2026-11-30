@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:benchmark-cpu-time
 kind: story
-status: active
+status: implemented
 title: The § 16 benchmark bounds a work count, not wall time
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -23,10 +23,11 @@ scope:
   path: crates/topospec-core/tests/load_speed.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
-revision: 14
+revision: 15
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T09:28:41Z", actor: "human:operator", revision: 8}
 - {from: "proposed", to: "active", at: "2026-11-30T12:08:11Z", actor: "human:operator", revision: 11}
+- {from: "active", to: "implemented", at: "2026-11-30T12:42:36Z", actor: "human:operator", revision: 15, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 
