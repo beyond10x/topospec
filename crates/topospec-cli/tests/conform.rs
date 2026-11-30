@@ -243,6 +243,73 @@ fn bad_input_exits_2_with_an_error_document() {
     );
 }
 
+/// `topospec check --format json` over the b10x fixture with the named files of
+/// `fixtures/b10x/observations/`, and its answer.
+fn b10x(files: &[&str]) -> (Output, Value) {
+    let dir = conform().join("../b10x");
+    let spec = arg(&dir.join("ecosystem.yaml"));
+    let paths: Vec<String> = files
+        .iter()
+        .map(|name| arg(&dir.join("observations").join(name)))
+        .collect();
+    let mut args = vec![
+        "check",
+        "--format",
+        "json",
+        "--spec",
+        &spec,
+        "--observations",
+    ];
+    args.extend(paths.iter().map(String::as_str));
+    let output = topospec(&args);
+    let answer = serde_json::from_str(&stdout(&output))
+        .unwrap_or_else(|e| panic!("{e}: {}{}", stdout(&output), stderr(&output)));
+    (output, answer)
+}
+
+/// With both observation files every b10x system is read at its head, and each read left
+/// dependencies unexamined: one `incomplete-coverage` finding per system naming its counts, no
+/// violation, UNKNOWN, exit 3 (R23 (10)).
+#[test]
+fn b10x_with_both_observation_files_is_unknown_for_its_incomplete_coverage() {
+    let (output, answer) = b10x(&["github.json", "cargo.json"]);
+    assert_eq!(output.status.code(), Some(3), "{answer}");
+    assert_eq!(answer["verdict"], "UNKNOWN");
+    assert_eq!(answer["violations"], serde_json::json!([]), "{answer}");
+    let incomplete = of_type(&answer, "incomplete-coverage");
+    let systems: Vec<&str> = incomplete
+        .iter()
+        .map(|f| f["subject"].as_str().expect("a subject"))
+        .collect();
+    assert_eq!(
+        systems,
+        [
+            "b10x:cloudspec",
+            "b10x:cortex",
+            "b10x:ess",
+            "b10x:slot",
+            "b10x:substrate",
+            "b10x:weft"
+        ],
+        "{answer}"
+    );
+    for finding in incomplete {
+        let observed = finding["observed"].as_str().expect("observed");
+        assert!(observed.contains("unexamined "), "{finding}");
+    }
+}
+
+/// `cargo.json` alone has no repository observation to judge its freshness by: one
+/// `freshness-unknown` finding per system, UNKNOWN, exit 3, never FAIL (R23 (12)).
+#[test]
+fn b10x_cargo_evidence_alone_has_unknown_freshness() {
+    let (output, answer) = b10x(&["cargo.json"]);
+    assert_eq!(output.status.code(), Some(3), "{answer}");
+    assert_eq!(answer["verdict"], "UNKNOWN");
+    assert_eq!(answer["violations"], serde_json::json!([]), "{answer}");
+    assert_eq!(of_type(&answer, "freshness-unknown").len(), 6, "{answer}");
+}
+
 /// The text form names the verdict and each finding, and exits as the JSON form does.
 #[test]
 fn the_text_form_names_the_verdict_and_each_finding() {

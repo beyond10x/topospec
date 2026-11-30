@@ -65,7 +65,13 @@ number of reported violations alone are not KPIs (§ 18.2).
 ([`conformance.md`](conformance.md)) computes `duplicate_identity_count`,
 `unresolved_reference_count`, `build_cycle_count` and `layer_violation_count` and answers them in
 its `kpis`; `topospec_core::conform::COMPUTED_KPIS` lists them, and the tests hold that list
-against the catalogue's `computed` rows.
+against the catalogue's `computed` rows. A KPI that counts the findings of a code counts every
+finding of that code in the same answer: `build_cycle_count` the TS003 findings of the built-in
+check and of every `graph: acyclic` policy, `layer_violation_count` the TS004 findings (design
+§ 22 R23 (11)). The rule of the coverage holds in `topospec check`: a system with no evidence of its
+dependencies at its head, with evidence that is not whole, or with evidence whose freshness is not
+known has a TS017 finding, and a run with one is UNKNOWN, never PASS, whatever its counts (R23
+(9), (10), (12)).
 
 MetaSpec reads the catalogue through the `kpis` section of
 [`../ci/pack-manifest.yaml`](../ci/pack-manifest.yaml): `path: kpis/catalogue.yaml` and `fields:
@@ -87,8 +93,10 @@ providers, exception scopes. Counts the findings of TS002. Gated: must be 0. Blo
 ## build_cycle_count
 
 Cycles in the selected build projection ([`graph.md`](graph.md)): one per strongly connected
-component of more than one node and one per self-loop, the findings of TS003. Gated: must be 0.
-Block `relationship`; § 9.2.
+component of more than one node and one per self-loop, the findings of TS003. `topospec check`
+counts every TS003 finding of its answer: the built-in check's and each finding of a `graph:
+acyclic` policy ([`policy.md`](policy.md)), so a cycle that both find counts twice. Gated: must
+be 0. Block `relationship`; § 9.2.
 
 ## layer_violation_count
 

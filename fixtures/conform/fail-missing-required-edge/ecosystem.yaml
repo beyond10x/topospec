@@ -1,6 +1,7 @@
-# demo:alpha is declared to build on demo:beta, and the Cargo evidence read every manifest of
-# demo:alpha at its commit, leaving nothing unread, unresolved, ambiguous or unexamined, and found no
-# dependency on demo:beta: one missing-required-edge finding (TS006), FAIL, exit 1.
+# demo:alpha is declared to build on demo:beta. The repository observations give each head, and the
+# Cargo evidence read every manifest of both at their heads, leaving nothing unread, unresolved,
+# ambiguous or unexamined, and found no dependency on demo:beta: one missing-required-edge finding
+# (TS006), FAIL, exit 1.
 schema: topospec/0.1
 ecosystem:
   id: demo

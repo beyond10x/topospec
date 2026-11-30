@@ -101,6 +101,19 @@ fn types(findings: &[topospec_core::conform::Finding]) -> Vec<String> {
         .collect()
 }
 
+fn subjects(findings: &[topospec_core::conform::Finding]) -> Vec<&str> {
+    findings.iter().map(|f| f.subject.as_str()).collect()
+}
+
+/// Every system's manifests read whole at its head.
+fn all_complete() -> Vec<Coverage> {
+    vec![
+        complete("demo:alpha", "alpha", HEAD_ALPHA),
+        complete("demo:beta", "beta", HEAD_BETA),
+        complete("demo:gamma", "gamma", HEAD_GAMMA),
+    ]
+}
+
 /// The coverage of a system's manifests, read whole at `revision`.
 fn complete(system: &str, name: &str, revision: &str) -> Coverage {
     Coverage {
@@ -108,6 +121,7 @@ fn complete(system: &str, name: &str, revision: &str) -> Coverage {
         source: Some(format!("https://github.com/example-org/{name}")),
         revision: Some(revision.to_string()),
         complete: true,
+        gaps: Default::default(),
     }
 }
 
@@ -180,8 +194,18 @@ fn a_fail_outranks_unknown_whatever_the_coverage() {
     records.push(dependency("alpha", "beta", HEAD_ALPHA, T1));
     let report = run(&topology, &records, Vec::new(), true);
     assert_eq!(types(&report.violations), ["unexpected-edge"]);
-    assert_eq!(types(&report.warnings), ["missing-observation"]);
-    assert_eq!(report.warnings[0].subject, "demo:gamma");
+    assert_eq!(
+        types(&report.warnings),
+        [
+            "incomplete-coverage",
+            "missing-observation",
+            "missing-observation"
+        ]
+    );
+    assert_eq!(
+        subjects(&report.warnings),
+        ["demo:alpha", "demo:beta", "demo:gamma"]
+    );
     assert_eq!(report.verdict, Verdict::Fail);
     assert!(!report.valid);
     assert_eq!(report.exit_code(), 1);
@@ -218,10 +242,29 @@ fn a_proposed_edge_authorizes_a_dependency_only_without_strict() {
     )]);
     let mut records = heads();
     records.push(dependency("alpha", "beta", HEAD_ALPHA, T1));
+
+    // Without coverage the dependency is authorized, and the run is UNKNOWN for want of it.
     let lenient = run(&topology, &records, Vec::new(), false);
+    assert!(lenient.violations.is_empty(), "{}", lenient.to_json());
+    assert_eq!(
+        types(&lenient.warnings),
+        [
+            "incomplete-coverage",
+            "missing-observation",
+            "missing-observation"
+        ]
+    );
+    assert_eq!(lenient.verdict, Verdict::Unknown, "{}", lenient.to_json());
+    assert_eq!(lenient.exit_code(), 3);
+    let strict = run(&topology, &records, Vec::new(), true);
+    assert_eq!(types(&strict.violations), ["unexpected-edge"]);
+    assert_eq!(strict.exit_code(), 1);
+
+    // Under whole coverage the authorized dependency passes.
+    let lenient = run(&topology, &records, all_complete(), false);
     assert_eq!(lenient.verdict, Verdict::Pass, "{}", lenient.to_json());
     assert_eq!(lenient.exit_code(), 0);
-    let strict = run(&topology, &records, Vec::new(), true);
+    let strict = run(&topology, &records, all_complete(), true);
     assert_eq!(types(&strict.violations), ["unexpected-edge"]);
     assert_eq!(strict.exit_code(), 1);
 }
@@ -280,11 +323,35 @@ fn a_declared_edge_is_missing_only_under_complete_coverage_of_its_source() {
         "demo:beta",
         None,
     )]);
-    let unproven = run(&topology, &heads(), Vec::new(), true);
-    assert_eq!(types(&unproven.warnings), ["missing-observation"]);
+    // Repository metadata alone observes no system.
+    let unobserved = run(&topology, &heads(), Vec::new(), true);
+    assert!(unobserved.violations.is_empty(), "{}", unobserved.to_json());
     assert_eq!(
-        unproven.warnings[0].subject,
-        "demo:alpha->demo:beta:build_depends_on"
+        types(&unobserved.warnings),
+        [
+            "missing-observation",
+            "missing-observation",
+            "missing-observation"
+        ]
+    );
+    assert_eq!(
+        subjects(&unobserved.warnings),
+        ["demo:alpha", "demo:beta", "demo:gamma"]
+    );
+    assert_eq!(unobserved.exit_code(), 3);
+
+    // alpha read at its head, not whole: the edge's absence is not known.
+    let mut partial = all_complete();
+    partial[0].complete = false;
+    let unproven = run(&topology, &heads(), partial, true);
+    assert!(unproven.violations.is_empty(), "{}", unproven.to_json());
+    assert_eq!(
+        types(&unproven.warnings),
+        ["incomplete-coverage", "missing-observation"]
+    );
+    assert_eq!(
+        subjects(&unproven.warnings),
+        ["demo:alpha", "demo:alpha->demo:beta:build_depends_on"]
     );
     assert_eq!(unproven.exit_code(), 3);
 
@@ -301,8 +368,7 @@ fn a_declared_edge_is_missing_only_under_complete_coverage_of_its_source() {
 
     let mut observed = heads();
     observed.push(dependency("alpha", "beta", HEAD_ALPHA, T1));
-    let covered = vec![complete("demo:alpha", "alpha", HEAD_ALPHA)];
-    let pass = run(&topology, &observed, covered, true);
+    let pass = run(&topology, &observed, all_complete(), true);
     assert_eq!(pass.verdict, Verdict::Pass, "{}", pass.to_json());
     assert_eq!(pass.exit_code(), 0);
 }
@@ -312,9 +378,91 @@ fn stale_evidence_is_unknown_and_proves_no_edge() {
     let topology = resolved(&[]);
     let mut records = heads();
     records.push(dependency("alpha", "beta", OLD_ALPHA, T1));
-    let report = run(&topology, &records, Vec::new(), true);
+    let others = all_complete().split_off(1);
+    let report = run(&topology, &records, others, true);
     assert!(report.violations.is_empty(), "{}", report.to_json());
-    assert_eq!(types(&report.warnings), ["stale-evidence"]);
+    assert_eq!(
+        types(&report.warnings),
+        ["missing-observation", "stale-evidence"]
+    );
+    assert_eq!(subjects(&report.warnings), ["demo:alpha", "demo:alpha"]);
+    assert_eq!(report.verdict, Verdict::Unknown);
+    assert_eq!(report.exit_code(), 3);
+}
+
+/// Cargo evidence whose repository has no repository observation has no head to be judged
+/// against: TS017 `freshness-unknown` for its system, one finding per system, repository and
+/// revision; it proves nothing, so the run is UNKNOWN and never FAIL (R23 (12)).
+#[test]
+fn evidence_without_a_repository_observation_has_unknown_freshness_and_never_fails() {
+    let undeclared = resolved(&[]);
+    let records = vec![dependency("alpha", "beta", HEAD_ALPHA, T1)];
+    let report = run(&undeclared, &records, all_complete(), true);
+    assert!(report.violations.is_empty(), "{}", report.to_json());
+    let unknown: Vec<_> = report
+        .warnings
+        .iter()
+        .filter(|f| f.finding_type.as_str() == "freshness-unknown")
+        .collect();
+    assert_eq!(
+        unknown
+            .iter()
+            .map(|f| f.subject.as_str())
+            .collect::<Vec<_>>(),
+        ["demo:alpha", "demo:beta", "demo:gamma"],
+        "{}",
+        report.to_json()
+    );
+    assert_eq!(
+        unknown[0].evidence,
+        ["cargo:demo:alpha/Cargo.toml/dependencies.beta"]
+    );
+    assert!(unknown.iter().all(|f| f.code == "TS017" && !f.gate));
+    assert_eq!(report.verdict, Verdict::Unknown);
+    assert_eq!(report.exit_code(), 3);
+
+    let declared = resolved(&[(
+        "demo:alpha-builds-on-beta",
+        "build_depends_on",
+        "demo:alpha",
+        "demo:beta",
+        None,
+    )]);
+    let unjudged = run(&declared, &[], all_complete(), true);
+    assert!(unjudged.violations.is_empty(), "{}", unjudged.to_json());
+    assert_eq!(unjudged.exit_code(), 3);
+}
+
+/// A system read at its head but not whole gets one TS017 `incomplete-coverage` finding naming
+/// the counts that make it so, and the run is at best UNKNOWN (R23 (10)).
+#[test]
+fn incomplete_coverage_names_the_counts_that_make_it_so() {
+    let topology = resolved(&[(
+        "demo:alpha-builds-on-beta",
+        "build_depends_on",
+        "demo:alpha",
+        "demo:beta",
+        None,
+    )]);
+    let mut records = heads();
+    records.push(dependency("alpha", "beta", HEAD_ALPHA, T1));
+    let mut coverage = all_complete();
+    coverage[0].complete = false;
+    coverage[0].gaps = [("unexamined".to_string(), 3), ("unresolved".to_string(), 1)]
+        .into_iter()
+        .collect();
+    let report = run(&topology, &records, coverage, true);
+    assert!(report.violations.is_empty(), "{}", report.to_json());
+    assert_eq!(types(&report.warnings), ["incomplete-coverage"]);
+    let finding = &report.warnings[0];
+    assert_eq!(finding.subject, "demo:alpha");
+    assert_eq!(finding.code, "TS017");
+    assert_eq!(finding.observed, "unexamined 3, unresolved 1");
+    assert!(
+        finding.message.contains("unexamined 3, unresolved 1"),
+        "{}",
+        finding.message
+    );
     assert_eq!(report.verdict, Verdict::Unknown);
     assert_eq!(report.exit_code(), 3);
 }

@@ -7,7 +7,7 @@
   "counts": {
     "TS003": 0,
     "TS006": 0,
-    "TS017": 1
+    "TS017": 3
   },
   "violations": [],
   "warnings": [
@@ -27,6 +27,36 @@
         "cargo:demo:alpha/Cargo.toml/dependencies.gamma"
       ],
       "fingerprint": "sha256:884cc52d3c11951addf94d8439bfb826f22e11051c79fa3c3a4ada6edc4ca99a"
+    },
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "incomplete-coverage",
+      "gate": false,
+      "subject": "demo:alpha",
+      "message": "demo:alpha: its evidence is not whole (no coverage entry); a dependency behind it is not seen, so no finding is no proof",
+      "entities": [
+        "demo:alpha"
+      ],
+      "expected": "the whole evidence of demo:alpha at its head",
+      "observed": "no coverage entry",
+      "evidence": [],
+      "fingerprint": "sha256:8f0f00ecdc2de08a6a9722c8a68aee8beff9e6329ccedd42ab3e464c08f53e14"
+    },
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "missing-observation",
+      "gate": false,
+      "subject": "demo:beta",
+      "message": "demo:beta has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
+      "entities": [
+        "demo:beta"
+      ],
+      "expected": "a coverage entry of demo:beta at its head, or a dependency observation of demo:beta",
+      "observed": "none",
+      "evidence": [],
+      "fingerprint": "sha256:8e88dc1099056ec65ab97efde720d57dd54997ba0608e23c0c138886f1eb1548"
     }
   ],
   "not_run": [],
