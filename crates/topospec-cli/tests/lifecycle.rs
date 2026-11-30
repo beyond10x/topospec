@@ -248,21 +248,62 @@ fn the_declared_lifecycle_passes_and_each_broken_copy_names_its_rule_and_file() 
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }
 
-/// The commands besides `validate` and `change validate` that read a topology, each with the
-/// stream it refuses on: `topospec check` in both forms and `topospec graph` in both formats.
-const READERS: &[(&str, &[&str])] = &[
-    ("check-text", &["check", "--format", "text"]),
-    ("check-json", &["check", "--strict", "--format", "json"]),
-    ("graph-parts-links", &["graph", "--format", "parts-links"]),
-    (
-        "graph-mermaid",
-        &["graph", "--view", "build", "--format", "mermaid"],
-    ),
+/// The commands besides `validate` and `change validate` that read a topology: `topospec check`
+/// in both forms, `topospec graph` in both formats and `topospec discover` with both adapters.
+const READERS: &[&str] = &[
+    "check-text",
+    "check-json",
+    "graph-parts-links",
+    "graph-mermaid",
+    "discover-github",
+    "discover-cargo",
 ];
+
+/// The arguments `reader` runs with over `spec`, in the copy `dir`. `discover` replays a recording
+/// that does not exist and makes no network request: it reads its spec before the recording, so a
+/// spec it refuses is refused first. The cargo adapter's GitHub observations do not exist either,
+/// and are read after the spec.
+fn reader_args(reader: &str, spec: &str, dir: &Path) -> Vec<String> {
+    let output = dir.join("discover-output.json");
+    let output = output.to_str().expect("a UTF-8 path");
+    let replay = dir.join("no-recording");
+    let replay = replay.to_str().expect("a UTF-8 path");
+    let args: Vec<&str> = match reader {
+        "check-text" => vec!["check", "--format", "text"],
+        "check-json" => vec!["check", "--strict", "--format", "json"],
+        "graph-parts-links" => vec!["graph", "--format", "parts-links"],
+        "graph-mermaid" => vec!["graph", "--view", "build", "--format", "mermaid"],
+        "discover-github" => vec![
+            "discover",
+            "--adapter",
+            "github",
+            "--output",
+            output,
+            "--replay",
+            replay,
+        ],
+        "discover-cargo" => vec![
+            "discover",
+            "--adapter",
+            "cargo",
+            "--observations",
+            replay,
+            "--output",
+            output,
+            "--replay",
+            replay,
+        ],
+        other => panic!("no reader {other}"),
+    };
+    args.into_iter()
+        .chain(["--spec", spec])
+        .map(String::from)
+        .collect()
+}
 
 /// What `reader` refuses with, given the lines `validate` printed: `topospec check: ` before them
 /// on stderr in the text form, `{"error": …}` holding them on stdout in the JSON form, and the
-/// lines themselves on stderr from `graph`.
+/// lines themselves on stderr from `graph` and `discover`.
 fn refusal(reader: &str, output: &Output) -> String {
     match reader {
         "check-text" => text(&output.stderr).replacen("topospec check: ", "", 1),
@@ -281,9 +322,10 @@ fn refusal(reader: &str, output: &Output) -> String {
 /// Design § 22 R30 (4): a topology `topospec validate` refuses for a system's state or
 /// assessment is invalid input to every other command that reads a topology, as a state outside
 /// the six of § 6.3 was before the declared lifecycle (TS-SCHEMA, exit 2). For each copy of the
-/// table that `validate` refuses (whatever rule it breaks), `check` and `graph` exit 2 with the
-/// finding lines `validate` prints, each naming the file of the system; the fixture itself is no
-/// refusal to them.
+/// table that `validate` refuses (whatever rule it breaks), `check`, `graph` and `discover` exit 2
+/// with the finding lines `validate` prints, each naming the file of the system, and `discover`
+/// writes nothing. Over the fixture itself no reader prints a lifecycle finding, and `check` and
+/// `graph` do not refuse it (`discover` goes on to its missing recording and refuses that).
 #[test]
 fn every_reader_of_a_topology_refuses_what_validate_refuses_for_its_lifecycle() {
     let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("declared-lifecycle-readers");
@@ -296,6 +338,11 @@ fn every_reader_of_a_topology_refuses_what_validate_refuses_for_its_lifecycle() 
         4,
         "the table holds four copies validate refuses for their lifecycle"
     );
+    let lifecycle_codes = [
+        "TS-LIFECYCLE-STATE ",
+        "TS-ASSESSMENT-NAME ",
+        "TS-ASSESSMENT-READING ",
+    ];
     let mut failures = Vec::new();
     for row in refused {
         let dir = root.join(row.name);
@@ -304,27 +351,34 @@ fn every_reader_of_a_topology_refuses_what_validate_refuses_for_its_lifecycle() 
         let spec = dir.join("ecosystem.yaml");
         let spec = spec.to_str().expect("a UTF-8 path");
         let validate = text(&topospec(&["validate", "--spec", spec]).stderr);
-        for (reader, args) in READERS {
-            let mut args = args.to_vec();
-            args.extend(["--spec", spec]);
+        for reader in READERS {
+            let args = reader_args(reader, spec, &dir);
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
             let output = topospec(&args);
             let code = output.status.code();
+            let lines = refusal(reader, &output);
             if row.exit == 0 {
-                if matches!(code, Some(2 | 4) | None) {
+                let discover = reader.starts_with("discover");
+                if (!discover && matches!(code, Some(2 | 4) | None))
+                    || lines
+                        .lines()
+                        .any(|line| lifecycle_codes.iter().any(|c| line.starts_with(c)))
+                {
                     failures.push(format!(
-                        "{} ({reader}): exit {code:?} over the fixture\n{}",
-                        row.name,
-                        text(&output.stderr)
+                        "{} ({reader}): exit {code:?} over the fixture\n{lines}",
+                        row.name
                     ));
                 }
                 continue;
             }
-            let lines = refusal(reader, &output);
             if code != Some(2) || lines != validate {
                 failures.push(format!(
                     "{} ({reader}): exit {code:?}, expected 2 with the lines of validate:\n{validate}printed:\n{lines}",
                     row.name
                 ));
+            }
+            if dir.join("discover-output.json").exists() {
+                failures.push(format!("{} ({reader}): discover wrote an output", row.name));
             }
         }
     }

@@ -188,7 +188,10 @@ whose `build.rs` writes a marker beside itself if it runs, and fails if the mark
 Live requests are bounded as the GitHub adapter's are ([`observations.md`](observations.md)).
 Exit codes: 0 the output is written; 2 invalid arguments, spec, observations or recording; 4 a
 rate limit, an unexpected status or body, a truncated tree, a request over its timeout, or an
-output that cannot be written. A failed run writes no output.
+output that cannot be written. A failed run writes no output. The spec is invalid as for the
+GitHub adapter ([`observations.md`](observations.md)): a system in a state its lifecycle does
+not hold, or with an assessment its ecosystem does not declare, exits 2 with the lines `topospec
+validate` prints, before the observations are read (design § 22 R30 (4)).
 
 A recording keeps, of a tree, its manifests' paths and blob hashes (`sha`), and of a manifest,
 after a comment line saying so, the keys the adapter reads: `package.name`; `workspace.members`,
