@@ -8,7 +8,7 @@ relations:
 - serves: vision:topospec
 - depends_on: epic:m2-semantic-mvp
 - depends_on: epic:m3-observed-topology
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 2}
 ---
@@ -27,7 +27,7 @@ PASS_WITH_EXCEPTIONS. Serves objective 2 of `vision:topospec`.
   TS015).
 - Approvals (§ 20 item 8, decided by the owner on 2026-11-30: the owner of each affected system
   approves its exceptions, lifecycle transitions and cross-system changes): typed approval records
-  and a per-ecosystem approval rule, checked by TS015 for exceptions and TS013 for relocation (`story:approval-records`); the TS013 checks of graduation and of changes touching several systems come with those operations in M7 (§ 22 R14 (12)).
+  and a per-ecosystem approval rule, checked by TS015 for exceptions and TS013 for a relocation and for a declared lifecycle `transition`, a graduation among them (§ 22 R30; `story:approval-records`); the TS013 checks of the `graduate` operation of § 11.4 and of changes touching several systems come with those operations in M7 (§ 22 R14 (12)).
 - The conformance algorithm and verdicts (§ 10.4, § 10.5): findings with stable fingerprints,
   expected versus observed, evidence, severity; undeclared observed edges, missing required edges,
   unresolved targets and stale evidence reported apart.

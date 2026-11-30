@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:declared-lifecycle
 kind: story
-status: active
+status: implemented
 title: An ecosystem declares its lifecycle and system assessments
 relations:
 - decomposes: epic:format-gaps
@@ -44,10 +44,11 @@ scope:
   path: spec/ess-inputs.yaml
 - confidence: cited
   path: spec/scenarios
-revision: 10
+revision: 11
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T09:11:25Z", actor: "human:operator", revision: 9}
 - {from: "proposed", to: "active", at: "2026-11-30T09:24:05Z", actor: "human:operator", revision: 10}
+- {from: "active", to: "implemented", at: "2026-11-30T10:52:51Z", actor: "human:operator", revision: 11, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 

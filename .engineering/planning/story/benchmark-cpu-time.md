@@ -10,6 +10,7 @@ relations:
 - depends_on: story:load-speed
 - depends_on: story:audit-once
 - depends_on: story:declared-lifecycle
+- depends_on: story:approval-records
 scope:
 - confidence: cited
   path: Cargo.lock
@@ -21,7 +22,7 @@ scope:
   path: crates/topospec-core/tests/load_speed.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
-revision: 8
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T09:28:41Z", actor: "human:operator", revision: 8}
 ---
@@ -61,7 +62,8 @@ process to count its own user-space instructions (`perf_event_paranoid` 2).
   `crates/topospec-core/Cargo.toml` and `Cargo.lock` if a
   dev-dependency is added.
 - Ordering: after `story:audit-once` (the `slow` task it changed) and after
-  `story:declared-lifecycle`, which also edits the design document's § 22.
+  `story:declared-lifecycle`, which also edits the design document's § 22, and after
+  `story:approval-records`, which changes the loader whose work the baseline counts.
 
 ## Out of Scope
 
