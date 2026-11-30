@@ -1,0 +1,21 @@
+format: ess/38
+system: topospec
+version: v1
+
+summary: >-
+  The nouns of a TopoSpec ecosystem topology (design docs/design/topospec-v0.1.md § 6 and § 7):
+  the ecosystem, its systems and their bindings, the typed relationships between them,
+  capabilities, contracts, policies and their exceptions, observations and changes. The graph
+  checks over these nouns (cycles, reachability, layer matrix) live in the Rust checker, not
+  here (design § 22 R6, R7).
+
+domains:
+  - topospec.shared
+  - topospec.policy
+  - topospec.system
+  - topospec.capability
+  - topospec.contract
+  - topospec.ecosystem
+  - topospec.relationship
+  - topospec.observation
+  - topospec.change

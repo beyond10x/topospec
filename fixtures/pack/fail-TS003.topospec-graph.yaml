@@ -1,0 +1,33 @@
+format: topospec-graph/1
+ecosystem: example
+summary: Show a build cycle as MetaSpec draws it
+source:
+  digest: sha256:8513801dc1e62dd7d2f9b51c9ef26c3cdb054297c70751e5e962c257a24c2677
+parts:
+  example:alpha:
+    block: system
+    name: Alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: example:maintainers
+    purpose: Read the nouns
+    bindings: []
+  example:beta:
+    block: system
+    name: Beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: example:maintainers
+    purpose: Resolve the nouns
+    bindings: []
+links:
+- from: example:alpha
+  to: example:beta
+  carries: build_depends_on
+  relationship: example:alpha-builds-on-beta
+- from: example:beta
+  to: example:alpha
+  carries: build_depends_on
+  relationship: example:beta-builds-on-alpha

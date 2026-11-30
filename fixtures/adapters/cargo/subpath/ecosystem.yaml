@@ -1,0 +1,64 @@
+# Invented: one repository (mono) bound to two systems, each of which also binds a subpath of it;
+# a third system that binds only a subpath; a fourth whose subpath locator is of another form;
+# and a library repository with no root manifest.
+schema: topospec/0.1
+ecosystem:
+  id: sub
+  name: Subpaths
+systems:
+  - id: sub:a
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: sub:maintainers
+    purpose: Own crates/a
+    bindings:
+      - id: sub:a/repository
+        kind: repository
+        locator: https://github.com/example-org/mono
+      - id: sub:a/subpath
+        kind: repository_subpath
+        locator: https://github.com/example-org/mono/tree/HEAD/crates/a
+  - id: sub:b
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: sub:maintainers
+    purpose: Own crates/b
+    bindings:
+      - id: sub:b/repository
+        kind: repository
+        locator: https://github.com/example-org/mono
+      - id: sub:b/subpath
+        kind: repository_subpath
+        locator: https://github.com/example-org/mono/tree/HEAD/crates/b
+  - id: sub:c
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: sub:maintainers
+    purpose: Own crates/c only
+    bindings:
+      - id: sub:c/subpath
+        kind: repository_subpath
+        locator: https://github.com/example-org/mono/tree/HEAD/crates/c
+  - id: sub:odd
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: sub:maintainers
+    purpose: Name a subpath in another form
+    bindings:
+      - id: sub:odd/subpath
+        kind: repository_subpath
+        locator: https://github.com/example-org/mono/crates/odd
+  - id: sub:lib
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: sub:maintainers
+    purpose: Be depended on
+    bindings:
+      - id: sub:lib/repository
+        kind: repository
+        locator: https://github.com/example-org/lib

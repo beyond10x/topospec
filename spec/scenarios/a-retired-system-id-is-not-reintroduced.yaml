@@ -1,0 +1,65 @@
+# An authored scenario (design § 6.2, § 22 R14): a system ID is never reused after retirement.
+# The synthesized suite refuses the reintroduction of an existing ID; this one retires the system
+# first. `spec/ess-inputs.yaml` lists it, and `task spec` selects this directory with
+# `--scenarios scenarios`.
+type: ess-scenario/1
+domain: topospec.system
+scenario: a-retired-system-id-is-not-reintroduced
+summary: A retired system keeps its ID, so introducing a system under that ID again is refused.
+
+arrange:
+  - instance: retired
+    entity: topospec.system.System
+
+timeline:
+  - at: 2026-11-30T09:00:00Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:alpha
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      owns: [the nouns]
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: [owner]
+    outcome: introduced
+    capture: {instance: retired, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T09:00:01Z
+    command: topospec.system.RetireSystem
+    input:
+      system_id: {$instance: retired}
+    outcome: retired
+
+  - at: 2026-11-30T09:00:02Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:alpha
+      kind: tool
+      purpose: Another system under a retired ID
+      owner: demo:maintainers
+      domain: engineering
+      owns: [another system]
+      excludes: [the nouns]
+      roles: [documentation]
+      domains: [systems]
+      placeholders: [kind, purpose]
+    outcome: identity-taken
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: retired}
+      state: Retired
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      owns: [the nouns]
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: [owner]

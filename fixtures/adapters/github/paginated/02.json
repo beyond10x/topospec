@@ -1,0 +1,12 @@
+[
+  {
+    "id": 90002,
+    "name": "beta",
+    "full_name": "example-org/beta",
+    "private": false,
+    "html_url": "https://github.com/example-org/beta",
+    "archived": true,
+    "visibility": "public",
+    "default_branch": "trunk"
+  }
+]

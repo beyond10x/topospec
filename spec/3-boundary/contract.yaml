@@ -1,0 +1,59 @@
+domain: topospec.contract
+
+summary: >-
+  The contracts a provider exposes (design § 6.1, § 6.5).
+
+naming:
+  wire: contract
+  display: Contract
+
+entities:
+  - name: topospec.contract.Contract
+    naming:
+      summary: >-
+        A versioned boundary describing permitted interaction, exposed by a provider (§ 6.1,
+        § 6.5). Its ID is stable and scoped by its provider (§ 6.2).
+    identity:
+      name: contract_id
+      type: topospec.shared.ContractId
+    fields:
+      - name: provider
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.ContractKind
+      - name: stability
+        type: topospec.shared.Stability
+      # Required: the minimum fields of § 6.1 govern over "where available" in § 6.5
+      # (§ 22 R10).
+      - name: reference
+        type: String
+        summary: The artifact reference or digest of the contract (§ 6.5).
+      - name: visibility
+        type: topospec.shared.Visibility
+        summary: >-
+          Public, or internal: inaccessible outside its declared scope except by an approved
+          exception (§ 6.5; TS007 and the `uses_contract` rule of § 7 read it).
+      - name: version_scheme
+        type: Optional<String>
+        summary: How the contract's versions are numbered, such as `semver` (§ 6.5).
+      - name: compatibility_policy
+        type: Optional<String>
+        summary: >-
+          What a compatible change of the contract is (§ 6.5); compatibility is assessed by
+          contract-specific tooling, not by a generic version comparison.
+    relations:
+      - name: provided_by
+        kind: references
+        target: topospec.system.System
+        cardinality: one
+        via: provider
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]

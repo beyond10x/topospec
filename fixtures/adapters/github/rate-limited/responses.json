@@ -1,0 +1,15 @@
+{
+  "recorded_at": "2026-11-30T11:00:00Z",
+  "responses": [
+    {
+      "url": "https://api.github.com/users/example-org/repos?per_page=100",
+      "status": 403,
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "0",
+        "x-ratelimit-reset": "1796040000"
+      },
+      "body": "01.json"
+    }
+  ]
+}

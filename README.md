@@ -13,8 +13,12 @@ node in the graph.
 
 The first ecosystem described with it is beyond10x itself, starting with its public repositories.
 
-**Status:** design only. Nothing is built. Read
+**Status:** under construction. The Rust workspace and its checks exist; `topospec validate` checks one declaration file
+([`docs/format.md`](docs/format.md)); the other subcommands do nothing yet. Read
 [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md).
+
+[MetaSpec](https://github.com/beyond10x/metaspec) reads topospec as a specification pack; how to
+build it and render topospec's docs site is in [`docs/metaspec-pack.md`](docs/metaspec-pack.md).
 
 ## Checks
 

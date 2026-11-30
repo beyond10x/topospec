@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T05:15:23Z",
+  "actor": "human:operator",
+  "artifact": "story:kpi-catalogue",
+  "kind": "story",
+  "revision": 7,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge cda3f72: fix/kpi-catalogue",
+    "review": "review-result:adversary-kpi-catalogue",
+    "outcome": "fixed"
+  }
+}

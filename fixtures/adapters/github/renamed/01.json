@@ -1,0 +1,12 @@
+[
+  {
+    "id": 90003,
+    "name": "gamma",
+    "full_name": "example-org/gamma",
+    "private": false,
+    "html_url": "https://github.com/example-org/gamma",
+    "archived": false,
+    "visibility": "public",
+    "default_branch": "trunk"
+  }
+]

@@ -1,0 +1,26 @@
+//! The one integration-test binary of `topospec-cli`: one module per core module, the CI path
+//! list (`prose_paths`), the negative fixtures (`negative`) and the
+//! subcommands the `topospec` command registers.
+
+mod change;
+mod change_adversary;
+mod conform;
+mod conform_adversary;
+mod discover_cargo;
+mod graph;
+mod graph_adversary;
+mod layout;
+mod load;
+mod load_adversary;
+mod model;
+mod negative;
+mod negative_adversary;
+mod observe;
+mod observe_adversary;
+mod policy;
+mod policy_adversary;
+mod project;
+mod prose_paths;
+mod resolve;
+mod subcommands;
+mod system_files_adversary;

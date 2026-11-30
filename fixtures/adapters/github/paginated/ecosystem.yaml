@@ -1,0 +1,40 @@
+# Invented: two repositories of one owner, listed on two pages of 100, and one repository
+# binding that is not on GitHub.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:alpha
+    kind: specification
+    domain: systems
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Define the nouns
+    bindings:
+      - id: demo:alpha/repository
+        kind: repository
+        locator: https://github.com/example-org/alpha
+      - id: demo:alpha/package/alpha-core
+        kind: package
+        locator: https://github.com/example-org/alpha/blob/0123456789abcdef0123456789abcdef01234567/Cargo.toml
+  - id: demo:beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+      - id: demo:beta/repository
+        kind: repository
+        locator: https://github.com/Example-Org/beta.git
+  - id: demo:delta
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+    bindings:
+      - id: demo:delta/repository
+        kind: repository
+        locator: https://example.org/demo/delta

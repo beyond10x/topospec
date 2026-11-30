@@ -1,0 +1,30 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.clap]
+workspace = true
+
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
+
+[dependencies.ess-ui]
+path = "../ess-ui"
+
+[dependencies.ess-yaml]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[package]
+name = "ess-ui-check"

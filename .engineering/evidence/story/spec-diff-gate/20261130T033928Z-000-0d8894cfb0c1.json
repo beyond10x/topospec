@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T03:39:28Z",
+  "actor": "human:operator",
+  "artifact": "story:spec-diff-gate",
+  "kind": "story",
+  "revision": 5,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "plan revised after round 2",
+    "review": "review-result:pack-design-round-2",
+    "outcome": "fixed"
+  }
+}

@@ -1,0 +1,69 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.anyhow]
+workspace = true
+
+[dependencies.clap]
+workspace = true
+
+[dependencies.fancy-regex]
+workspace = true
+
+[dependencies.hex]
+workspace = true
+
+[dependencies.jsonschema]
+workspace = true
+
+[dependencies.libc]
+workspace = true
+
+[dependencies.pulldown-cmark]
+workspace = true
+
+[dependencies.rcgen]
+default-features = false
+features = ["aws_lc_rs", "pem"]
+version = "0.14"
+
+[dependencies.rustls]
+workspace = true
+
+[dependencies.rustsec]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.sha2]
+workspace = true
+
+[dependencies.substrate-kubernetes-client]
+package = "b10x-substrate-kubernetes-client"
+path = "../crates/substrate-kubernetes-client"
+version = "=0.29.0"
+
+[dependencies.substrate-wire]
+package = "b10x-substrate-wire"
+path = "../crates/substrate-wire"
+version = "=0.29.0"
+
+[dependencies.tempfile]
+workspace = true
+
+[dependencies.tokio]
+workspace = true
+
+[dependencies.toml]
+workspace = true
+
+[dependencies.ulid]
+workspace = true
+
+[dev-dependencies.tempfile]
+workspace = true
+
+[package]
+name = "xtask"

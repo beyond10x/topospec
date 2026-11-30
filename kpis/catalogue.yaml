@@ -1,0 +1,249 @@
+format: topospec-kpis/1
+kpis:
+  - id: duplicate_identity_count
+    block: system
+    kind: correctness
+    unit: count
+    summary: System IDs declared more than once, or held again after retirement.
+    how: Findings of TS001 (unique immutable system identity) in one validation of the topology, with the revision history. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS001]
+    status: computed
+    source: § 9.2
+
+  - id: unresolved_reference_count
+    block: relationship
+    kind: correctness
+    unit: count
+    summary: References that resolve to no declared endpoint.
+    how: Findings of TS002 (valid required references) from the resolver, over relationship ends, contract and capability providers and exception scopes. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS002]
+    status: computed
+    source: § 9.2
+
+  - id: build_cycle_count
+    block: relationship
+    kind: correctness
+    unit: count
+    summary: Cycles in the selected build projection, self-loops included.
+    how: Findings of TS003, one per strongly connected component of more than one node and one per self-loop of the build projection. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS003]
+    status: computed
+    source: § 9.2
+
+  - id: layer_violation_count
+    block: relationship
+    kind: correctness
+    unit: count
+    summary: Resolved edges the layer matrix denies.
+    how: Findings of TS004, one per resolved edge of the selected edge types whose consumer layer may not depend on its target layer. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS004]
+    status: computed
+    source: § 9.2
+
+  - id: undeclared_internal_dependency_count
+    block: observation
+    kind: correctness
+    unit: count
+    summary: Observed internal dependencies that no declared relationship covers.
+    how: Observations of an edge between two systems of the ecosystem, from manifest, lockfile or import evidence, with no declared relationship of the same ends and edge type (TS006). Reported with the observation coverage it was computed under, the KPIs of `under`; a zero under incomplete coverage is UNKNOWN, not a pass. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    under: [inventory_coverage_share, dependency_attribution_share, stale_observation_share]
+    reads: [TS006, topospec.observation.Observation, topospec.relationship.Relationship]
+    status: planned
+    source: § 18.2
+
+  - id: new_violation_count
+    block: policy
+    kind: correctness
+    unit: count
+    summary: Violations of an enforced policy that the baseline does not hold.
+    how: Findings of the policies minus the findings the baseline lists, matched by policy and subject; a baseline finding that grew in scope counts as new. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [topospec.policy.Policy, source baseline]
+    status: planned
+    source: § 9.4, § 18.2
+
+  - id: expired_exception_count
+    block: policy
+    kind: correctness
+    unit: count
+    summary: Exceptions whose expiry has passed.
+    how: Exceptions whose expiry lies before the time of the validation (TS015). An expired exception fails strict validation. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS015, topospec.policy.Exception.expiry]
+    status: planned
+    source: § 9.4, § 18.2
+
+  - id: retired_dependency_count
+    block: system
+    kind: correctness
+    unit: count
+    summary: Retired systems that a consumer still requires.
+    how: Findings of TS016, one per retired system with a required consumer that is not resolved, by reverse reachability. Must be 0.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: 0
+    reads: [TS016]
+    status: planned
+    source: § 9.2
+
+  - id: inventory_coverage_share
+    block: system
+    kind: coverage
+    unit: share
+    summary: Share of observed repositories that a declared binding maps to a system.
+    how: Repositories the discovery adapters observed that a binding's locator names, divided by all observed repositories. A repository explicitly left unclassified counts as mapped.
+    direction: higher_is_better
+    modes: { report: higher_is_better, enforce: higher_is_better }
+    gate: false
+    reads: [topospec.system.Binding, topospec.observation.Observation]
+    status: planned
+    source: § 18.2
+
+  - id: dependency_attribution_share
+    block: observation
+    kind: coverage
+    unit: share
+    summary: Share of observed dependencies attributed exactly to declared ends.
+    how: Observations of a dependency whose both ends are attributed `exact` to a declared system, capability or contract, divided by all observations of a dependency. Ambiguous and unresolved attributions count against it.
+    direction: higher_is_better
+    modes: { report: higher_is_better, enforce: higher_is_better }
+    gate: false
+    reads: [topospec.observation.Observation, topospec.relationship.Relationship]
+    status: planned
+    source: § 18.2
+
+  - id: unresolved_responsibility_count
+    block: capability
+    kind: quality
+    unit: count
+    summary: Architectural responsibilities with no resolved provider or no owning system.
+    how: Capabilities whose provider resolves to no declared system, plus declared systems that list no owned responsibility in `owns`. Responsibility text is compared by no machine check; a conflict between two systems' statements is a finding of human review.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [topospec.capability.Capability.provider, topospec.system.System.owns]
+    status: planned
+    source: § 6.4, § 18.2
+
+  - id: baseline_violation_count
+    block: policy
+    kind: quality
+    unit: count
+    summary: Violations the baseline still holds; the burn-down.
+    how: Findings of the policies that the baseline lists. Tracked over revisions; it only falls, since a baseline that grows makes new violations.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [topospec.policy.Policy, source baseline]
+    status: planned
+    source: § 9.4, § 18.2
+
+  - id: contract_compatibility_share
+    block: contract
+    kind: coverage
+    unit: share
+    summary: Share of contract uses with a compatibility check result.
+    how: Relationships of type `uses_contract` whose contract has a compatibility check result for the used version, divided by all relationships of type `uses_contract`. A check result is a finding of TS010; no entity of the model holds one yet, so the result is read from the verdicts of the conformance run that produced it.
+    direction: higher_is_better
+    modes: { report: higher_is_better, enforce: higher_is_better }
+    gate: false
+    reads: [TS010, topospec.contract.Contract, topospec.relationship.Relationship, source verdicts]
+    status: planned
+    source: § 18.2
+
+  - id: projection_drift_count
+    block: ecosystem
+    kind: quality
+    unit: count
+    summary: Generated projections that differ from what the topology generates now.
+    how: Committed projections (catalog, diagrams, agent context, repository metadata plan) whose bytes differ from a regeneration from the topology, plus hosting metadata that differs from the projection (TS014).
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [TS014, source projections]
+    status: planned
+    source: § 13, § 18.2
+
+  - id: proposed_relationship_share
+    block: relationship
+    kind: quality
+    unit: share
+    summary: Share of declared relationships still proposed.
+    how: Relationships with status `proposed` divided by all declared relationships. Proposed edges do not authorize actual dependencies in strict mode until approved.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [topospec.relationship.Relationship.status]
+    status: planned
+    source: § 8
+
+  - id: placeholder_value_share
+    block: system
+    kind: quality
+    unit: share
+    summary: Share of systems whose owner or lifecycle is a placeholder, not an actual assignment.
+    how: Systems whose `placeholders` names `owner` or `lifecycle` (the owner or the lifecycle state is a placeholder), divided by all declared systems.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [topospec.system.System.placeholders, topospec.system.System.owner, topospec.system.System.State]
+    status: planned
+    source: § 8
+
+  - id: stale_observation_share
+    block: observation
+    kind: coverage
+    unit: share
+    summary: Share of required observations that are missing or stale.
+    how: Cells of the coverage matrix of TS017 (system and adapter) with no observation or one older than the freshness the policy allows, divided by all required cells.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [TS017]
+    status: planned
+    source: § 9.2
+
+  - id: unknown_verdict_share
+    block: ecosystem
+    kind: coverage
+    unit: share
+    summary: Share of verdicts that are UNKNOWN.
+    how: Verdicts UNKNOWN (required evidence or coverage missing, no enforced failure known) divided by all verdicts of one conformance run.
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [source verdicts]
+    status: planned
+    source: § 10.5
+
+  - id: validate_seconds_1k
+    block: ecosystem
+    kind: performance
+    unit: seconds
+    summary: Wall time of `topospec validate` on 1,000 systems and 20,000 edges.
+    how: "`topospec validate` on a generated topology of 1,000 systems and 20,000 edges, network discovery excluded, in the `slow` lane, never in the test step; the report names the machine and the build. Target: under 5 s."
+    direction: lower_is_better
+    modes: { report: lower_is_better, enforce: lower_is_better }
+    gate: false
+    reads: [source benchmark]
+    status: planned
+    source: § 16

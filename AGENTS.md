@@ -8,15 +8,40 @@ decision record.
 
 ## State
 
-Design and plan only (2026-11-30). No code and no specification yet. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); it evaluates the policies of the topology (TS003 to TS005, `docs/policy.md`), printing a `mode: report` finding and exiting 1 on an enforced one, and `topospec validate --strict` fails on any `error` finding; `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); `topospec change validate` applies a relocation-only change in memory at its base revision and prints the post-state digest and the diff (`docs/change.md`); `topospec discover --adapter github` observes each repository binding on GitHub, unauthenticated, and writes `fixtures/b10x/observations/github.json` (`docs/observations.md`); `topospec discover --adapter cargo` reads the Cargo manifests at the commits those observations pinned, without running anything, and writes the dependencies and their coverage to `fixtures/b10x/observations/cargo.json` (`docs/cargo-evidence.md`); `topospec check` runs what `validate` runs, compares the topology with those observations and answers `topospec-check/1` with a verdict (PASS, FAIL exit 1, UNKNOWN exit 3) and fingerprinted findings (`docs/conformance.md`); the draft MetaSpec manifest names `topospec check` as the pack's tool, and `metaspec render` draws its findings on the parts and links they name (`docs/metaspec-pack.md`); the `check` workflow runs `topospec validate --strict` over the b10x fixture as a blocking step and `topospec check` report-only, uploading its answer (design § 22 R25). Public repository.
 
 ## Map
 
 | path | what |
 |---|---|
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
+| `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
+| `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
+| `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
+| `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE, TS-CONSUMER-REFERENCE and `topospec change validate` |
+| `docs/observations.md`, `docs/cargo-evidence.md` | what `topospec discover` writes: observations (GitHub) and Cargo evidence with its coverage section |
+| `docs/conformance.md` | `topospec check`: the comparison with observations, the verdicts, the findings and their fingerprints, and the answer `topospec-check/1` (design § 22 R23) |
+| `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
+| `docs/metaspec-pack.md` | topospec as a MetaSpec pack: how to build `metaspec` (tag 0.2.0) and run `pack check` and `docs build` over this repository, the document class and its views, `trust` and `render` with the tool (design § 22 R19, R24); the gate does not run MetaSpec |
+| `docs/pack-check.json` | the recorded `metaspec pack check --json` over `ci/pack-manifest.yaml` (`metaspec-pack-check/1`), refreshed by hand when the manifest or the pack changes; no file of the repository is named `metaspec*.json` (R13 (4)) |
+| `docs/metaspec-pack-render.txt` | the recorded output of `metaspec render` over `ci/pack-manifest.yaml` after `metaspec trust`, one line per drawn document and the summary, refreshed by hand with `pack-check.json` (R24 (3)); held by `crates/topospec-core/tests/pack_tool.rs` |
+| `ci/pack-manifest.yaml` | the draft MetaSpec pack manifest, read with `--manifest`: `blocks` (the blocks of `spec/`, R13), `kpis` (`kpis/catalogue.yaml`, R17), `documents` (the class `ecosystem` over `fixtures/b10x/generated/*.yaml`, one view per edge family, R19; the class `example` over `fixtures/pack/*.topospec-graph.yaml`, R24) and `tool` (`topospec check`, R24); held by `crates/topospec-core/tests/spec_design.rs`, `kpis.rs`, `pack_manifest.rs` and `pack_tool.rs` |
+| `kpis/catalogue.yaml` | the KPI catalogue `topospec-kpis/1` that MetaSpec reads through the `kpis` section of `ci/pack-manifest.yaml` |
+| `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1), a MetaSpec pack: one block per domain in a numbered layer directory, `<n>-<layer>/<block>.yaml`, a block referencing only its own or lower layers (design § 22 R13); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
+| `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
+| `fixtures/graph/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the graph checks of `topospec validate` (`docs/graph.md`) |
+| `fixtures/policy/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the policies of `topospec validate --strict` (`docs/policy.md`) |
+| `fixtures/change/` | `pass-<name>` and `fail-<code>[-<case>]`: a `.yaml` change file that `topospec change validate` reads against `fixtures/b10x/ecosystem.yaml`, or a directory holding its own `ecosystem.yaml` and `change.yaml` (`docs/change.md`) |
+| `fixtures/conform/` | `<verdict>-<type>/`: `ecosystem.yaml`, `observations.json`, `expected.json` (the answer of `topospec check --strict --format json`) and `reordered/`; `error-stale-projection/`, a stale projection `topospec check --projection` refuses |
+| `fixtures/pack/` | the documents of the pack's class `example`: `<case>.topospec-graph.yaml`, the projection of `src/<case>.yaml`; `fail-TS003`, a build cycle the tool marks on a link (`docs/metaspec-pack.md`, R24) |
+| `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, its three reviewed policies under `policies/`, and the pinned commits and placeholders in its `README.md` |
+| `fixtures/negative/` | `upward-build-edge/`: the b10x fixture with one appended `build_depends_on` from a semantics system to an execution system, which `topospec validate --strict` and `topospec check --strict` refuse with TS004 (`crates/topospec-cli/tests/negative.rs`, design § 22 R25) |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
-| `Taskfile.yml` | `task check`: the checks that exist today |
+| `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
+| `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
+| `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub, Cargo), with a replay of recorded responses for the tests |
+| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff-baseline.sh` chooses the baseline of `task spec-diff` and `spec-diff.sh` compares `spec/` with it and reads `spec/acknowledgements.yaml` in its one layout (design § 22 R20, both tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 

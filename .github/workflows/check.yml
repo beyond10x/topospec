@@ -1,0 +1,162 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AEP_VERSION: 0.80.0
+  AEP_REV: af11af152de1732383a5edee0da723bb72d9acb4
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: A pull request that changes only planning or prose paths (ci/prose-paths.txt) skips the build and the tests
+        id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          if [ "$EVENT" != pull_request ]; then
+            echo "full gate: a $EVENT event runs every step"
+            echo "prose_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$(git rev-parse --verify -q 'HEAD^2' || true)" != "$PR_HEAD" ]; then
+            echo "full gate: HEAD is not the merge commit of the pull request head $PR_HEAD"
+            echo "prose_only=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$RUNNER_TEMP/changed-paths"
+          git -c core.quotePath=false diff --no-renames --name-only 'HEAD^1' HEAD > "$changed"
+          status=0
+          reason=$(sh ci/prose-only.sh < "$changed") || status=$?
+          case $status in
+            0)
+              echo "skip build and tests: $reason"
+              echo "prose_only=true" >> "$GITHUB_OUTPUT"
+              ;;
+            1)
+              echo "full gate: $reason"
+              echo "prose_only=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "ci/prose-only.sh exited $status"
+              exit 1
+              ;;
+          esac
+
+      - uses: arduino/setup-task@c0bc642852239c2689f73f4ea6459c29405f3c52
+        with:
+          version: 3.54.0
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: The aep pin of .engineering/project.yaml is the one installed here
+        run: |
+          set -eu
+          grep -q "^protocols: git+https://github.com/beyond10x/aep#$AEP_REV\$" .engineering/project.yaml
+
+      - name: Install the aep CLI (release AEP_VERSION, the commit AEP_REV, release binary)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          commit=$(gh api "repos/beyond10x/aep/commits/$AEP_VERSION" --jq .sha)
+          if [ "$commit" != "$AEP_REV" ]; then echo "aep release $AEP_VERSION is commit $commit, not $AEP_REV"; exit 1; fi
+          dir="$RUNNER_TEMP/aep-tool"
+          mkdir -p "$dir/bin" "$dir/download"
+          cd "$dir/download"
+          gh release download "$AEP_VERSION" --repo beyond10x/aep --pattern "aep-$AEP_VERSION-x86_64-unknown-linux-gnu.tar.gz" --pattern SHA256SUMS
+          grep " aep-$AEP_VERSION-x86_64-unknown-linux-gnu.tar.gz$" SHA256SUMS | sha256sum -c -
+          tar -xzf "aep-$AEP_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          install -m 0755 "aep-$AEP_VERSION-x86_64-unknown-linux-gnu/aep" "$dir/bin/aep"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/aep" --version
+
+      - name: The files and plan checks of the gate, on every pull request
+        run: task files plan
+
+      - name: Install the Rust toolchain rust-toolchain.toml names
+        id: toolchain
+        if: steps.paths.outputs.prose_only != 'true'
+        run: |
+          set -eu
+          channel=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          [ -n "$channel" ]
+          rustup toolchain install "$channel" --profile minimal --component rustfmt --component clippy
+          rustc --version
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6
+        if: steps.paths.outputs.prose_only != 'true'
+
+      - uses: taiki-e/install-action@9983c65e42da123ff25d1f78505eb6de315aa172
+        if: steps.paths.outputs.prose_only != 'true'
+        with:
+          tool: cargo-nextest@0.9.143
+
+      - name: Install the ESS CLI the specification requires (requires of spec/ess-inputs.yaml, release binary)
+        if: steps.paths.outputs.prose_only != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          version=$(sed -n 's/^requires:[[:space:]]*ess[[:space:]]*\([^[:space:]]*\).*/\1/p' spec/ess-inputs.yaml | head -n 1)
+          if [ -z "$version" ]; then echo "no ess release in the requires of spec/ess-inputs.yaml"; exit 1; fi
+          dir="$RUNNER_TEMP/ess-tool"
+          mkdir -p "$dir/bin"
+          cd "$RUNNER_TEMP"
+          gh release download "$version" --repo beyond10x/ess --pattern "ess-$version-x86_64-unknown-linux-gnu.tar.gz" --pattern SHA256SUMS
+          grep " ess-$version-x86_64-unknown-linux-gnu.tar.gz$" SHA256SUMS | sha256sum -c -
+          tar -xzf "ess-$version-x86_64-unknown-linux-gnu.tar.gz"
+          install -m 0755 "$(find . -type f -name ess -perm -u+x | head -1)" "$dir/bin/ess"
+          echo "$dir/bin" >> "$GITHUB_PATH"
+          "$dir/bin/ess" --version
+
+      - name: Fetch the history, branches and tags the baseline of task spec-diff needs (design § 22 R20)
+        if: steps.paths.outputs.prose_only != 'true'
+        run: |
+          set -eu
+          unshallow=
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then unshallow=--unshallow; fi
+          git fetch --quiet $unshallow --tags origin '+refs/heads/*:refs/remotes/origin/*'
+
+      - name: topospec validate --strict on the b10x fixture, an error finding of its intended graph fails the job (design § 22 R25)
+        if: steps.paths.outputs.prose_only != 'true'
+        run: task topology:validate
+
+      - name: topospec check of the b10x fixture against its observations, report-only, PASS, FAIL and UNKNOWN pass and invalid input (exit 2), unwritten output (exit 4) or a failed build fail the job (design § 22 R25)
+        id: topology_check
+        if: steps.paths.outputs.prose_only != 'true'
+        run: task topology:check
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.paths.outputs.prose_only != 'true' && !cancelled() && steps.topology_check.outcome != 'skipped'
+        with:
+          name: topospec-check
+          path: target/topology/check.json
+          if-no-files-found: error
+
+      - name: Run the gate
+        if: steps.paths.outputs.prose_only != 'true'
+        env:
+          CARGO_TERM_COLOR: always
+        run: task check

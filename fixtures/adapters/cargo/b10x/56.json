@@ -1,0 +1,25 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "sha": "7fa83e3cd5d0a5c0df7edceb901c63d42c9f6989",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot-cli/Cargo.toml",
+      "sha": "f6f8f466d435c68c7f3fe1d43eb1cdd27a8fbbce",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot-docs/Cargo.toml",
+      "sha": "2238de0689d92c974409e6f12511447ff2891cc4",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot/Cargo.toml",
+      "sha": "ed6bfc27a28660b6cbebabdc797cf76e62ca4dd8",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

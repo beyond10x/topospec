@@ -1,0 +1,32 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+serde_json = "1"
+sha2 = "0.11"
+tiny_http = "0.12"
+
+[dependencies.ess-compiler]
+git = "https://github.com/beyond10x/ess"
+rev = "b700252505501813f0a75452a1a484426ec87d85"
+
+[dependencies.ess-conformance]
+git = "https://github.com/beyond10x/ess"
+rev = "b700252505501813f0a75452a1a484426ec87d85"
+
+[dependencies.ess-domain]
+git = "https://github.com/beyond10x/ess"
+rev = "b700252505501813f0a75452a1a484426ec87d85"
+
+[dependencies.ess-primitives]
+git = "https://github.com/beyond10x/ess"
+rev = "b700252505501813f0a75452a1a484426ec87d85"
+
+[dependencies.ess-yaml]
+git = "https://github.com/beyond10x/ess"
+rev = "b700252505501813f0a75452a1a484426ec87d85"
+
+[dependencies.serde]
+features = ["derive"]
+version = "1"
+
+[package]
+name = "cloudspec-sim"

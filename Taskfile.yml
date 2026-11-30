@@ -7,11 +7,89 @@ tasks:
     cmds: [{task: check}]
 
   check:
-    desc: Checks of a design-and-plan repository
+    desc: The repository gate (files, no Python, the plan, the boundary checks of the b10x fixture before anything else builds, as in the check job, then the ESS specification and its diff, fmt, clippy and the tests)
     cmds:
       - task: files
       - task: no-python
       - task: plan
+      - task: topology:validate
+      - task: topology:check
+      - task: spec
+      - task: spec-diff
+      - task: fmt
+      - task: clippy
+      - task: test
+
+  topology:validate:
+    desc: >-
+      The intended graph of the b10x fixture passes topospec validate --strict: an error finding
+      of any of its policies fails it (docs/policy.md). The check job runs it as its own step
+      before the gate, and task check runs it, then topology:check, before any of its tasks builds
+      (design § 22 R25).
+    cmds:
+      - cargo run --locked --quiet -p topospec-cli -- validate --strict --spec fixtures/b10x/ecosystem.yaml
+
+  topology:check:
+    desc: >-
+      topospec check of the b10x fixture against its observations, report-only: the answer is
+      written to target/topology/check.json, which the check job uploads; PASS, FAIL and UNKNOWN
+      (exit 0, 1, 3) pass, any other exit fails (docs/conformance.md, design § 22 R25).
+    cmds:
+      - |
+        mkdir -p target/topology
+        status=0
+        cargo run --locked --quiet -p topospec-cli -- check --spec fixtures/b10x/ecosystem.yaml --observations fixtures/b10x/observations/*.json --format json > target/topology/check.json || status=$?
+        verdict=$(sed -n 's/^  "verdict": "\(.*\)",$/\1/p' target/topology/check.json)
+        case $status in
+          0|1|3)
+            echo "topology:check: verdict ${verdict}, exit $status, report-only (target/topology/check.json)"
+            ;;
+          *)
+            echo "topology:check: topospec check exited $status"
+            cat target/topology/check.json
+            exit 1
+            ;;
+        esac
+
+  spec:
+    desc: >-
+      The ESS system in spec/ validates with the ess release its ess-inputs.yaml requires, and
+      each directory under spec/negative/ is refused for its own defect (the Rust test
+      model::each_negative_example_is_refused_for_its_defect of topospec-core), and its
+      conformance suite passes against the ESS reference implementation (spec:conform).
+    cmds:
+      - task: spec:validate
+      - task: spec:conform
+      - cargo nextest run -p topospec-core --locked -E 'test(=model::the_specification_validates) | test(=model::each_negative_example_is_refused_for_its_defect)'
+
+  spec:validate:
+    desc: ess specify validate on spec/, run in spec/ so that its requires pin decides the release
+    dir: spec
+    cmds:
+      - ess specify validate --path . --strict-requires
+
+  spec:conform:
+    desc: >-
+      The suite spec/ obliges, with the authored scenarios of spec/scenarios/, synthesized with
+      declared coverage and run against the ESS reference implementation (`--target
+      interpreted`, `--strict`); suite and report are written under target/ess/ (design § 22 R14)
+    dir: spec
+    cmds:
+      - mkdir -p ../target/ess
+      - ess verify conform synthesize --path . --scenarios scenarios --suite-format 5 --strict-requires --out ../target/ess/suite.json
+      - ess verify conform run --target interpreted --path . --suite ../target/ess/suite.json --report-format 2 --report-out ../target/ess/report.json --strict --strict-requires
+
+  spec-diff:
+    desc: >-
+      A breaking or unknown change of spec/ against its baseline fails until spec/acknowledgements.yaml
+      acknowledges it with a reason (ci/spec-diff.sh, design § 22 R20). ci/spec-diff-baseline.sh
+      chooses the baseline: the newest release tag (digits <major>.<minor>.<patch>) reachable from
+      HEAD; before the first release, the merge base of HEAD with origin/$GITHUB_BASE_REF on a pull
+      request in CI, else with $SPEC_DIFF_TARGET, else with origin/main. Its spec/ is written into
+      target/spec-baseline/; a baseline without spec/ passes.
+    cmds:
+      - sh ci/spec-diff-baseline.sh
+
 
   files:
     desc: The required files exist and CLAUDE.md points to AGENTS.md
@@ -32,3 +110,37 @@ tasks:
     desc: The AEP planning store is valid
     cmds:
       - aep plan artifact validate
+
+  fmt:
+    desc: The Rust sources are formatted
+    cmds:
+      - cargo fmt --all --check
+
+  clippy:
+    desc: Clippy finds nothing in any target, warnings denied
+    cmds:
+      - cargo clippy --workspace --locked --all-targets -- -D warnings
+
+  test:
+    desc: >-
+      The tests under cargo-nextest. The packages of every platform are fetched and the build runs
+      first (a test reads `cargo metadata --offline`); the run itself fails over 120 s, and
+      nextest kills a test at 60 s (.config/nextest.toml). Prints the ten slowest tests.
+    cmds:
+      - cargo fetch --locked
+      - cargo nextest run --workspace --locked --no-run
+      - silent: true
+        cmd: |
+          junit=target/nextest/default/junit.xml
+          rm -f "$junit"
+          status=0
+          timeout 120 cargo nextest run --workspace --locked || status=$?
+          if [ "$status" -eq 124 ]; then echo "test: the test step ran over 120 s"; fi
+          echo "test: the ten slowest tests (seconds)"
+          if [ -f "$junit" ]; then
+            sed -n 's/.*<testcase name="\([^"]*\)" classname="\([^"]*\)".* time="\([0-9.]*\)".*/\3 \2 \1/p' "$junit" |
+              sort -rn | sed -n '1,10p'
+          else
+            echo "test: no $junit"
+          fi
+          exit "$status"

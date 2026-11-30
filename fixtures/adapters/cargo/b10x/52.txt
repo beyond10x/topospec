@@ -1,0 +1,24 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.clap]
+features = ["derive"]
+version = "^4.6.7"
+
+[dependencies.gatepass-system]
+path = "../gatepass-system"
+
+[dependencies.gatepass-types]
+path = "../gatepass-types"
+
+[dependencies.pass-service]
+path = "../pass-service"
+
+[dependencies.time]
+features = ["formatting"]
+version = "^0.3.45"
+
+[dependencies.uuid]
+features = ["v4"]
+version = "^1.26.1"
+
+[package]
+name = "gatepass-server"

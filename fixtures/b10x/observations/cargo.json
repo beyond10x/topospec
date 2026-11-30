@@ -1,0 +1,1644 @@
+{
+  "schema": "topospec-cargo-evidence/0.1",
+  "observations": [
+    {
+      "id": "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-compiler",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:ess",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "locator": "dependencies.ess-compiler",
+        "package": "cloudspec-sim",
+        "dependency": "ess-compiler",
+        "source": {
+          "git": "https://github.com/beyond10x/ess",
+          "rev": "b700252505501813f0a75452a1a484426ec87d85"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:6f69ca7a0179bc852d06fbd4c2cb95aa18704d25"
+    },
+    {
+      "id": "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-conformance",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:ess",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "locator": "dependencies.ess-conformance",
+        "package": "cloudspec-sim",
+        "dependency": "ess-conformance",
+        "source": {
+          "git": "https://github.com/beyond10x/ess",
+          "rev": "b700252505501813f0a75452a1a484426ec87d85"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:6f69ca7a0179bc852d06fbd4c2cb95aa18704d25"
+    },
+    {
+      "id": "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-domain",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:ess",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "locator": "dependencies.ess-domain",
+        "package": "cloudspec-sim",
+        "dependency": "ess-domain",
+        "source": {
+          "git": "https://github.com/beyond10x/ess",
+          "rev": "b700252505501813f0a75452a1a484426ec87d85"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:6f69ca7a0179bc852d06fbd4c2cb95aa18704d25"
+    },
+    {
+      "id": "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-primitives",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:ess",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "locator": "dependencies.ess-primitives",
+        "package": "cloudspec-sim",
+        "dependency": "ess-primitives",
+        "source": {
+          "git": "https://github.com/beyond10x/ess",
+          "rev": "b700252505501813f0a75452a1a484426ec87d85"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:6f69ca7a0179bc852d06fbd4c2cb95aa18704d25"
+    },
+    {
+      "id": "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-yaml",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:cloudspec"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:ess",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "locator": "dependencies.ess-yaml",
+        "package": "cloudspec-sim",
+        "dependency": "ess-yaml",
+        "source": {
+          "git": "https://github.com/beyond10x/ess",
+          "rev": "b700252505501813f0a75452a1a484426ec87d85"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/cloudspec",
+      "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:6f69ca7a0179bc852d06fbd4c2cb95aa18704d25"
+    },
+    {
+      "id": "cargo:b10x:weft/product/cloud/crates/weft-platform/Cargo.toml/dependencies.b10x-substrate-sdk",
+      "subject": {
+        "kind": "system",
+        "id": "b10x:weft"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "b10x:substrate",
+        "path": "product/cloud/crates/weft-platform/Cargo.toml",
+        "locator": "dependencies.b10x-substrate-sdk",
+        "package": "weft-platform",
+        "dependency": "b10x-substrate-sdk",
+        "source": {
+          "git": "https://github.com/beyond10x/substrate",
+          "rev": "1a10a30d6856e6b4e20d55104638d26d37a1b992"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/beyond10x/weft",
+      "revision": "1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T07:02:42Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact",
+      "artifact_digest": "git-blob:71400ba93649bbf84a403e518f103d7d5913485a"
+    }
+  ],
+  "coverage": {
+    "systems": [
+      {
+        "system": "b10x:cloudspec",
+        "binding": "b10x:cloudspec/repository",
+        "status": "observed",
+        "repository": "beyond10x/cloudspec",
+        "revision": "38ebb0a44a06513213319f30daaca84cab311514",
+        "manifests": [
+          "Cargo.toml",
+          "crates/cloudspec-sim/Cargo.toml",
+          "crates/cloudspec/Cargo.toml"
+        ],
+        "unread": [],
+        "observations": 5,
+        "internal": 0,
+        "unresolved": 1,
+        "ambiguous": 0,
+        "unexamined": 8
+      },
+      {
+        "system": "b10x:cortex",
+        "binding": "b10x:cortex/repository",
+        "status": "observed",
+        "repository": "beyond10x/cortex",
+        "revision": "f01fd550bc8d19bfefe323d37cef2a940b52b87f",
+        "manifests": [
+          "Cargo.toml",
+          "crates/cortex-docs/Cargo.toml",
+          "generated/cortex-model/Cargo.toml",
+          "generated/spec-types/Cargo.toml"
+        ],
+        "unread": [],
+        "observations": 0,
+        "internal": 2,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "unexamined": 28
+      },
+      {
+        "system": "b10x:ess",
+        "binding": "b10x:ess/repository",
+        "status": "observed",
+        "repository": "beyond10x/ess",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c",
+        "manifests": [
+          "Cargo.toml",
+          "crates/edge/ess-cli/Cargo.toml",
+          "crates/edge/ess-xtask/Cargo.toml",
+          "crates/generate/ess-cli-project/Cargo.toml",
+          "crates/generate/ess-deployment/Cargo.toml",
+          "crates/generate/ess-entity-runtime/Cargo.toml",
+          "crates/generate/ess-gen/Cargo.toml",
+          "crates/generate/ess-openapi/Cargo.toml",
+          "crates/generate/ess-publisher/Cargo.toml",
+          "crates/generate/ess-synth/Cargo.toml",
+          "crates/generate/schema-contract/Cargo.toml",
+          "crates/infra/ess-kubernetes/Cargo.toml",
+          "crates/infra/infra-analyze/Cargo.toml",
+          "crates/infra/infra-compiler/Cargo.toml",
+          "crates/infra/infra-domain/Cargo.toml",
+          "crates/infra/infra-project/Cargo.toml",
+          "crates/infra/infra-spec/Cargo.toml",
+          "crates/specify/ess-cli-contract/Cargo.toml",
+          "crates/specify/ess-compiler/Cargo.toml",
+          "crates/specify/ess-composition/Cargo.toml",
+          "crates/specify/ess-domain/Cargo.toml",
+          "crates/specify/ess-http/Cargo.toml",
+          "crates/specify/ess-primitives/Cargo.toml",
+          "crates/specify/ess-realization/Cargo.toml",
+          "crates/specify/ess-service-contract/Cargo.toml",
+          "crates/specify/ess-transport/Cargo.toml",
+          "crates/specify/ess-yaml/Cargo.toml",
+          "crates/ui/ess-ui-check/Cargo.toml",
+          "crates/ui/ess-ui-docs/Cargo.toml",
+          "crates/ui/ess-ui-react/Cargo.toml",
+          "crates/ui/ess-ui-test/Cargo.toml",
+          "crates/ui/ess-ui-tui/Cargo.toml",
+          "crates/ui/ess-ui/Cargo.toml",
+          "crates/verify/ess-conformance/Cargo.toml",
+          "crates/verify/ess-diff/Cargo.toml",
+          "examples/billing-realization/Cargo.toml",
+          "examples/gatepass-realization/Cargo.toml",
+          "generated/rust/billing/crates/billing-system/Cargo.toml",
+          "generated/rust/billing/crates/billing-types/Cargo.toml",
+          "generated/rust/billing/crates/email-service/Cargo.toml",
+          "generated/rust/billing/crates/invoice-service/Cargo.toml",
+          "generated/rust/gatepass/crates/gatepass-server/Cargo.toml",
+          "generated/rust/gatepass/crates/gatepass-system/Cargo.toml",
+          "generated/rust/gatepass/crates/gatepass-types/Cargo.toml",
+          "generated/rust/gatepass/crates/pass-service/Cargo.toml"
+        ],
+        "unread": [
+          {
+            "path": "crates/edge/ess-cli/tests/fixtures/adversary-browser-target/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "crates/edge/ess-cli/tests/fixtures/browser-target/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "crates/specify/ess-composition/tests/fixtures/two-components/expected/rust-client/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "examples/billing-web/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "fuzz/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "fuzz/engine/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "generated/rust/billing/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "generated/rust/gatepass/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "generated/web/billing/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "generated/web/billing/crates/billing-web/Cargo.toml",
+            "reason": "excluded from the workspace"
+          }
+        ],
+        "observations": 0,
+        "internal": 170,
+        "unresolved": 1,
+        "ambiguous": 0,
+        "unexamined": 147
+      },
+      {
+        "system": "b10x:slot",
+        "binding": "b10x:slot/repository",
+        "status": "observed",
+        "repository": "beyond10x/slot",
+        "revision": "f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9",
+        "manifests": [
+          "Cargo.toml",
+          "crates/slot-cli/Cargo.toml",
+          "crates/slot-docs/Cargo.toml",
+          "crates/slot/Cargo.toml"
+        ],
+        "unread": [],
+        "observations": 0,
+        "internal": 2,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "unexamined": 29
+      },
+      {
+        "system": "b10x:substrate",
+        "binding": "b10x:substrate/repository",
+        "status": "observed",
+        "repository": "beyond10x/substrate",
+        "revision": "8f4c90417f513520c29b3680fe65ee7d54a6cf5c",
+        "manifests": [
+          "Cargo.toml",
+          "crates/b10x-substrate-cli/Cargo.toml",
+          "crates/b10x-substrate-conformance/Cargo.toml",
+          "crates/b10x-substrate-sdk/Cargo.toml",
+          "crates/substrate-contract-check/Cargo.toml",
+          "crates/substrate-daemon/Cargo.toml",
+          "crates/substrate-exec-gate/Cargo.toml",
+          "crates/substrate-executor/Cargo.toml",
+          "crates/substrate-guarded/Cargo.toml",
+          "crates/substrate-host/Cargo.toml",
+          "crates/substrate-kubernetes-client/Cargo.toml",
+          "crates/substrate-kubernetes/Cargo.toml",
+          "crates/substrate-mcp/Cargo.toml",
+          "crates/substrate-store/Cargo.toml",
+          "crates/substrate-wire/Cargo.toml",
+          "vendor/axum-0.8.9/Cargo.toml",
+          "xtask/Cargo.toml"
+        ],
+        "unread": [
+          {
+            "path": "crates/substrate-host/tests/fixtures/cargo-test-c/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "crates/substrate-host/tests/fixtures/cargo-test/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "crates/substrate-host/tests/fixtures/cargo-test/vendor/seatbelt-fixture-dep/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "spec/generated/cli/Cargo.toml",
+            "reason": "not a workspace member"
+          },
+          {
+            "path": "vendor/gix-pack-0.74.2/Cargo.toml",
+            "reason": "not a workspace member"
+          }
+        ],
+        "patches": [
+          "patch.crates-io.axum",
+          "patch.crates-io.gix-pack"
+        ],
+        "observations": 0,
+        "internal": 29,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "unexamined": 257
+      },
+      {
+        "system": "b10x:weft",
+        "binding": "b10x:weft/repository",
+        "status": "observed",
+        "repository": "beyond10x/weft",
+        "revision": "1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e",
+        "manifests": [
+          "Cargo.toml",
+          "product/cloud/crates/weft-agent/Cargo.toml",
+          "product/cloud/crates/weft-bin/Cargo.toml",
+          "product/cloud/crates/weft-client/Cargo.toml",
+          "product/cloud/crates/weft-cloudspec/Cargo.toml",
+          "product/cloud/crates/weft-controllers/Cargo.toml",
+          "product/cloud/crates/weft-impl/Cargo.toml",
+          "product/cloud/crates/weft-platform/Cargo.toml",
+          "product/cloud/crates/weft-testkit/Cargo.toml",
+          "tests/fixtures/generated-probe/crates/weft-probe-api/Cargo.toml"
+        ],
+        "unread": [
+          {
+            "path": "tests/fixtures/generated-probe/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "tests/fixtures/generated-probe/crates/weft-probe-types/Cargo.toml",
+            "reason": "excluded from the workspace"
+          },
+          {
+            "path": "tools/budget-fixture/Cargo.toml",
+            "reason": "excluded from the workspace"
+          }
+        ],
+        "observations": 1,
+        "internal": 22,
+        "unresolved": 15,
+        "ambiguous": 0,
+        "unexamined": 29
+      }
+    ],
+    "bindings": [
+      {
+        "binding": "b10x:ess/package/ess-cli",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-cli/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-cli-contract",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-cli-contract/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-cli-project",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-cli-project/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-compiler",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-compiler/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-composition",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-composition/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-conformance",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-conformance/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-deployment",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-deployment/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-diff",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-diff/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-domain",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-domain/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-entity-runtime",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-entity-runtime/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-gen",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-gen/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-http",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-http/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-openapi",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-openapi/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-publisher",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-publisher/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-realization",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-realization/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-service-contract",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-service-contract/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-synth",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-synth/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-transport",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-transport/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui-check",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-check/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui-docs",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-docs/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui-react",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-react/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui-test",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-test/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-ui-tui",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-tui/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/ess-yaml",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-yaml/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/infra-analyze",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-analyze/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/infra-compiler",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-compiler/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/infra-domain",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-domain/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/infra-project",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-project/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/infra-spec",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-spec/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      },
+      {
+        "binding": "b10x:ess/package/schema-contract",
+        "system": "b10x:ess",
+        "status": "found",
+        "locator": "https://github.com/beyond10x/ess/blob/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/schema-contract/Cargo.toml",
+        "revision": "b2953be3f4dd136f4fe58719fe505867a4712a2c"
+      }
+    ],
+    "relationships": [
+      {
+        "relationship": "b10x:cloudspec-build-depends-on-ess",
+        "type": "build_depends_on",
+        "source": "b10x:cloudspec",
+        "target": "b10x:ess",
+        "status": "observed",
+        "observations": [
+          "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-compiler",
+          "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-conformance",
+          "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-domain",
+          "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-primitives",
+          "cargo:b10x:cloudspec/crates/cloudspec-sim/Cargo.toml/dependencies.ess-yaml"
+        ]
+      },
+      {
+        "relationship": "b10x:weft-build-depends-on-substrate",
+        "type": "build_depends_on",
+        "source": "b10x:weft",
+        "target": "b10x:substrate",
+        "status": "observed",
+        "observations": [
+          "cargo:b10x:weft/product/cloud/crates/weft-platform/Cargo.toml/dependencies.b10x-substrate-sdk"
+        ]
+      }
+    ],
+    "unresolved": [
+      {
+        "systems": [
+          "b10x:cloudspec"
+        ],
+        "repository": "beyond10x/cloudspec",
+        "path": "crates/cloudspec/Cargo.toml",
+        "locator": "dependencies.agenticspec-render",
+        "type": "build_depends_on",
+        "dependency": "agenticspec-render",
+        "source": {
+          "git": "https://github.com/beyond10x/agenticspec",
+          "rev": "d34ea91cbaf444d113b8884a705ac9a1ada8d7df"
+        },
+        "conditions": [],
+        "reason": "no system is bound to https://github.com/beyond10x/agenticspec"
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-entity-runtime/Cargo.toml",
+        "locator": "dependencies.entity-core",
+        "type": "build_depends_on",
+        "dependency": "entity-core",
+        "source": {
+          "git": "https://github.com/beyond10x/entity-runtime",
+          "tag": "0.28.0"
+        },
+        "conditions": [],
+        "reason": "no system is bound to https://github.com/beyond10x/entity-runtime"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-agent/Cargo.toml",
+        "locator": "dev-dependencies.weft-types",
+        "type": "test_depends_on",
+        "dependency": "weft-types",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-types"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-types at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-bin/Cargo.toml",
+        "locator": "dependencies.weft-server",
+        "type": "build_depends_on",
+        "dependency": "weft-server",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-server"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-server at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-bin/Cargo.toml",
+        "locator": "dependencies.weft-system",
+        "type": "build_depends_on",
+        "dependency": "weft-system",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-system"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-system at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-bin/Cargo.toml",
+        "locator": "dependencies.weft-types",
+        "type": "build_depends_on",
+        "dependency": "weft-types",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-types"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-types at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+        "locator": "dependencies.weft-server",
+        "type": "build_depends_on",
+        "dependency": "weft-server",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-server"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-server at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+        "locator": "dependencies.weft-system",
+        "type": "build_depends_on",
+        "dependency": "weft-system",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-system"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-system at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+        "locator": "dependencies.weft-types",
+        "type": "build_depends_on",
+        "dependency": "weft-types",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-types"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-types at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "locator": "dependencies.weft-api",
+        "type": "build_depends_on",
+        "dependency": "weft-api",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-api"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-api at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "locator": "dependencies.weft-control",
+        "type": "build_depends_on",
+        "dependency": "weft-control",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-control"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-control at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "locator": "dependencies.weft-edge",
+        "type": "build_depends_on",
+        "dependency": "weft-edge",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-edge"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-edge at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "locator": "dependencies.weft-system",
+        "type": "build_depends_on",
+        "dependency": "weft-system",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-system"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-system at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "locator": "dependencies.weft-types",
+        "type": "build_depends_on",
+        "dependency": "weft-types",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-types"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-types at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-testkit/Cargo.toml",
+        "locator": "dependencies.weft-types",
+        "type": "build_depends_on",
+        "dependency": "weft-types",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-types"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-types at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-testkit/Cargo.toml",
+        "locator": "dev-dependencies.weft-server",
+        "type": "test_depends_on",
+        "dependency": "weft-server",
+        "source": {
+          "path": "../../../../target/generated/crates/weft-server"
+        },
+        "conditions": [],
+        "reason": "no Cargo.toml at target/generated/crates/weft-server at the commit"
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "tests/fixtures/generated-probe/crates/weft-probe-api/Cargo.toml",
+        "locator": "dependencies.weft-probe-types",
+        "type": "build_depends_on",
+        "dependency": "weft-probe-types",
+        "source": {},
+        "conditions": [],
+        "reason": "workspace = true, and the workspace declares no such dependency"
+      }
+    ],
+    "ambiguous": [],
+    "unexamined": [
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/b10x-substrate-sdk/Cargo.toml",
+        "locator": "dependencies.substrate-daemon",
+        "type": "build_depends_on",
+        "dependency": "b10x-substrate-daemon",
+        "source": {
+          "path": "../substrate-daemon"
+        },
+        "conditions": [
+          "feature linked-daemon"
+        ],
+        "reason": "condition"
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-host/Cargo.toml",
+        "locator": "dependencies.substrate-kubernetes-client",
+        "type": "build_depends_on",
+        "dependency": "b10x-substrate-kubernetes-client",
+        "source": {
+          "path": "../substrate-kubernetes-client"
+        },
+        "conditions": [
+          "feature kubernetes"
+        ],
+        "reason": "condition"
+      }
+    ],
+    "registry": [
+      {
+        "systems": [
+          "b10x:cloudspec"
+        ],
+        "repository": "beyond10x/cloudspec",
+        "path": "crates/cloudspec-sim/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:cloudspec"
+        ],
+        "repository": "beyond10x/cloudspec",
+        "path": "crates/cloudspec/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:cortex"
+        ],
+        "repository": "beyond10x/cortex",
+        "path": "Cargo.toml",
+        "dependencies": 21,
+        "dev_dependencies": 3,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:cortex"
+        ],
+        "repository": "beyond10x/cortex",
+        "path": "crates/cortex-docs/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:cortex"
+        ],
+        "repository": "beyond10x/cortex",
+        "path": "generated/spec-types/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/edge/ess-cli/Cargo.toml",
+        "dependencies": 14,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/edge/ess-xtask/Cargo.toml",
+        "dependencies": 10,
+        "dev_dependencies": 0,
+        "build_dependencies": 2
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-cli-project/Cargo.toml",
+        "dependencies": 6,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-deployment/Cargo.toml",
+        "dependencies": 6,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-entity-runtime/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-gen/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-openapi/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-publisher/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/ess-synth/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 5,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/generate/schema-contract/Cargo.toml",
+        "dependencies": 7,
+        "dev_dependencies": 2,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/ess-kubernetes/Cargo.toml",
+        "dependencies": 6,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/infra-analyze/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/infra-compiler/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/infra-domain/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/infra-project/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/infra/infra-spec/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-cli-contract/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-compiler/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-composition/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-domain/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-http/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-primitives/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-realization/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-transport/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/specify/ess-yaml/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui-check/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui-docs/Cargo.toml",
+        "dependencies": 1,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui-react/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui-test/Cargo.toml",
+        "dependencies": 5,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui-tui/Cargo.toml",
+        "dependencies": 6,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/ui/ess-ui/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/verify/ess-conformance/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "crates/verify/ess-diff/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "examples/billing-realization/Cargo.toml",
+        "dependencies": 0,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "examples/gatepass-realization/Cargo.toml",
+        "dependencies": 0,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:ess"
+        ],
+        "repository": "beyond10x/ess",
+        "path": "generated/rust/gatepass/crates/gatepass-server/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:slot"
+        ],
+        "repository": "beyond10x/slot",
+        "path": "crates/slot-cli/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 2,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:slot"
+        ],
+        "repository": "beyond10x/slot",
+        "path": "crates/slot-docs/Cargo.toml",
+        "dependencies": 6,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:slot"
+        ],
+        "repository": "beyond10x/slot",
+        "path": "crates/slot/Cargo.toml",
+        "dependencies": 17,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/b10x-substrate-cli/Cargo.toml",
+        "dependencies": 5,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/b10x-substrate-conformance/Cargo.toml",
+        "dependencies": 17,
+        "dev_dependencies": 3,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/b10x-substrate-sdk/Cargo.toml",
+        "dependencies": 23,
+        "dev_dependencies": 2,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-contract-check/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-daemon/Cargo.toml",
+        "dependencies": 33,
+        "dev_dependencies": 5,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-exec-gate/Cargo.toml",
+        "dependencies": 1,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-executor/Cargo.toml",
+        "dependencies": 4,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-guarded/Cargo.toml",
+        "dependencies": 7,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-host/Cargo.toml",
+        "dependencies": 22,
+        "dev_dependencies": 2,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-kubernetes-client/Cargo.toml",
+        "dependencies": 16,
+        "dev_dependencies": 3,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-kubernetes/Cargo.toml",
+        "dependencies": 9,
+        "dev_dependencies": 2,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-mcp/Cargo.toml",
+        "dependencies": 9,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-store/Cargo.toml",
+        "dependencies": 7,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "crates/substrate-wire/Cargo.toml",
+        "dependencies": 9,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "vendor/axum-0.8.9/Cargo.toml",
+        "dependencies": 33,
+        "dev_dependencies": 16,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:substrate"
+        ],
+        "repository": "beyond10x/substrate",
+        "path": "xtask/Cargo.toml",
+        "dependencies": 17,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-agent/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 1,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-bin/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-client/Cargo.toml",
+        "dependencies": 1,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-cloudspec/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+        "dependencies": 2,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-impl/Cargo.toml",
+        "dependencies": 5,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-platform/Cargo.toml",
+        "dependencies": 7,
+        "dev_dependencies": 0,
+        "build_dependencies": 0
+      },
+      {
+        "systems": [
+          "b10x:weft"
+        ],
+        "repository": "beyond10x/weft",
+        "path": "product/cloud/crates/weft-testkit/Cargo.toml",
+        "dependencies": 3,
+        "dev_dependencies": 3,
+        "build_dependencies": 0
+      }
+    ]
+  }
+}

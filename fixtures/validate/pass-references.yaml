@@ -1,0 +1,58 @@
+# Every kind of reference that resolves: a system through a chain of two aliases, a capability
+# and a contract a system holds, and endpoints owned by other specifications (authority,
+# infrastructure, artifact), which are not resolved here.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: runtime
+    domain: execution
+    layer: execution
+    lifecycle: validated
+    owner: demo:maintainers
+    purpose: Run confined work
+    capabilities:
+      - id: demo:alpha/confined-execution
+        context: execution
+    contracts:
+      - id: demo:alpha/api
+        kind: package_api
+        stability: unstable
+        reference: alpha-api@0.1
+  - id: demo:beta
+    kind: service
+    domain: infrastructure
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Place workloads
+aliases:
+  - name: demo:alpha-old
+    target: demo:alpha
+  - name: alpha
+    target: demo:alpha-old
+relationships:
+  - id: demo:beta-requires-confinement
+    type: requires_capability
+    source: {kind: system, id: demo:beta}
+    target: {kind: capability, id: demo:alpha/confined-execution}
+  - id: demo:beta-uses-alpha-api
+    type: uses_contract
+    source: {kind: system, id: demo:beta}
+    target: {kind: contract, id: demo:alpha/api}
+  - id: demo:beta-calls-alpha
+    type: runtime_calls
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: alpha}
+  - id: demo:beta-governed
+    type: governed_by
+    source: {kind: system, id: demo:beta}
+    target: {kind: authority, id: org:platform-board}
+  - id: demo:beta-deploys
+    type: deploys_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: infrastructure, id: cloud:cluster-a}
+  - id: demo:beta-generated
+    type: generated_from
+    source: {kind: artifact, id: pkg:beta-client}
+    target: {kind: system, id: demo:beta}

@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:workspace-and-gate
 kind: story
-status: proposed
+status: implemented
 title: 'M2: Rust workspace, pinned toolchain and a gate with the 60 s test and 120 s step bounds, equal in CI'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -30,9 +30,11 @@ scope:
   path: crates/topospec-core/tests/main.rs
 - confidence: cited
   path: rust-toolchain.toml
-revision: 5
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":3}}}
+- {from: "proposed", to: "active", at: "2026-11-30T01:30:48Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":3}}}
+- {from: "active", to: "implemented", at: "2026-11-30T01:59:38Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"test_result":1,"review_outcome":3}}}
 ---
 ## Epic
 

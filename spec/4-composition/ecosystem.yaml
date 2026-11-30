@@ -1,0 +1,50 @@
+domain: topospec.ecosystem
+
+summary: >-
+  The ecosystem, the governance scope of related systems (design § 6.1).
+
+naming:
+  wire: ecosystem
+  display: Ecosystem
+
+entities:
+  - name: topospec.ecosystem.Ecosystem
+    naming:
+      summary: A governance scope containing related systems (§ 6.1).
+    identity:
+      name: ecosystem_id
+      type: topospec.shared.EcosystemId
+    fields:
+      - name: name
+        type: Optional<String>
+        summary: The human name of the ecosystem, such as `Demo` (§ 8, § 22 R14).
+      - name: purpose
+        type: Optional<String>
+        summary: What the ecosystem is for (§ 8, § 22 R14).
+      - name: schema_version
+        type: String
+        summary: The schema version of the instance, such as `topospec/v0alpha1` (§ 8).
+      - name: policy_refs
+        type: List<topospec.shared.PolicyId>
+      - name: aliases
+        type: List<topospec.system.Alias>
+        summary: The short names that resolve to systems of the ecosystem (§ 6.2).
+    relations:
+      - name: policies
+        kind: references
+        target: topospec.policy.Policy
+        cardinality: many
+        via: policy_refs
+    # The systems an ecosystem contains are the systems its ID qualifies: `b10x` holds
+    # `b10x:weft` (§ 6.2). Not `contains` edges, which run from a system to an internal
+    # component (§ 7), and not an ESS relation or a field (§ 22 R14, replacing R10 item 4).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]

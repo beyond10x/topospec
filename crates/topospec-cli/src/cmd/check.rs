@@ -1,0 +1,290 @@
+//! `topospec check --spec <file> [--projection <file>] [--observations <file>...] [--strict]
+//! [--format json|text]`: loads, normalizes and resolves a declaration file as `topospec validate`
+//! does, checks it as `topospec validate` does (`policy::check`) and compares it with the
+//! observations (`topospec_core::conform`, `docs/conformance.md`). It prints the answer
+//! `topospec-check/1` (JSON) or its text form on stdout and exits by the verdict: 0 PASS, 1 FAIL,
+//! 3 UNKNOWN (design § 10.5, § 12.2). `--projection` reads a `topospec-graph/1` projection and checks
+//! its source: `--spec`, or else the `ecosystem.yaml` in the projection's directory or the one
+//! above it; a projection whose `source.digest` is not its source's digest is refused. Exit 2 on
+//! bad arguments or input, with `{"error": "<text>"}` on stdout in the JSON form and a message on
+//! stderr in the text form; exit 4 when the output cannot be written.
+
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use topospec_adapters::cargo::{self, SystemStatus};
+use topospec_core::conform::{self, Coverage, Evidence};
+use topospec_core::graph::LocalPredicates;
+use topospec_core::load::{MAX_INPUT_BYTES, load_and_resolve_file};
+use topospec_core::observe::{self, ObservationSet};
+
+const USAGE: &str = "usage: topospec check --spec <file> [--projection <file>] [--observations <file>...] [--strict] [--format json|text]\n       topospec check --projection <file> [--observations <file>...] [--strict] [--format json|text]";
+
+/// The output form.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Format {
+    Json,
+    Text,
+}
+
+/// Writes `text` to `stream`; a failed write is exit 4, else `code`.
+fn write(mut stream: impl Write, text: &str, code: u8) -> ExitCode {
+    match stream
+        .write_all(text.as_bytes())
+        .and_then(|()| stream.flush())
+    {
+        Ok(()) => ExitCode::from(code),
+        Err(_) => ExitCode::from(4),
+    }
+}
+
+/// Exit 2 with `message`: `{"error": …}` on stdout in the JSON form, on stderr in the text form.
+fn refuse(format: Format, message: &str) -> ExitCode {
+    match format {
+        Format::Json => {
+            let mut text = serde_json::to_string_pretty(&serde_json::json!({ "error": message }))
+                .expect("an error serializes");
+            text.push('\n');
+            write(io::stdout().lock(), &text, 2)
+        }
+        Format::Text => write(
+            io::stderr().lock(),
+            &format!("topospec check: {message}\n"),
+            2,
+        ),
+    }
+}
+
+/// The arguments of a run.
+struct Args {
+    spec: Option<String>,
+    projection: Option<String>,
+    observations: Vec<String>,
+    strict: bool,
+    format: Format,
+}
+
+/// Reads the arguments; the error is the usage message.
+fn parse(args: &[String]) -> Result<Args, (Format, String)> {
+    let format = match args.iter().position(|a| a == "--format") {
+        Some(at) => match args.get(at + 1).map(String::as_str) {
+            Some("json") => Format::Json,
+            _ => Format::Text,
+        },
+        None => Format::Text,
+    };
+    let fail = |problem: String| (format, format!("{problem}\n{USAGE}"));
+    let mut parsed = Args {
+        spec: None,
+        projection: None,
+        observations: Vec::new(),
+        strict: false,
+        format,
+    };
+    let mut formats = 0;
+    let mut i = 0;
+    while i < args.len() {
+        let arg = args[i].as_str();
+        i += 1;
+        match arg {
+            "--spec" | "--projection" => {
+                let slot = if arg == "--spec" {
+                    &mut parsed.spec
+                } else {
+                    &mut parsed.projection
+                };
+                if slot.is_some() {
+                    return Err(fail(format!("{arg} is given twice")));
+                }
+                match args.get(i) {
+                    Some(value) if !value.starts_with("--") => *slot = Some(value.clone()),
+                    _ => return Err(fail(format!("{arg} needs a file"))),
+                }
+                i += 1;
+            }
+            "--observations" => {
+                let start = i;
+                while i < args.len() && !args[i].starts_with("--") {
+                    parsed.observations.push(args[i].clone());
+                    i += 1;
+                }
+                if i == start {
+                    return Err(fail("--observations needs a file".to_string()));
+                }
+            }
+            "--strict" if !parsed.strict => parsed.strict = true,
+            "--strict" => return Err(fail("--strict is given twice".to_string())),
+            "--format" => {
+                formats += 1;
+                if formats > 1 {
+                    return Err(fail("--format is given twice".to_string()));
+                }
+                match args.get(i).map(String::as_str) {
+                    Some("json" | "text") => i += 1,
+                    Some(other) => {
+                        return Err(fail(format!("unknown format {other:?}; known: json, text")));
+                    }
+                    None => return Err(fail("--format needs a value".to_string())),
+                }
+            }
+            other => return Err(fail(format!("unknown argument {other:?}"))),
+        }
+    }
+    if parsed.spec.is_none() && parsed.projection.is_none() {
+        return Err(fail("--spec or --projection is required".to_string()));
+    }
+    Ok(parsed)
+}
+
+/// Reads a file of at most 16 MiB as text.
+fn read(path: &str) -> Result<String, String> {
+    let size = std::fs::metadata(path)
+        .map_err(|error| format!("{path}: {error}"))?
+        .len();
+    if size > MAX_INPUT_BYTES as u64 {
+        return Err(format!(
+            "{path}: over {MAX_INPUT_BYTES} bytes ({size} bytes)"
+        ));
+    }
+    std::fs::read_to_string(path).map_err(|error| format!("{path}: {error}"))
+}
+
+/// The evidence of the observation files: `topospec-observations/0.1` sets and
+/// `topospec-cargo-evidence/0.1` documents, whose coverage they add. Two observations with one ID
+/// are refused.
+fn evidence(paths: &[String]) -> Result<Evidence, String> {
+    let mut evidence = Evidence::default();
+    let mut seen = std::collections::BTreeMap::new();
+    for path in paths {
+        let text = read(path)?;
+        let value: serde_json::Value =
+            serde_json::from_str(&text).map_err(|error| format!("{path}: $: {error}"))?;
+        let schema = value.get("schema").and_then(serde_json::Value::as_str);
+        let observations = match schema {
+            Some(observe::SCHEMA) => {
+                ObservationSet::from_json(&text).map_err(|refusal| format!("{path}: {refusal}"))?
+            }
+            Some(cargo::SCHEMA) => {
+                let read = cargo::Evidence::from_json(&text)
+                    .map_err(|error| format!("{path}: {error}"))?;
+                for system in &read.coverage.systems {
+                    let observed = system.status == SystemStatus::Observed;
+                    let gaps = [
+                        ("ambiguous", system.ambiguous),
+                        ("unexamined", system.unexamined),
+                        ("unread", system.unread.len()),
+                        ("unresolved", system.unresolved),
+                    ]
+                    .into_iter()
+                    .filter(|&(_, n)| n > 0)
+                    .map(|(name, n)| (name.to_string(), n))
+                    .collect();
+                    evidence.coverage.push(Coverage {
+                        system: system.system.clone(),
+                        source: system
+                            .repository
+                            .as_ref()
+                            .map(|name| format!("https://github.com/{name}")),
+                        revision: system.revision.clone().filter(|_| observed),
+                        complete: observed
+                            && system.unread.is_empty()
+                            && system.unresolved == 0
+                            && system.ambiguous == 0
+                            && system.unexamined == 0,
+                        gaps,
+                    });
+                }
+                read.observations
+            }
+            _ => {
+                return Err(format!(
+                    "{path}: $.schema: not {} or {}",
+                    observe::SCHEMA,
+                    cargo::SCHEMA
+                ));
+            }
+        };
+        for o in observations.observations() {
+            if let Some(first) = seen.insert(o.id.clone(), path.clone()) {
+                return Err(format!(
+                    "{path}: the observation {} is also in {first}",
+                    o.id
+                ));
+            }
+            evidence.observations.push(o.clone());
+        }
+    }
+    Ok(evidence)
+}
+
+/// The source of the projection at `projection`: the `ecosystem.yaml` in its directory, or else
+/// in the directory above it.
+fn source_of(projection: &str) -> Option<PathBuf> {
+    let dir = Path::new(projection).parent()?;
+    let dir = if dir.as_os_str().is_empty() {
+        Path::new(".")
+    } else {
+        dir
+    };
+    [dir.join("ecosystem.yaml"), dir.join("../ecosystem.yaml")]
+        .into_iter()
+        .find(|path| path.is_file())
+}
+
+pub fn run(args: &[String]) -> ExitCode {
+    let args = match parse(args) {
+        Ok(args) => args,
+        Err((format, message)) => return refuse(format, &message),
+    };
+    let format = args.format;
+    let spec = match (&args.spec, &args.projection) {
+        (Some(spec), _) => PathBuf::from(spec),
+        (None, Some(projection)) => match source_of(projection) {
+            Some(path) => path,
+            None => {
+                return refuse(
+                    format,
+                    "the projection has no source: no ecosystem.yaml in its directory or the one above it, and no --spec",
+                );
+            }
+        },
+        (None, None) => unreachable!("parse requires one"),
+    };
+    let resolved = match load_and_resolve_file(&spec) {
+        Ok(resolved) => resolved,
+        Err(diagnostics) => {
+            let text: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+            return refuse(format, &text.join("\n"));
+        }
+    };
+    if let Some(projection) = &args.projection {
+        let digest = match read(projection).and_then(|text| conform::projection_digest(&text)) {
+            Ok(digest) => digest,
+            Err(message) => return refuse(format, &message),
+        };
+        let current = resolved.topology.digest();
+        if digest != current {
+            return refuse(
+                format,
+                &format!(
+                    "the projection is stale: its source.digest {digest} is not the digest of its source, {current}"
+                ),
+            );
+        }
+    }
+    let evidence = if args.observations.is_empty() {
+        None
+    } else {
+        match evidence(&args.observations) {
+            Ok(evidence) => Some(evidence),
+            Err(message) => return refuse(format, &message),
+        }
+    };
+    let report = conform::check(&resolved, evidence.as_ref(), args.strict, &LocalPredicates);
+    let text = match format {
+        Format::Json => report.to_json(),
+        Format::Text => report.to_text(),
+    };
+    write(io::stdout().lock(), &text, report.exit_code())
+}

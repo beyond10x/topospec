@@ -1,0 +1,26 @@
+domain: spec_diff_fixture.edges
+
+types:
+  - name: spec_diff_fixture.edges.EdgeId
+    kind: newtype
+    of: String
+
+  - name: spec_diff_fixture.edges.EdgeType
+    kind: enum
+    variants:
+      - build_depends_on
+      - test_depends_on
+      - calls
+
+entities:
+  - name: spec_diff_fixture.edges.Edge
+    identity:
+      name: edge_id
+      type: spec_diff_fixture.edges.EdgeId
+    fields:
+      - name: type
+        type: spec_diff_fixture.edges.EdgeType
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

@@ -1,0 +1,53 @@
+{
+  "schema": "topospec-cargo-evidence/0.1",
+  "observations": [
+    {
+      "id": "github:demo:alpha/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:alpha"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:alpha/repository",
+        "locator": "https://github.com/example-org/alpha",
+        "repository": "example-org/alpha",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/alpha",
+      "revision": "a000000000000000000000000000000000000001",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    }
+  ],
+  "coverage": {
+    "systems": [
+      {
+        "system": "demo:alpha",
+        "binding": "demo:alpha/repository",
+        "status": "observed",
+        "repository": "example-org/alpha",
+        "revision": "a000000000000000000000000000000000000001",
+        "manifests": [
+          "Cargo.toml"
+        ],
+        "unread": [],
+        "observations": 0,
+        "internal": 0,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "unexamined": 0
+      }
+    ],
+    "bindings": [],
+    "relationships": [],
+    "unresolved": [],
+    "ambiguous": [],
+    "unexamined": [],
+    "registry": []
+  }
+}

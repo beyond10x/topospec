@@ -1,0 +1,56 @@
+# TS005: the primitives system demo:kernel builds on demo:tool, a system outside the layer
+# scheme, and demo:tool builds on the composition system demo:studio. The layer matrix judges no
+# edge with an end outside the scheme, so TS004 finds nothing; reachability over the build edges
+# finds that the foundation demo:kernel depends on a consumer layer.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+  - id: demo:tool
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+  - id: demo:studio
+    kind: application
+    domain: systems
+    layer: composition
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Compose the work
+relationships:
+  - id: demo:kernel-builds-on-tool
+    type: build_depends_on
+    source: {kind: system, id: demo:kernel}
+    target: {kind: system, id: demo:tool}
+  - id: demo:tool-builds-on-studio
+    type: build_depends_on
+    source: {kind: system, id: demo:tool}
+    target: {kind: system, id: demo:studio}
+policies:
+  - id: demo:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: report
+    explanation: A system builds on its own layer or a lower one (design § 9.3).
+  - id: demo:foundation-independence
+    select: {source_layers: [semantics, primitives], edge_types: [build_depends_on]}
+    assert: {reachable_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: A foundation builds on no system of a higher layer, directly or through others.

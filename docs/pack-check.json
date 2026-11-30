@@ -1,0 +1,92 @@
+{
+  "format": "metaspec-pack-check/1",
+  "valid": true,
+  "pack": "topospec",
+  "title": "topospec",
+  "visibility": "public",
+  "level": "L3",
+  "counts": {
+    "blocks": 9,
+    "layers": 7,
+    "kpis": 19,
+    "planned_blocks": 0,
+    "document_classes": 2,
+    "documents": 2
+  },
+  "layers": [
+    {
+      "number": 0,
+      "name": "foundation",
+      "blocks": [
+        "shared"
+      ]
+    },
+    {
+      "number": 1,
+      "name": "governance",
+      "blocks": [
+        "policy"
+      ]
+    },
+    {
+      "number": 2,
+      "name": "model",
+      "blocks": [
+        "system"
+      ]
+    },
+    {
+      "number": 3,
+      "name": "boundary",
+      "blocks": [
+        "capability",
+        "contract"
+      ]
+    },
+    {
+      "number": 4,
+      "name": "composition",
+      "blocks": [
+        "ecosystem",
+        "relationship"
+      ]
+    },
+    {
+      "number": 5,
+      "name": "evidence",
+      "blocks": [
+        "observation"
+      ]
+    },
+    {
+      "number": 6,
+      "name": "evolution",
+      "blocks": [
+        "change"
+      ]
+    }
+  ],
+  "documents": [
+    {
+      "class": "ecosystem",
+      "shape": "parts-links/1",
+      "documents": 1
+    },
+    {
+      "class": "example",
+      "shape": "parts-links/1",
+      "documents": 1
+    }
+  ],
+  "tool": {
+    "run": [
+      "target/debug/topospec"
+    ],
+    "verbs": [
+      "check"
+    ],
+    "state": "found"
+  },
+  "errors": [],
+  "warnings": []
+}

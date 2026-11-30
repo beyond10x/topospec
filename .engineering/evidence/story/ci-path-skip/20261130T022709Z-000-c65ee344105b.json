@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T02:27:09Z",
+  "actor": "human:operator",
+  "artifact": "story:ci-path-skip",
+  "kind": "story",
+  "revision": 6,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fixed in a698ab6; tests in 401eb0e",
+    "review": "review-result:adversary-ci-path-skip",
+    "outcome": "fixed"
+  }
+}

@@ -1,0 +1,12 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.billing-types]
+path = "../billing-types"
+
+[dependencies.email-service]
+path = "../email-service"
+
+[dependencies.invoice-service]
+path = "../invoice-service"
+
+[package]
+name = "billing-system"

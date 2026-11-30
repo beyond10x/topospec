@@ -1,0 +1,28 @@
+domain: topospec.system
+
+entities:
+  - name: topospec.system.System
+    identity:
+      name: system_id
+      type: topospec.shared.SystemId
+    fields:
+      - name: purpose
+        type: String
+    lifecycle:
+      initial: Experimental
+      states: [Experimental]
+      terminal: [Experimental]
+
+  # The defect: a second entity named `topospec.system.System`. A name identifies one entity
+  # (design § 8: reject duplicate keys and ambiguous IDs).
+  - name: topospec.system.System
+    identity:
+      name: system_id
+      type: topospec.shared.SystemId
+    fields:
+      - name: owner
+        type: String
+    lifecycle:
+      initial: Experimental
+      states: [Experimental]
+      terminal: [Experimental]

@@ -1,0 +1,36 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+clap_complete = "4"
+rpassword = "7"
+
+[dependencies.clap]
+features = ["string"]
+workspace = true
+
+[dependencies.ess-cli-contract]
+workspace = true
+
+[dependencies.rustix]
+features = ["fs", "process"]
+version = "1"
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+
+[dev-dependencies.ess-compiler]
+workspace = true
+
+[dev-dependencies.ess-domain]
+workspace = true
+
+[dev-dependencies.ess-primitives]
+workspace = true
+
+[package]
+name = "ess-cli-project"

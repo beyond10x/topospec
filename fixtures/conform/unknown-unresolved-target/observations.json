@@ -1,0 +1,75 @@
+{
+  "schema": "topospec-observations/0.1",
+  "observations": [
+    {
+      "id": "cargo:demo:alpha/Cargo.toml/dependencies.gamma",
+      "subject": {
+        "kind": "system",
+        "id": "demo:alpha"
+      },
+      "assertion": {
+        "type": "build_depends_on",
+        "target": "demo:gamma",
+        "path": "Cargo.toml",
+        "locator": "dependencies.gamma",
+        "package": "alpha",
+        "dependency": "gamma",
+        "source": {
+          "git": "https://github.com/example-org/gamma",
+          "rev": "c000000000000000000000000000000000000001"
+        },
+        "conditions": []
+      },
+      "source": "https://github.com/example-org/alpha",
+      "revision": "a000000000000000000000000000000000000001",
+      "collector": "topospec-cargo@0.1.0",
+      "observed_at": "2026-11-30T12:00:05Z",
+      "confidence": "exact-manifest",
+      "attribution": "exact"
+    },
+    {
+      "id": "github:demo:alpha/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:alpha"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:alpha/repository",
+        "locator": "https://github.com/example-org/alpha",
+        "repository": "example-org/alpha",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/alpha",
+      "revision": "a000000000000000000000000000000000000001",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    },
+    {
+      "id": "github:demo:beta/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:beta"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:beta/repository",
+        "locator": "https://github.com/example-org/beta",
+        "repository": "example-org/beta",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/beta",
+      "revision": "b000000000000000000000000000000000000001",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    }
+  ]
+}

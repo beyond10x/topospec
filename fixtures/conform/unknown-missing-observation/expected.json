@@ -1,0 +1,37 @@
+{
+  "format": "topospec-check/1",
+  "ecosystem": "demo",
+  "verdict": "UNKNOWN",
+  "valid": true,
+  "revision": "sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1",
+  "counts": {
+    "TS003": 0,
+    "TS006": 0,
+    "TS017": 1
+  },
+  "violations": [],
+  "warnings": [
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "missing-observation",
+      "gate": false,
+      "subject": "demo:beta",
+      "message": "demo:beta has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
+      "entities": [
+        "demo:beta"
+      ],
+      "expected": "a coverage entry of demo:beta at its head, or a dependency observation of demo:beta",
+      "observed": "none",
+      "evidence": [],
+      "fingerprint": "sha256:8e88dc1099056ec65ab97efde720d57dd54997ba0608e23c0c138886f1eb1548"
+    }
+  ],
+  "not_run": [],
+  "kpis": {
+    "build_cycle_count": 0,
+    "duplicate_identity_count": 0,
+    "layer_violation_count": 0,
+    "unresolved_reference_count": 0
+  }
+}

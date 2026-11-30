@@ -1,0 +1,32 @@
+# TS003: two systems that build-depend on each other, alpha -> beta -> alpha. The example of the
+# pack's document class `example`: fixtures/pack/fail-TS003.topospec-graph.yaml is its projection,
+# and `topospec check` marks the cycle on its smallest link ID,
+# example:alpha->example:beta:build_depends_on (docs/metaspec-pack.md).
+schema: topospec/0.1
+ecosystem:
+  id: example
+  purpose: Show a build cycle as MetaSpec draws it
+systems:
+  - id: example:alpha
+    name: Alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: example:maintainers
+    purpose: Read the nouns
+  - id: example:beta
+    name: Beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: example:maintainers
+    purpose: Resolve the nouns
+relationships:
+  - id: example:alpha-builds-on-beta
+    type: build_depends_on
+    source: {kind: system, id: example:alpha}
+    target: {kind: system, id: example:beta}
+  - id: example:beta-builds-on-alpha
+    type: build_depends_on
+    source: {kind: system, id: example:beta}
+    target: {kind: system, id: example:alpha}

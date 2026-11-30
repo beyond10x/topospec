@@ -1,0 +1,25 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "sha": "598b81a82a598f693d2577c9cc01e2c21dd63087",
+      "type": "blob"
+    },
+    {
+      "path": "crates/cortex-docs/Cargo.toml",
+      "sha": "80443ad50457f47c65657ba954ee1ab890e267c3",
+      "type": "blob"
+    },
+    {
+      "path": "generated/cortex-model/Cargo.toml",
+      "sha": "79c5e6604dac7974583c86c20a6539be6cbfb2e4",
+      "type": "blob"
+    },
+    {
+      "path": "generated/spec-types/Cargo.toml",
+      "sha": "f0427825469bfaffa953c7b9e2fa8d5b7961d274",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

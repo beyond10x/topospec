@@ -1,0 +1,21 @@
+# TS-SCHEMA: the policy lets a selected system reach every layer. A system it reaches is either
+# outside the layer scheme, and not judged, or of an allowed layer, so the policy can never report
+# (docs/policy.md). The loader refuses it and the run exits 2.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+policies:
+  - id: demo:foundation-independence
+    select: {source_layers: [primitives], edge_types: [build_depends_on]}
+    assert: {reachable_layers: [semantics, primitives, execution, composition, experience]}
+    severity: error
+    mode: report
+    explanation: A foundation reaches anything.

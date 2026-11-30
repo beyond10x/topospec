@@ -1,0 +1,11 @@
+# A system ID holding `->`, which a MetaSpec link id cannot carry (design § 22 R9).
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha->beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns

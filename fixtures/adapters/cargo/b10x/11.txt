@@ -1,0 +1,161 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[workspace]
+exclude = ["generated/rust/billing", "generated/rust/gatepass", "generated/web/billing", "examples/billing-web"]
+members = ["crates/specify/ess-yaml", "crates/specify/ess-primitives", "crates/specify/ess-domain", "crates/specify/ess-compiler", "crates/specify/ess-composition", "crates/specify/ess-realization", "crates/specify/ess-transport", "crates/specify/ess-http", "crates/specify/ess-cli-contract", "crates/specify/ess-service-contract", "crates/generate/ess-gen", "crates/generate/ess-publisher", "crates/generate/ess-synth", "crates/generate/ess-openapi", "crates/generate/schema-contract", "crates/generate/ess-deployment", "crates/generate/ess-cli-project", "crates/generate/ess-entity-runtime", "crates/ui/ess-ui", "crates/ui/ess-ui-check", "crates/ui/ess-ui-docs", "crates/ui/ess-ui-react", "crates/ui/ess-ui-tui", "crates/ui/ess-ui-test", "crates/verify/ess-conformance", "crates/verify/ess-diff", "crates/infra/infra-domain", "crates/infra/infra-compiler", "crates/infra/infra-analyze", "crates/infra/infra-spec", "crates/infra/infra-project", "crates/infra/ess-kubernetes", "crates/edge/ess-cli", "crates/edge/ess-xtask", "examples/billing-realization", "examples/gatepass-realization"]
+
+[workspace.dependencies]
+anyhow = "1"
+ryu-js = "0.2.2"
+schemars = "0.8"
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+
+[workspace.dependencies.clap]
+features = ["derive"]
+version = "4"
+
+[workspace.dependencies.entity-core]
+git = "https://github.com/beyond10x/entity-runtime"
+tag = "0.28.0"
+
+[workspace.dependencies.ess-cli-contract]
+path = "crates/specify/ess-cli-contract"
+version = "0.99.22"
+
+[workspace.dependencies.ess-cli-project]
+path = "crates/generate/ess-cli-project"
+version = "0.99.22"
+
+[workspace.dependencies.ess-compiler]
+path = "crates/specify/ess-compiler"
+version = "0.99.22"
+
+[workspace.dependencies.ess-composition]
+path = "crates/specify/ess-composition"
+version = "0.99.22"
+
+[workspace.dependencies.ess-conformance]
+path = "crates/verify/ess-conformance"
+version = "0.99.22"
+
+[workspace.dependencies.ess-deployment]
+path = "crates/generate/ess-deployment"
+version = "0.99.22"
+
+[workspace.dependencies.ess-diff]
+path = "crates/verify/ess-diff"
+version = "0.99.22"
+
+[workspace.dependencies.ess-domain]
+path = "crates/specify/ess-domain"
+version = "0.99.22"
+
+[workspace.dependencies.ess-entity-runtime]
+path = "crates/generate/ess-entity-runtime"
+version = "0.99.22"
+
+[workspace.dependencies.ess-gen]
+path = "crates/generate/ess-gen"
+version = "0.99.22"
+
+[workspace.dependencies.ess-http]
+path = "crates/specify/ess-http"
+version = "0.99.22"
+
+[workspace.dependencies.ess-kubernetes]
+path = "crates/infra/ess-kubernetes"
+version = "0.99.22"
+
+[workspace.dependencies.ess-openapi]
+path = "crates/generate/ess-openapi"
+version = "0.99.22"
+
+[workspace.dependencies.ess-primitives]
+path = "crates/specify/ess-primitives"
+version = "0.99.22"
+
+[workspace.dependencies.ess-publisher]
+path = "crates/generate/ess-publisher"
+version = "0.99.22"
+
+[workspace.dependencies.ess-realization]
+path = "crates/specify/ess-realization"
+version = "0.99.22"
+
+[workspace.dependencies.ess-service-contract]
+path = "crates/specify/ess-service-contract"
+version = "0.99.22"
+
+[workspace.dependencies.ess-synth]
+path = "crates/generate/ess-synth"
+version = "0.99.22"
+
+[workspace.dependencies.ess-transport]
+path = "crates/specify/ess-transport"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui]
+path = "crates/ui/ess-ui"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui-check]
+path = "crates/ui/ess-ui-check"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui-docs]
+path = "crates/ui/ess-ui-docs"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui-react]
+path = "crates/ui/ess-ui-react"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui-test]
+path = "crates/ui/ess-ui-test"
+version = "0.99.22"
+
+[workspace.dependencies.ess-ui-tui]
+path = "crates/ui/ess-ui-tui"
+version = "0.99.22"
+
+[workspace.dependencies.ess-yaml]
+path = "crates/specify/ess-yaml"
+version = "0.99.22"
+
+[workspace.dependencies.infra-analyze]
+path = "crates/infra/infra-analyze"
+version = "0.99.22"
+
+[workspace.dependencies.infra-compiler]
+path = "crates/infra/infra-compiler"
+version = "0.99.22"
+
+[workspace.dependencies.infra-domain]
+path = "crates/infra/infra-domain"
+version = "0.99.22"
+
+[workspace.dependencies.infra-project]
+path = "crates/infra/infra-project"
+version = "0.99.22"
+
+[workspace.dependencies.infra-spec]
+path = "crates/infra/infra-spec"
+version = "0.99.22"
+
+[workspace.dependencies.pulldown-cmark]
+default-features = false
+features = ["html"]
+version = "0.13"
+
+[workspace.dependencies.schema-contract]
+path = "crates/generate/schema-contract"
+version = "0.99.22"
+
+[workspace.dependencies.semver]
+features = ["serde"]
+version = "1"
+
+[workspace.dependencies.serde]
+features = ["derive"]
+version = "1"

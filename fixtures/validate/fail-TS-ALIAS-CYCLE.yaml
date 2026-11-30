@@ -1,0 +1,16 @@
+# An alias chain that returns to its start: first -> second -> first.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+aliases:
+  - name: first
+    target: second
+  - name: second
+    target: first

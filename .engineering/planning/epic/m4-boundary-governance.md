@@ -8,7 +8,7 @@ relations:
 - serves: vision:topospec
 - depends_on: epic:m2-semantic-mvp
 - depends_on: epic:m3-observed-topology
-revision: 2
+revision: 4
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 2}
 ---
@@ -29,6 +29,10 @@ PASS_WITH_EXCEPTIONS. Serves objective 2 of `vision:topospec`.
   expected versus observed, evidence, severity; undeclared observed edges, missing required edges,
   unresolved targets and stale evidence reported apart.
 - Report-only conformance of the b10x fixture in CI, and a negative fixture CI must reject.
+- The check's versioned JSON answer, `topospec-check/1`, which the MetaSpec pack's tool section
+  reads (`epic:metaspec-pack`): the check reads the authored topology or a committed
+  `topospec-graph/1` projection of it (`--projection`, a stale one refused), and answers the KPIs of
+  the catalogue it can compute.
 
 ## Out of Scope
 

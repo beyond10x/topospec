@@ -1,0 +1,159 @@
+# Policies, TS003 to TS005 and `--strict`
+
+Policies (design [`design/topospec-v0.1.md`](design/topospec-v0.1.md) § 9.1 to § 9.3, § 12.2,
+§ 18.1) are part of a topology that loads and resolves as [`format.md`](format.md) describes, and
+judge its projections ([`graph.md`](graph.md)). Code: `crates/topospec-core/src/policy.rs`.
+Fixtures: [`../fixtures/policy/`](../fixtures/policy/) and the three reviewed policies of the b10x
+instance in [`../fixtures/b10x/policies/`](../fixtures/b10x/policies/).
+
+## A policy document
+
+```yaml
+policies:                                    # optional, in the ecosystem file
+  - id: demo:layer-matrix                    # required, an ID (one namespace, TS001)
+    select:                                  # required
+      edge_types: [build_depends_on]         # required, not empty, the edge types of § 7
+      source_layers: [primitives]            # optional; or source_layer: primitives
+    assert:                                  # required, exactly one predicate
+      target_layers: [semantics, primitives] # or a matrix, see below
+    severity: error                          # required, closed set: error
+    mode: report                             # required, closed set: report, enforce
+    explanation: Primitives build down.      # required, text
+policy_files:                                # optional, in the ecosystem file
+  - policies/layer-matrix.yaml
+```
+
+A policy file holds `schema` (the same value) and `policies`, nothing else. `policy_files` follows
+every rule of `system_files` in [`format.md`](format.md): relative paths of plain names under the
+ecosystem file's directory (`TS-FILE` otherwise), each name once across both lists, at most 1,024
+policy files, each file within 16 MiB and all files read within 64 MiB together
+(`TS-INPUT-SIZE`), and text that is not read from a file names none. A finding in a policy file
+has the path `$.policy_files[<name>]` in place of `$`. A malformed policy is `TS-SCHEMA`, and so is
+a policy that can never report (below); a policy ID declared twice, or also declared as another
+ID, is `TS001`, and one outside the ID characters is `TS-ID-CHARS`.
+
+The canonical form holds the policies sorted by ID, each list of edge types and layers sorted in
+declaration order of its closed set, each value once, and `source_layer` written as
+`source_layers` of one layer. A topology without policies has no `policies` key in its canonical
+form, so its digest is the one it had before policies were read.
+
+## Selection
+
+A policy judges the projection of its `edge_types` (§ 7): a capability or contract endpoint stands
+for the system that provides it, as in the build view (design § 22 R7 (2)), so an edge to a
+provider's contract is an edge to the provider. `source_layers` selects the systems the policy
+judges from: those whose `layer` is one of them, every system with a layer when absent. A system
+without a layer is outside the layer scheme (§ 6.3): it is never judged as a source or as a
+target, but a path may pass through it. Only the selected edge types make a path: a `realizes`
+edge followed by a `runtime_calls` edge is no build path (§ 7).
+
+## Predicates
+
+| predicate | code | finding |
+|---|---|---|
+| `graph: acyclic` | `TS003` | each cycle of the projection; takes no `source_layers` |
+| `target_layers` | `TS004` | each edge from a selected system to a system of a layer its row does not allow |
+| `reachable_layers` | `TS005` | each system of a layer outside the list that a selected system reaches |
+
+`target_layers` is a list of layers, allowed as targets for every selected source layer (§ 9.1),
+or a mapping from a layer to such a list, one row of the matrix of § 9.3 per source layer; a
+selected layer without a row is not judged. `reachable_layers` judges every system reachable by
+one or more edges, so a foundation that reaches a consumer through a system outside the layer
+scheme, which `target_layers` cannot judge, is found. All predicates are evaluated through the
+trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations` and `reachable`.
+
+`reachable` takes every selected system of a policy at once and builds the adjacency of the
+projection once for them. It returns one breadth-first tree per start: each node the start
+reaches by one or more edges, in byte order, with its parent, the node before it on a shortest
+path. `evaluate` reads the witness path of a `TS005` line from that tree, and only for a reached
+system that is a finding, so a policy that holds costs one breadth-first search per selected
+system and no path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
+5 s in the test profile, both over a chain of 999 edges and over 20,000 edges from each system to
+ones after it (`crates/topospec-core/tests/policy_adversary.rs`, `tests/policy.rs`).
+
+Each finding is one line, `<code> $.policies[<policy ID>]: <message>`, sorted by code, then
+policy ID, then message, each compared byte by byte as a value of its own, so `demo:p` comes
+before `demo:p-x`:
+
+```text
+TS003 $.policies[demo:lineage]: a cycle in the projection of supersedes: demo:engine, demo:kernel
+TS004 $.policies[demo:layer-matrix]: demo:kernel (primitives) depends on demo:engine (execution) in the projection of build_depends_on; primitives may depend on semantics, primitives
+TS005 $.policies[demo:foundation-independence]: demo:kernel (primitives) reaches demo:studio (composition) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives
+```
+
+A `TS005` line names one witness path: a shortest one, found breadth first with the targets of each
+node taken in byte order. The explanation is not printed; it is the reviewed reason of the policy.
+
+## `topospec validate` and `--strict`
+
+```console
+topospec validate --spec fixtures/b10x/ecosystem.yaml --strict
+```
+
+After the file loads and resolves, `topospec validate` runs the built-in `TS003` check of
+[`graph.md`](graph.md) and every policy, and prints their lines on stderr: the built-in `TS003`
+lines first, in the order of [`graph.md`](graph.md), then the policy findings in the order
+`evaluate` returns them, the order above. The lines are not sorted again as text; `topospec change
+validate` prints the lines of a post-state through the same function ([`change.md`](change.md)).
+It exits 1 when there is a built-in `TS003` cycle or an enforced finding: an `error` finding of a
+`mode: enforce` policy, or with `--strict` an `error` finding of any policy. Otherwise it exits 0:
+a finding of a `mode: report` policy is printed and does not fail the run (§ 12.2). With
+`--digest` it prints the digest either way, since the digest identifies the input, not its
+verdict (design § 22 R18 (10)). `--strict` is given at most once.
+
+| fixture | outcome with `--strict` |
+|---|---|
+| `pass-layers.yaml` | three policies over edges down and across the matrix; exit 0 |
+| `pass-realizes-then-runtime.yaml` | a foundation that realizes a protocol whose server calls a consumer; exit 0 |
+| `fail-TS004-upward.yaml` | a primitives system builds on an execution system's contract; exit 1 |
+| `fail-TS005-foundation.yaml` | a foundation reaches a composition system through a tool outside the scheme; exit 1 |
+| `fail-TS-SCHEMA-empty-source-layers.yaml` | `source_layers: []`; exit 2 |
+| `fail-TS-SCHEMA-empty-matrix.yaml` | `target_layers: {}`; exit 2 |
+| `fail-TS-SCHEMA-no-selected-row.yaml` | a matrix without a row for the selected layer; exit 2 |
+| `fail-TS-SCHEMA-every-target-layer.yaml` | `target_layers` lists every layer; exit 2 |
+| `fail-TS-SCHEMA-every-reachable-layer.yaml` | `reachable_layers` lists every layer; exit 2 |
+
+## A policy that can never report
+
+A policy whose declaration alone keeps it from ever reporting is refused when the file loads,
+`TS-SCHEMA` ([`format.md`](format.md)), and the run exits 2 before any policy is evaluated:
+
+| declaration | path | message |
+|---|---|---|
+| `source_layers: []`, no system selected | `select.source_layers` | `must not be empty` |
+| `target_layers: {}`, a matrix without a row | `assert.target_layers` | `must not be empty` |
+| a matrix without a row for any selected layer | `assert.target_layers` | `has no row for a selected layer (<layers>), so the policy can never report` |
+| `target_layers` that allows every layer to each selected layer: a list of all five, or a full row for each selected layer that has one | `assert.target_layers` | `allows every layer to each selected layer, so the policy can never report` |
+| `reachable_layers` of all five layers | `assert.reachable_layers` | `allows every layer to each selected layer, so the policy can never report` |
+
+An empty `edge_types` is refused the same way (`must not be empty`), and `graph: acyclic` with
+`source_layers` is refused as above. A policy that can report on some topology stays valid even
+when the topology it is in has no system to judge: `target_layers: []` and `reachable_layers: []`
+refuse every layered target, and a matrix row for a layer that is not selected is not judged
+but does not make the policy refused.
+
+## The b10x policies
+
+[`../fixtures/b10x/policies/`](../fixtures/b10x/policies/) holds the three reviewed boundary
+policies of the vertical slice (§ 18.1), each `mode: report` with its explanation:
+`b10x:acyclic-build` (TS003), `b10x:layer-matrix` (TS004, the matrix of § 9.3) and
+`b10x:foundation-independence` (TS005, semantics and primitives reach no higher layer). Each
+selects `build_depends_on` and `generated_from`: a system that compiles generated code builds on
+the generator's output. The b10x fixture meets all three.
+
+## In CI
+
+The `check` job of `.github/workflows/check.yml` runs `task topology:validate`, that is `topospec
+validate --strict --spec fixtures/b10x/ecosystem.yaml`, as its own step before the gate: an `error`
+finding of any b10x policy fails the job there (design § 22 R25). `task check` runs the same task,
+then `task topology:check`, before any of its tasks builds, as the forge does: the local gate
+refuses what the forge refuses, in the same step.
+
+[`../fixtures/negative/upward-build-edge/`](../fixtures/negative/upward-build-edge/) is the b10x
+fixture, byte for byte, with one relationship appended: `b10x:ess` (semantics) `build_depends_on`
+`b10x:slot` (execution). `topospec validate --strict` and `topospec check --strict` each exit 1
+on it with a TS004 finding of `b10x:layer-matrix`, and with three TS005 findings of
+`b10x:foundation-independence`, one for each foundation that reaches `b10x:slot` through the added
+edge: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
+(`crates/topospec-cli/tests/negative.rs`, which also holds that the fixture stays b10x plus that
+one edge).

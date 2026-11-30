@@ -1,0 +1,50 @@
+# The topology of pass-minimal.yaml with every list and every mapping in another order.
+relationships:
+  - target: {id: demo:beta, kind: system}
+    source: {id: demo:gamma, kind: system}
+    type: build_depends_on
+    id: demo:gamma-builds-on-beta
+  - type: realizes
+    target:
+      id: demo:alpha
+      kind: system
+    id: demo:beta-realizes-alpha
+    source:
+      kind: system
+      id: demo:beta
+systems:
+  - purpose: Check the nouns
+    owner: demo:maintainers
+    lifecycle: experimental
+    id: demo:gamma
+    domain: engineering
+    kind: tool
+  - bindings:
+      - locator: beta-core
+        kind: package
+        id: demo:beta/package
+      - kind: repository
+        id: demo:beta/repository
+        locator: https://example.org/demo/beta
+    owner: demo:maintainers
+    id: demo:beta
+    purpose: Read the nouns
+    layer: primitives
+    kind: library
+    lifecycle: experimental
+    domain: systems
+  - lifecycle: incubating
+    layer: semantics
+    domain: systems
+    id: demo:alpha
+    bindings:
+      - locator: https://example.org/demo/alpha
+        id: demo:alpha/repository
+        kind: repository
+    purpose: Define the nouns
+    kind: specification
+    owner: demo:maintainers
+ecosystem:
+  name: Demo
+  id: demo
+schema: topospec/0.1

@@ -1,0 +1,28 @@
+# The topology of fail-TS-CONSUMER-REFERENCE/change.yaml: Beta's documentation builds on the
+# artifact at Alpha's repository locator, a consumer reference to that locator (design § 11.2
+# Relocate: "verify redirects and consumer references"). Hypothetical systems.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+      - id: demo:alpha/repository
+        kind: repository
+        locator: https://example.org/demo/alpha
+  - id: demo:beta
+    kind: documentation
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Explain the nouns
+relationships:
+  - id: demo:docs-link
+    type: build_depends_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: artifact, id: https://example.org/demo/alpha}

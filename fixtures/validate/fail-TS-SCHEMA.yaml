@@ -1,0 +1,5 @@
+# A schema version this release does not read.
+schema: topospec/9.9
+ecosystem:
+  id: demo
+systems: []

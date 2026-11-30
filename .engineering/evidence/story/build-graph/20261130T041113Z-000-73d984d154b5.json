@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T04:11:13Z",
+  "actor": "human:operator",
+  "artifact": "story:build-graph",
+  "kind": "story",
+  "revision": 6,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 84c143e: fix/build-graph",
+    "review": "review-result:adversary-build-graph",
+    "outcome": "fixed"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T05:38:34Z",
+  "actor": "human:operator",
+  "artifact": "story:relocation-change",
+  "kind": "story",
+  "revision": 9,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 2fc4313: fix/relocation-change",
+    "review": "review-result:adversary-relocation-change",
+    "outcome": "fixed"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T03:39:29Z",
+  "actor": "human:operator",
+  "artifact": "story:spec-review-fixes",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "round-3 warnings fixed in the bodies; parallel approved",
+    "review": "review-result:pack-design-round-3",
+    "outcome": "fixed"
+  }
+}
