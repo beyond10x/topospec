@@ -14,6 +14,7 @@ mod load_adversary;
 mod load_speed;
 mod model;
 mod mutation_audit;
+mod mutation_audit_adversary;
 mod no_network;
 mod observe;
 mod observe_adversary;
