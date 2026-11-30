@@ -15,11 +15,66 @@ use crate::model::{
     SystemKind, Topology, canonical_order,
 };
 
+/// The largest input read, in bytes (16 MiB, design § 22 R11).
+pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
+
+/// The one finding for an input over [`MAX_INPUT_BYTES`].
+fn too_large() -> Vec<Diagnostic> {
+    vec![Diagnostic::new(
+        Code::InputSize,
+        "$",
+        format!("the input is over {MAX_INPUT_BYTES} bytes (16 MiB)"),
+    )]
+}
+
+/// Reads one declaration file from its bytes: over [`MAX_INPUT_BYTES`] is TS-INPUT-SIZE, bytes
+/// that are not UTF-8 are TS-YAML, and the rest is [`load_str`].
+pub fn load_bytes(bytes: &[u8]) -> Result<Topology, Vec<Diagnostic>> {
+    if bytes.len() > MAX_INPUT_BYTES {
+        return Err(too_large());
+    }
+    let text = std::str::from_utf8(bytes).map_err(|error| {
+        vec![Diagnostic::new(
+            Code::Yaml,
+            "$",
+            format!(
+                "the input is not UTF-8 (byte {} is not part of a character)",
+                error.valid_up_to()
+            ),
+        )]
+    })?;
+    load_str(text)
+}
+
 /// Reads one declaration file's text into a topology in canonical order, or the diagnostics that
-/// refuse it, sorted.
+/// refuse it, sorted. A UTF-8 byte order mark at the start is dropped.
 pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
+    if text.len() > MAX_INPUT_BYTES {
+        return Err(too_large());
+    }
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let node: Node = serde_yaml_ng::from_str(text)
         .map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
+    match crate::yaml_tag::first_tag(text) {
+        Ok(None) => {}
+        Ok(Some(tag)) => {
+            return Err(vec![Diagnostic::new(
+                Code::Yaml,
+                "$",
+                format!(
+                    "a YAML tag ({}) at line {} column {} is not part of the format",
+                    tag.tag, tag.line, tag.column
+                ),
+            )]);
+        }
+        Err(error) => {
+            return Err(vec![Diagnostic::new(
+                Code::Yaml,
+                "$",
+                format!("the tag check cannot read the text: {error}"),
+            )]);
+        }
+    }
 
     let mut diagnostics = Vec::new();
     duplicate_keys(&node, "$", &mut diagnostics);
@@ -43,7 +98,10 @@ pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
 enum Node {
     Null,
     Bool(bool),
-    Number(String),
+    /// An integer, in decimal.
+    Int(String),
+    /// A float, rendered so that it never reads as an integer (`1.0`, not `1`).
+    Float(String),
     Str(String),
     Seq(Vec<Node>),
     Map(Vec<(Node, Node)>),
@@ -55,7 +113,7 @@ impl Node {
         match self {
             Node::Null => "null".to_string(),
             Node::Bool(b) => b.to_string(),
-            Node::Number(n) => n.clone(),
+            Node::Int(n) | Node::Float(n) => n.clone(),
             Node::Str(s) => s.clone(),
             Node::Seq(_) => "a list".to_string(),
             Node::Map(_) => "a mapping".to_string(),
@@ -83,15 +141,23 @@ impl<'de> Visitor<'de> for NodeVisitor {
     }
 
     fn visit_i64<E: de::Error>(self, v: i64) -> Result<Node, E> {
-        Ok(Node::Number(v.to_string()))
+        Ok(Node::Int(v.to_string()))
     }
 
     fn visit_u64<E: de::Error>(self, v: u64) -> Result<Node, E> {
-        Ok(Node::Number(v.to_string()))
+        Ok(Node::Int(v.to_string()))
+    }
+
+    fn visit_i128<E: de::Error>(self, v: i128) -> Result<Node, E> {
+        Ok(Node::Int(v.to_string()))
+    }
+
+    fn visit_u128<E: de::Error>(self, v: u128) -> Result<Node, E> {
+        Ok(Node::Int(v.to_string()))
     }
 
     fn visit_f64<E: de::Error>(self, v: f64) -> Result<Node, E> {
-        Ok(Node::Number(v.to_string()))
+        Ok(Node::Float(format!("{v:?}")))
     }
 
     fn visit_str<E: de::Error>(self, v: &str) -> Result<Node, E> {

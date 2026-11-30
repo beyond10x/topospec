@@ -137,3 +137,57 @@ fn an_unreadable_spec_exits_2() {
     assert_eq!(output.status.code(), Some(2), "{stderr}");
     assert!(stderr.contains("cannot read"), "{stderr}");
 }
+
+/// Design § 22 R11: a file over 16 MiB is refused with TS-INPUT-SIZE and exit 2. The file is
+/// built here, not committed (the core test `each_generated_code_names_a_test_that_exists`).
+#[test]
+fn an_input_over_16_mib_is_ts_input_size() {
+    let path = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("over-16-mib.yaml");
+    let mut text = std::fs::read_to_string(fixtures().join("pass-minimal.yaml")).expect("reads");
+    text.push('#');
+    text.push_str(&"x".repeat(16 * 1024 * 1024 + 1 - text.len()));
+    std::fs::write(&path, &text).expect("writes");
+    let output = topospec(&["validate", "--spec", path.to_str().unwrap()]);
+    std::fs::remove_file(&path).expect("removes");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert_eq!(
+        stderr,
+        "TS-INPUT-SIZE $: the input is over 16777216 bytes (16 MiB)\n"
+    );
+}
+
+/// Design § 12.2: findings that cannot be written are an operational failure, exit 4, not a
+/// panic.
+#[test]
+fn findings_that_cannot_be_written_exit_4() {
+    let spec = fixtures().join("fail-TS002.yaml");
+    let full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .expect("/dev/full opens");
+    let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
+        .args(["validate", "--spec", spec.to_str().unwrap()])
+        .stderr(std::process::Stdio::from(full))
+        .output()
+        .expect("run topospec");
+    assert_eq!(output.status.code(), Some(4));
+}
+
+/// The digest half of the same rule: stdout refuses the write, the command says so and exits 4.
+#[test]
+fn a_digest_that_cannot_be_written_exits_4() {
+    let spec = fixtures().join("pass-minimal.yaml");
+    let full = std::fs::OpenOptions::new()
+        .write(true)
+        .open("/dev/full")
+        .expect("/dev/full opens");
+    let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
+        .args(["validate", "--spec", spec.to_str().unwrap(), "--digest"])
+        .stdout(std::process::Stdio::from(full))
+        .output()
+        .expect("run topospec");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(4), "{stderr}");
+    assert!(stderr.contains("cannot write"), "{stderr}");
+}

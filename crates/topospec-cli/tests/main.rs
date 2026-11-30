@@ -7,6 +7,7 @@ mod conform;
 mod graph;
 mod layout;
 mod load;
+mod load_adversary;
 mod model;
 mod negative;
 mod observe;

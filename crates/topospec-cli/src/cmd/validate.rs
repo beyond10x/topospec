@@ -1,17 +1,40 @@
 //! `topospec validate --spec <file> [--digest]`: loads, normalizes and resolves one declaration
 //! file (`docs/format.md`). Exit 0 when it is valid, printing its digest with `--digest`; exit 2
-//! with one `<code> <path>: <message>` line per finding on stderr, sorted.
+//! with one `<code> <path>: <message>` line per finding on stderr, sorted; exit 4 when the
+//! output cannot be written (design § 12.2).
 
+use std::fs::File;
+use std::io::{self, Read, Write};
 use std::process::ExitCode;
 
-use topospec_core::load::load_str;
+use topospec_core::load::{MAX_INPUT_BYTES, load_bytes};
 use topospec_core::resolve::resolve;
 
 const USAGE: &str = "usage: topospec validate --spec <file> [--digest]";
 
+/// Writes `text` to stderr; a failed write is exit 4, else `code`.
+fn to_stderr(text: &str, code: u8) -> ExitCode {
+    let mut stderr = io::stderr().lock();
+    match stderr
+        .write_all(text.as_bytes())
+        .and_then(|()| stderr.flush())
+    {
+        Ok(()) => ExitCode::from(code),
+        Err(_) => ExitCode::from(4),
+    }
+}
+
 fn usage(problem: &str) -> ExitCode {
-    eprintln!("topospec validate: {problem}\n{USAGE}");
-    ExitCode::from(2)
+    to_stderr(&format!("topospec validate: {problem}\n{USAGE}\n"), 2)
+}
+
+/// The file's bytes, at most one byte past the limit, so an oversized file is never read whole.
+fn read_bounded(path: &str) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(MAX_INPUT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 pub fn run(args: &[String]) -> ExitCode {
@@ -33,25 +56,35 @@ pub fn run(args: &[String]) -> ExitCode {
         return usage("--spec is required");
     };
 
-    let text = match std::fs::read_to_string(spec) {
-        Ok(text) => text,
+    let bytes = match read_bounded(spec) {
+        Ok(bytes) => bytes,
         Err(error) => {
-            eprintln!("topospec validate: cannot read {spec}: {error}");
-            return ExitCode::from(2);
+            return to_stderr(
+                &format!("topospec validate: cannot read {spec}: {error}\n"),
+                2,
+            );
         }
     };
-    match load_str(&text).and_then(|topology| resolve(&topology)) {
-        Ok(resolved) => {
-            if digest {
-                println!("{}", resolved.topology.digest());
+    match load_bytes(&bytes).and_then(|topology| resolve(&topology)) {
+        Ok(resolved) if digest => {
+            let mut stdout = io::stdout().lock();
+            let written =
+                writeln!(stdout, "{}", resolved.topology.digest()).and_then(|()| stdout.flush());
+            match written {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(error) => {
+                    to_stderr(
+                        &format!("topospec validate: cannot write the digest: {error}\n"),
+                        4,
+                    );
+                    ExitCode::from(4)
+                }
             }
-            ExitCode::SUCCESS
         }
+        Ok(_) => ExitCode::SUCCESS,
         Err(diagnostics) => {
-            for diagnostic in diagnostics {
-                eprintln!("{diagnostic}");
-            }
-            ExitCode::from(2)
+            let text: String = diagnostics.iter().map(|d| format!("{d}\n")).collect();
+            to_stderr(&text, 2)
         }
     }
 }

@@ -217,14 +217,50 @@ fn an_id_holding_a_link_separator_is_ts_id_chars() {
         assert_eq!(
             refused(&tail),
             [
-                format!(
-                    "TS-ID-CHARS $.aliases[a{bad}b].name: ID `a{bad}b` holds `{bad}`; an ID must not hold `->`, `#` or `?`"
-                ),
-                format!(
-                    "TS-ID-CHARS $.relationships[demo:r].target.id: ID `{id}` holds `{bad}`; an ID must not hold `->`, `#` or `?`"
-                ),
+                format!("TS-ID-CHARS $.aliases[a{bad}b].name: ID `a{bad}b` {ID_RULE}"),
+                format!("TS-ID-CHARS $.relationships[demo:r].target.id: ID `{id}` {ID_RULE}"),
             ]
         );
+    }
+}
+
+/// The message of TS-ID-CHARS after the quoted ID (design § 22 R11).
+const ID_RULE: &str =
+    "is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`";
+
+/// One allowed character set, ASCII only (design § 22 R11): a line break, a space, a
+/// Unicode-normalization twin and a leading punctuation mark or slash are all TS-ID-CHARS; a `/`
+/// inside an ID is allowed, as in the design's `b10x:substrate/confined-execution` (§ 6.2, § 8).
+#[test]
+fn an_id_outside_the_id_characters_is_ts_id_chars() {
+    for (yaml, shown) in [
+        ("'demo:x y'", "demo:x y"),
+        ("'demo:x '", "demo:x "),
+        ("\"demo:x\\ny\"", "demo:x\\ny"),
+        ("\"demo:x\\ty\"", "demo:x\\ty"),
+        ("d\u{e9}mo:x", "d\u{e9}mo:x"),
+        ("de\u{301}mo:x", "de\u{301}mo:x"),
+        ("'/demo'", "/demo"),
+        ("'-demo:x'", "-demo:x"),
+        ("'.demo'", ".demo"),
+        ("'demo:x\u{ff1a}y'", "demo:x\u{ff1a}y"),
+    ] {
+        assert_eq!(
+            refused(&edge_to("authority", "").replace("id: ''", &format!("id: {yaml}"))),
+            [format!(
+                "TS-ID-CHARS $.relationships[demo:r].target.id: ID `{shown}` {ID_RULE}"
+            )],
+            "{yaml}"
+        );
+    }
+    for good in [
+        "A",
+        "9",
+        "a.b_c:d-e",
+        "Demo:X9",
+        "b10x:substrate/confined-execution",
+    ] {
+        run(&edge_to("authority", good)).unwrap_or_else(|d| panic!("{good}: {d:?}"));
     }
 }
 

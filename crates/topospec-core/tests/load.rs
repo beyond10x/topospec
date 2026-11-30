@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
-use topospec_core::load::load_str;
+use topospec_core::load::{MAX_INPUT_BYTES, load_bytes, load_str};
 use topospec_core::model::{Code, Diagnostic};
 
 fn fixtures() -> PathBuf {
@@ -244,6 +244,8 @@ fn diagnostics_come_out_sorted() {
 }
 
 /// Every code the crate can emit has its `fail-<code>.yaml`, and every `fail-*.yaml` names a code.
+/// A code in `GENERATED` has no committed file: its input is too large to commit, and the test
+/// named beside it builds that input instead.
 #[test]
 fn every_code_has_a_fail_fixture_and_every_fail_fixture_a_code() {
     let mut names: Vec<String> = std::fs::read_dir(fixtures())
@@ -251,7 +253,10 @@ fn every_code_has_a_fail_fixture_and_every_fail_fixture_a_code() {
         .map(|e| e.expect("entry").file_name().to_string_lossy().into_owned())
         .collect();
     names.sort();
-    for code in Code::ALL {
+    for code in Code::ALL
+        .iter()
+        .filter(|c| !GENERATED.iter().any(|(g, _)| g == *c))
+    {
         let name = format!("fail-{code}.yaml");
         assert!(names.contains(&name), "no fixture {name}");
     }
@@ -271,6 +276,121 @@ fn every_code_has_a_fail_fixture_and_every_fail_fixture_a_code() {
             );
         }
     }
+}
+
+/// The codes whose failing input is built by a test rather than committed, each with that test
+/// (in this file, or in the CLI's `tests/load.rs` for the command-line half).
+const GENERATED: &[(Code, &str)] = &[(Code::InputSize, "an_input_over_16_mib_is_ts_input_size")];
+
+#[test]
+fn each_generated_code_names_a_test_that_exists() {
+    let source = include_str!("load.rs");
+    for (code, test) in GENERATED {
+        assert!(
+            source.contains(&format!("fn {test}()")),
+            "{code}: no test {test} builds its input"
+        );
+        assert!(
+            !fixtures().join(format!("fail-{code}.yaml")).exists(),
+            "{code} is both generated and committed"
+        );
+    }
+}
+
+/// Design § 22 R11: an input over 16 MiB is refused before it is parsed.
+#[test]
+fn an_input_over_16_mib_is_ts_input_size() {
+    assert_eq!(MAX_INPUT_BYTES, 16 * 1024 * 1024);
+    let base = document("", "");
+    let mut at_limit = base.clone();
+    at_limit.push('#');
+    at_limit.push_str(&"x".repeat(MAX_INPUT_BYTES - at_limit.len()));
+    assert_eq!(at_limit.len(), MAX_INPUT_BYTES);
+    assert_eq!(
+        load_str(&at_limit).expect("16 MiB loads").digest(),
+        load_str(&base).expect("loads").digest()
+    );
+    let over = format!("{at_limit}x");
+    let expected = [format!(
+        "TS-INPUT-SIZE $: the input is over {MAX_INPUT_BYTES} bytes (16 MiB)"
+    )];
+    assert_eq!(refused(&over), expected);
+    let lines: Vec<String> = load_bytes(over.as_bytes())
+        .expect_err("refused")
+        .iter()
+        .map(Diagnostic::to_string)
+        .collect();
+    assert_eq!(lines, expected);
+}
+
+/// docs/format.md: "Each finding is one line". Control characters in a path or a message are
+/// escaped when a finding is rendered.
+#[test]
+fn a_rendered_finding_is_always_one_line() {
+    let finding = Diagnostic::new(Code::Schema, "$.a\nb", "x\r\u{2028}y\t\u{0}z\u{85}");
+    assert_eq!(
+        finding.to_string(),
+        "TS-SCHEMA $.a\\nb: x\\r\\u{2028}y\\t\\u{0}z\\u{85}"
+    );
+}
+
+#[test]
+fn bytes_that_are_not_utf_8_are_ts_yaml() {
+    let mut bytes = document("", "").into_bytes();
+    bytes.extend_from_slice(b"# \xff\n");
+    let lines: Vec<String> = load_bytes(&bytes)
+        .expect_err("refused")
+        .iter()
+        .map(Diagnostic::to_string)
+        .collect();
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(
+        lines[0].starts_with("TS-YAML $: the input is not UTF-8"),
+        "{lines:?}"
+    );
+}
+
+#[test]
+fn a_byte_order_mark_is_stripped_from_bytes_too() {
+    let plain = load_str(&document("", "")).expect("loads");
+    let marked = load_bytes(format!("\u{feff}{}", document("", "")).as_bytes()).expect("loads");
+    assert_eq!(plain.digest(), marked.digest());
+}
+
+/// Any explicit tag is TS-YAML, a core `!!` tag as much as a local `!` one.
+#[test]
+fn every_tag_is_ts_yaml() {
+    for tagged in [
+        "!!str demo:alpha",
+        "!!binary ZGVtbw==",
+        "!local demo:alpha",
+        "! demo:alpha",
+    ] {
+        let text = document("", "").replace("id: demo:alpha", &format!("id: {tagged}"));
+        let lines = refused(&text);
+        assert!(
+            lines.len() == 1 && lines[0].starts_with("TS-YAML $: "),
+            "{tagged}: {lines:?}"
+        );
+    }
+    let text = document("    bindings: !!seq []\n", "");
+    assert!(refused(&text)[0].starts_with("TS-YAML $: "));
+}
+
+/// The core holds no `unsafe` code: its crate root forbids it, and its manifest names no crate
+/// that exists to wrap a C library (the tag pass reads a safe-Rust parser).
+#[test]
+fn the_core_forbids_unsafe_code() {
+    let lib = include_str!("../src/lib.rs");
+    assert!(
+        lib.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]"),
+        "src/lib.rs does not forbid unsafe code"
+    );
+    let manifest = include_str!("../Cargo.toml");
+    assert!(
+        !manifest.contains("unsafe-libyaml"),
+        "topospec-core depends on unsafe-libyaml"
+    );
 }
 
 /// The systems of a three-system topology, each with its mapping keys in the order given by
