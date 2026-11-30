@@ -24,7 +24,7 @@ scope:
   path: crates/topospec-core/tests/resolve.rs
 - confidence: cited
   path: fixtures/validate
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":3}}}
 ---
@@ -55,6 +55,7 @@ ambiguity and cycles. § 12.2 exit codes: 0 pass, 1 enforced violation, 2 invali
   | `TS002` | unresolved required reference |
   | `TS-ALIAS-AMBIGUOUS` | an alias naming two systems |
   | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
+  | `TS-ID-CHARS` | an ID holding `->`, `#` or `?`, which MetaSpec link ids cannot carry (design § 22 R9) |
 
 - Canonical form and its SHA-256 digest (`--digest` prints it); diagnostics sorted canonically.
   The test `reordered_input_same_digest` in `crates/topospec-core/tests/load.rs` holds that
