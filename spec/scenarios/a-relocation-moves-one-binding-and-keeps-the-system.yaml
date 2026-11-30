@@ -1,0 +1,114 @@
+# An authored scenario (design § 11.2 Relocate, § 17, § 22 R18): a relocation moves one binding
+# to a new locator and keeps the system's ID, its state and its fields. It is refused, unchanged,
+# when it names another system than the binding's, which answers before a stale locator where
+# both hold, and when the binding is no longer at the locator it moves it from (a stale base).
+type: ess-scenario/1
+domain: topospec.change
+scenario: a-relocation-moves-one-binding-and-keeps-the-system
+summary: >-
+  A binding of one system is relocated; a relocation naming another system with a stale locator
+  is refused as another system's, a stale one as stale, and the system is unchanged throughout.
+
+arrange:
+  - instance: alpha
+    entity: topospec.system.System
+  - instance: home
+    entity: topospec.system.Binding
+
+timeline:
+  - at: 2026-11-30T11:00:00Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:alpha
+      kind: runtime
+      purpose: Realize the nouns
+      owner: demo:maintainers
+      domain: infrastructure
+      layer: execution
+      name: Alpha
+      owns: [the nouns]
+      excludes: []
+      roles: []
+      domains: []
+      criticality: strategic
+      brand: alpha
+    outcome: introduced
+    capture: {instance: alpha, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T11:00:01Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:beta
+      kind: library
+      purpose: Read the nouns
+      owner: demo:maintainers
+      domain: systems
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+    outcome: introduced
+
+  - at: 2026-11-30T11:00:02Z
+    command: topospec.system.BindSystem
+    input:
+      binding_id: demo:alpha/repository
+      system_id: {$instance: alpha}
+      kind: repository
+      locator: https://example.org/demo/alpha
+    outcome: bound
+    capture: {instance: home, event: topospec.system.SystemBound, field: binding_id}
+
+  - at: 2026-11-30T11:00:03Z
+    command: topospec.change.RelocateSystem
+    input:
+      system_id: demo:beta
+      binding_id: {$instance: home}
+      from: https://example.org/demo/elsewhere
+      to: https://example.org/other/alpha
+      base_revision: sha256:0000
+    outcome: binding-of-another-system
+
+  - at: 2026-11-30T11:00:04Z
+    command: topospec.change.RelocateSystem
+    input:
+      system_id: {$instance: alpha}
+      binding_id: {$instance: home}
+      from: https://example.org/demo/elsewhere
+      to: https://example.org/other/alpha
+      base_revision: sha256:0000
+    outcome: stale-base
+
+  - at: 2026-11-30T11:00:05Z
+    command: topospec.change.RelocateSystem
+    input:
+      system_id: {$instance: alpha}
+      binding_id: {$instance: home}
+      from: https://example.org/demo/alpha
+      to: https://example.org/other/alpha
+      base_revision: sha256:0000
+    outcome: relocated
+
+assert:
+  - view: topospec.system.BindingById
+    contains:
+      binding_id: {$instance: home}
+      system_id: {$instance: alpha}
+      kind: repository
+      locator: https://example.org/other/alpha
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: alpha}
+      state: Experimental
+      kind: runtime
+      purpose: Realize the nouns
+      owner: demo:maintainers
+      domain: infrastructure
+      layer: execution
+      name: Alpha
+      owns: [the nouns]
+      excludes: []
+      roles: []
+      domains: []
+      criticality: strategic
+      brand: alpha

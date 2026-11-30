@@ -1058,6 +1058,48 @@ fn each_placeholder_lifecycle_names_the_ess_story_that_removes_it() {
     }
 }
 
+/// Design § 11.2 Relocate and § 22 R14 (12), R18: `ess specify inspect` resolves the command
+/// `RelocateSystem` in block `change`; it takes the system, the binding, the locator it moves from
+/// and to and the base revision, sets only the binding's locator, and refuses a binding of another
+/// system and a stale locator with their own errors.
+#[test]
+fn relocate_system_changes_a_binding_and_nothing_else() {
+    let ir = inspect("topospec.change.RelocateSystem");
+    let input = names(&ir["commands"]["input"]);
+    let expected: BTreeSet<String> = ["system_id", "binding_id", "from", "to", "base_revision"]
+        .iter()
+        .map(|f| f.to_string())
+        .collect();
+    assert_eq!(input, expected);
+    let relocated = outcome(&ir, "relocated");
+    assert_eq!(relocated["subject"]["effect"], "updates", "{relocated}");
+    assert_eq!(
+        relocated["subject"]["entity"], "topospec.system.Binding",
+        "{relocated}"
+    );
+    assert_eq!(
+        set_targets(&relocated),
+        BTreeSet::from(["locator".to_string()]),
+        "a relocation sets the locator and nothing else"
+    );
+    for (name, error) in [
+        ("stale-base", "topospec.change.StaleBase"),
+        (
+            "binding-of-another-system",
+            "topospec.change.BindingOfAnotherSystem",
+        ),
+    ] {
+        let refused = outcome(&ir, name);
+        assert_eq!(refused["error"], error, "{refused}");
+    }
+    let view = inspect("topospec.system.BindingById");
+    assert_eq!(
+        names(&view["views"]["fields"]),
+        field_names("topospec.system.Binding"),
+        "BindingById publishes the identity and every field of a binding"
+    );
+}
+
 /// Run one `ess` command in `spec/`, returning its exit status and its standard output.
 fn ess(args: &[&str]) -> (std::process::ExitStatus, String, String) {
     let output = Command::new("ess")
@@ -1157,6 +1199,15 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
     required.push("topospec.system/authored/a-retired-system-id-is-not-reintroduced".to_string());
     required.push(
         "topospec.system/authored/a-system-is-revised-in-every-state-but-retired".to_string(),
+    );
+    for outcome in ["bound", "identity-taken", "unknown-system"] {
+        required.push(format!("topospec.system.BindSystem/outcome/{outcome}"));
+    }
+    for outcome in ["relocated", "stale-base", "binding-of-another-system"] {
+        required.push(format!("topospec.change.RelocateSystem/outcome/{outcome}"));
+    }
+    required.push(
+        "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system".to_string(),
     );
     let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
     assert!(

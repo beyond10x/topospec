@@ -17,6 +17,7 @@ use std::path::Path;
 
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
+use crate::change::{Change, Operation, Relocation};
 use crate::model::{
     Alias, Binding, BindingKind, Capability, Code, Contract, ContractKind, Diagnostic, Ecosystem,
     EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
@@ -25,7 +26,7 @@ use crate::model::{
 use crate::policy::{
     GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
 };
-use crate::resolve::{Resolved, resolve};
+use crate::resolve::{Resolved, is_id, resolve};
 
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -1257,6 +1258,101 @@ impl Reader {
             kind: kind?,
             id: id?,
         })
+    }
+
+    /// An ID field: a non-empty string in the character set of R11 (TS-ID-CHARS).
+    fn required_id(&mut self, fields: &Fields<'_>, key: &str) -> Option<String> {
+        let id = self.required(fields, key)?;
+        if !is_id(&id) {
+            self.diagnostics.push(Diagnostic::new(
+                Code::IdChars,
+                fields.at(key),
+                format!(
+                    "ID `{id}` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`"
+                ),
+            ));
+            return None;
+        }
+        Some(id)
+    }
+
+    /// A change file (`docs/change.md`): its schema and one change.
+    fn change_file(&mut self, node: &Node) -> Option<Change> {
+        let top = self.fields(node, "$", &["schema", "change"])?;
+        self.schema(&top)?;
+        let Some(node) = top.get("change") else {
+            self.report("$.change", "required field is missing");
+            return None;
+        };
+        let f = self.fields(
+            node,
+            "$.change",
+            &["id", "base_revision", "actor", "operations"],
+        )?;
+        let id = self.required_id(&f, "id");
+        let base_revision = self.required(&f, "base_revision");
+        let actor = self.required(&f, "actor");
+        let items = self.list(&f, "operations", true);
+        if items.is_empty() && matches!(f.get("operations"), Some(Node::Seq(_))) {
+            self.report(f.at("operations"), "must not be empty");
+        }
+        let operations: Vec<Option<Operation>> = items
+            .into_iter()
+            .map(|(path, item)| self.operation(item, &path))
+            .collect();
+        let operations: Option<Vec<Operation>> = operations.into_iter().collect();
+        Some(Change {
+            id: id?,
+            base_revision: base_revision?,
+            actor: actor?,
+            operations: operations?,
+        })
+    }
+
+    /// One operation of a change; `relocate` is the one this release reads.
+    fn operation(&mut self, node: &Node, path: &str) -> Option<Operation> {
+        let f = self.fields(node, path, &["op", "system", "from", "to"])?;
+        let op = self.required(&f, "op")?;
+        if op != "relocate" {
+            self.report(
+                f.at("op"),
+                format!("`{op}` is not one of: relocate (the other operations of § 11.2 are not read yet)"),
+            );
+            return None;
+        }
+        let system = self.required_id(&f, "system");
+        let from = self.required(&f, "from");
+        let to = self.required(&f, "to");
+        let (system, from, to) = (system?, from?, to?);
+        if from == to {
+            self.report(
+                f.at("to"),
+                "`to` is the locator `from` names; a relocation moves a binding",
+            );
+            return None;
+        }
+        Some(Operation::Relocate(Relocation { system, from, to }))
+    }
+}
+
+/// Reads a change file's text (`docs/change.md`), or the diagnostics that refuse it, sorted.
+pub(crate) fn change_str(text: &str) -> Result<Change, Vec<Diagnostic>> {
+    change_node(&parse_str(text)?)
+}
+
+/// Reads a change file from disk under the bound of every file (TS-INPUT-SIZE; TS-FILE when it
+/// cannot be read).
+pub(crate) fn change_file(path: &Path) -> Result<Change, Vec<Diagnostic>> {
+    let bytes =
+        read_bounded(path, MAX_INPUT_BYTES).map_err(|error| vec![cannot_read("$", &error)])?;
+    change_node(&parse_bytes(&bytes)?)
+}
+
+fn change_node(node: &Node) -> Result<Change, Vec<Diagnostic>> {
+    let mut reader = Reader::default();
+    match reader.change_file(node) {
+        Some(change) if reader.diagnostics.is_empty() => Ok(change),
+        _ => Err(canonical_order(reader.diagnostics)),
     }
 }
 

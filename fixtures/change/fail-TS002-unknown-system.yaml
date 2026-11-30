@@ -1,0 +1,12 @@
+# A relocation, at the current base revision of fixtures/b10x/ecosystem.yaml, of a system the
+# b10x topology does not declare: the reference does not resolve (TS002).
+schema: topospec/0.1
+change:
+  id: b10x:relocate-unknown-example
+  base_revision: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  actor: b10x:maintainers
+  operations:
+    - op: relocate
+      system: b10x:not-declared
+      from: https://github.com/beyond10x/not-declared
+      to: https://github.com/weft-systems/not-declared
