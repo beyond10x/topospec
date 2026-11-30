@@ -1,0 +1,57 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-agent/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-bin/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-client/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-cloudspec/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-impl/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-platform/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "product/cloud/crates/weft-testkit/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "tests/fixtures/generated-probe/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "tests/fixtures/generated-probe/crates/weft-probe-api/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "tests/fixtures/generated-probe/crates/weft-probe-types/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "tools/budget-fixture/Cargo.toml",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

@@ -1,0 +1,9 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+serde_norway = "=0.9.42"
+
+[dependencies.serde]
+workspace = true
+
+[package]
+name = "ess-yaml"

@@ -1,0 +1,76 @@
+# Invented: one workspace (app) whose manifests declare every kind of dependency the Cargo
+# adapter tells apart; a repository with no root manifest (lib) and three package bindings into
+# it; a repository bound to two systems (pair); a system whose repository is not on GitHub.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:app
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Depend on everything
+    bindings:
+      - id: demo:app/repository
+        kind: repository
+        locator: https://github.com/example-org/app
+  - id: demo:lib
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Be depended on
+    bindings:
+      - id: demo:lib/repository
+        kind: repository
+        locator: https://github.com/example-org/lib
+      - id: demo:lib/package/lib-core
+        kind: package
+        locator: https://github.com/example-org/lib/blob/4444444444444444444444444444444444444444/crates/lib-core/Cargo.toml
+      - id: demo:lib/package/lib-gone
+        kind: package
+        locator: https://github.com/example-org/lib/blob/4444444444444444444444444444444444444444/crates/lib-gone/Cargo.toml
+      - id: demo:lib/package/lib-misnamed
+        kind: package
+        locator: https://github.com/example-org/lib/blob/4444444444444444444444444444444444444444/crates/lib-core/Cargo.toml
+  - id: demo:pair-a
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Share a repository
+    bindings:
+      - id: demo:pair-a/repository
+        kind: repository
+        locator: https://github.com/example-org/pair
+  - id: demo:pair-b
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Share a repository
+    bindings:
+      - id: demo:pair-b/repository
+        kind: repository
+        locator: https://github.com/example-org/pair
+  - id: demo:elsewhere
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Live off GitHub
+    bindings:
+      - id: demo:elsewhere/repository
+        kind: repository
+        locator: https://git.example.org/example-org/elsewhere
+relationships:
+  - id: demo:app-build-depends-on-lib
+    type: build_depends_on
+    source: {kind: system, id: demo:app}
+    target: {kind: system, id: demo:lib}
+  - id: demo:app-test-depends-on-pair-a
+    type: test_depends_on
+    source: {kind: system, id: demo:app}
+    target: {kind: system, id: demo:pair-a}

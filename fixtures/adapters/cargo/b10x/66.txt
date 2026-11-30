@@ -1,0 +1,33 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.base64]
+workspace = true
+
+[dependencies.chrono]
+workspace = true
+
+[dependencies.hex]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.sha2]
+workspace = true
+
+[dependencies.thiserror]
+workspace = true
+
+[dependencies.time]
+workspace = true
+
+[dependencies.ulid]
+workspace = true
+
+[dev-dependencies.serde_urlencoded]
+workspace = true
+
+[package]
+name = "b10x-substrate-wire"

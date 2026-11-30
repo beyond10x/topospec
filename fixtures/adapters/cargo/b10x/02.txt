@@ -1,0 +1,3 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[workspace]
+members = ["crates/*"]

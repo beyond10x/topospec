@@ -32,7 +32,9 @@ fn replay(name: &str) -> Replay {
 }
 
 fn repository(assertion: &Assertion) -> &RepositoryAssertion {
-    let Assertion::Repository(repository) = assertion;
+    let Assertion::Repository(repository) = assertion else {
+        panic!("not a repository assertion: {assertion:?}");
+    };
     repository
 }
 

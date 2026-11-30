@@ -1,0 +1,225 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/edge/ess-cli/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/edge/ess-cli/tests/fixtures/adversary-browser-target/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/edge/ess-cli/tests/fixtures/browser-target/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/edge/ess-xtask/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-cli-project/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-deployment/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-entity-runtime/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-gen/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-openapi/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-publisher/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/ess-synth/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/generate/schema-contract/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/ess-kubernetes/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/infra-analyze/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/infra-compiler/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/infra-domain/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/infra-project/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/infra/infra-spec/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-cli-contract/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-compiler/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-composition/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-composition/tests/fixtures/two-components/expected/rust-client/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-domain/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-http/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-primitives/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-realization/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-service-contract/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-transport/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/specify/ess-yaml/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui-check/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui-docs/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui-react/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui-test/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui-tui/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/ui/ess-ui/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/verify/ess-conformance/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/verify/ess-diff/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "examples/billing-realization/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "examples/billing-web/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "examples/gatepass-realization/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "fuzz/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "fuzz/engine/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/billing/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/billing/crates/billing-system/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/billing/crates/billing-types/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/billing/crates/email-service/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/billing/crates/invoice-service/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/gatepass/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/gatepass/crates/gatepass-server/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/gatepass/crates/gatepass-system/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/gatepass/crates/gatepass-types/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/rust/gatepass/crates/pass-service/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/web/billing/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/web/billing/crates/billing-web/Cargo.toml",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

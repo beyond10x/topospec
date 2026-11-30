@@ -268,10 +268,11 @@ impl Live {
             let body = if response.body.is_empty() {
                 None
             } else {
-                let json = matches!(response.body.first(), Some(b'{' | b'['));
+                let kept = trim(&response.body);
+                let json = matches!(kept.first(), Some(b'{' | b'['));
                 let name = format!("{:02}.{}", index + 1, if json { "json" } else { "txt" });
                 let path = dir.join(&name);
-                std::fs::write(&path, trim(&response.body))
+                std::fs::write(&path, kept)
                     .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
                 Some(name)
             };

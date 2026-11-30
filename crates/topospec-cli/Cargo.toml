@@ -18,6 +18,9 @@ topospec-core.workspace = true
 topospec-adapters.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+serde_yaml_ng.workspace = true
+
 [[test]]
 name = "main"
 path = "tests/main.rs"

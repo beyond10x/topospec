@@ -218,7 +218,9 @@ fn the_b10x_observations_hold_one_per_repository_binding_at_a_commit() {
         .observations()
         .iter()
         .map(|o| {
-            let Assertion::Repository(a) = &o.assertion;
+            let Assertion::Repository(a) = &o.assertion else {
+                panic!("{}: not a repository assertion", o.id);
+            };
             assert_eq!(o.subject.kind, EndpointKind::System, "{}", o.id);
             assert!(is_commit(&o.revision), "{}: {}", o.id, o.revision);
             assert_eq!(a.visibility, Visibility::Public, "{}", o.id);

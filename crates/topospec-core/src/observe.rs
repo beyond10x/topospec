@@ -60,6 +60,48 @@ pub enum Assertion {
     /// A repository binding exists on its host with these settings; the observation's revision
     /// is the head commit of its default branch.
     Repository(RepositoryAssertion),
+    /// A manifest of the subject declares a dependency that builds with it (§ 7, § 10.3).
+    BuildDependsOn(DependencyAssertion),
+    /// A manifest of the subject declares a dependency that its tests build with (§ 7).
+    TestDependsOn(DependencyAssertion),
+}
+
+/// One dependency declared in a manifest, attributed to the system `target` (§ 10.2, § 10.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DependencyAssertion {
+    /// The ID of the system the dependency is attributed to.
+    pub target: String,
+    /// The manifest that declares it, relative to the repository root.
+    pub path: String,
+    /// Where in the manifest, as a key path: `dependencies.serde`.
+    pub locator: String,
+    /// The package whose manifest declares it.
+    pub package: String,
+    /// The name of the package depended on.
+    pub dependency: String,
+    pub source: DependencySource,
+    /// The feature and target conditions it is declared under; empty when it always applies.
+    pub conditions: Vec<String>,
+}
+
+/// Where a dependency is read from: a Git repository at a reference, a path, or a registry.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DependencySource {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub git: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rev: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// A registry other than the default one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registry: Option<String>,
 }
 
 /// The hosting facts of one repository binding (§ 10.2: inventory, default branch, archive state).
@@ -247,12 +289,29 @@ fn check(path: &str, observation: &Observation) -> Result<(), Refusal> {
             format!("{:?} is not an ID", observation.subject.id),
         );
     }
-    let Assertion::Repository(repository) = &observation.assertion;
-    if !is_id(&repository.binding) {
-        return refuse(
-            "assertion.binding",
-            format!("{:?} is not an ID", repository.binding),
-        );
+    match &observation.assertion {
+        Assertion::Repository(repository) => {
+            if !is_id(&repository.binding) {
+                return refuse(
+                    "assertion.binding",
+                    format!("{:?} is not an ID", repository.binding),
+                );
+            }
+        }
+        Assertion::BuildDependsOn(dependency) | Assertion::TestDependsOn(dependency) => {
+            if !is_id(&dependency.target) {
+                return refuse(
+                    "assertion.target",
+                    format!("{:?} is not an ID", dependency.target),
+                );
+            }
+            if dependency.path.is_empty() || dependency.locator.is_empty() {
+                return refuse(
+                    "assertion",
+                    "a dependency names its manifest path and locator".to_string(),
+                );
+            }
+        }
     }
     if observation.source.is_empty() {
         return refuse("source", "is empty".to_string());

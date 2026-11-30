@@ -1,0 +1,30 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.entity-core]
+workspace = true
+
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
+
+[dependencies.ess-service-contract]
+workspace = true
+
+[dependencies.ess-synth]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.sha2]
+workspace = true
+
+[dev-dependencies.ess-yaml]
+workspace = true
+
+[package]
+name = "ess-entity-runtime"

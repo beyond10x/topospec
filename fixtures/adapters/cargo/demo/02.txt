@@ -1,0 +1,7 @@
+[workspace]
+members = ["crates/*"]
+exclude = ["crates/skip"]
+
+[workspace.dependencies]
+shared = { git = "https://github.com/example-org/lib", tag = "v1", package = "lib-shared" }
+serde = "1"

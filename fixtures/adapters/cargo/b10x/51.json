@@ -1,0 +1,93 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/b10x-substrate-cli/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/b10x-substrate-conformance/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/b10x-substrate-sdk/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-contract-check/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-daemon/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-exec-gate/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-executor/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-guarded/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-host/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-host/tests/fixtures/cargo-test-c/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-host/tests/fixtures/cargo-test/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-host/tests/fixtures/cargo-test/vendor/seatbelt-fixture-dep/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-kubernetes-client/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-kubernetes/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-mcp/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-store/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/substrate-wire/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "spec/generated/cli/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "vendor/axum-0.8.9/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "vendor/gix-pack-0.74.2/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "xtask/Cargo.toml",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

@@ -1,0 +1,17 @@
+# Invented: a repository whose one package has a build script that writes a marker file beside
+# it when it runs (build.rs). Discovery reads the manifest and never runs the script.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:tool
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Carry a build script
+    bindings:
+      - id: demo:tool/repository
+        kind: repository
+        locator: https://github.com/example-org/tool

@@ -1,0 +1,24 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+sha2 = "0.11"
+
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-yaml]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dev-dependencies.ess-primitives]
+workspace = true
+
+[package]
+name = "ess-realization"

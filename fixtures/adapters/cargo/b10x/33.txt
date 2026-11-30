@@ -1,0 +1,12 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-synth]
+workspace = true
+
+[package]
+name = "ess-service-contract"

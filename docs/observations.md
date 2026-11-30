@@ -41,7 +41,9 @@ repository reads the file yet (R22).
 - `id`: the observation's ID, `<adapter>:<binding ID>`; the ID grammar of `docs/format.md`.
   Unique in the file; observations are sorted by it.
 - `subject`: the entity observed, an endpoint reference (§ 22 R10 item 1).
-- `assertion`: what is asserted, typed by `type` (§ 22 R10 item 7). Version 0.1 has one type:
+- `assertion`: what is asserted, typed by `type` (§ 22 R10 item 7). Version 0.1 has three
+  types: `build_depends_on` and `test_depends_on`, a dependency a manifest declares, are the
+  Cargo adapter's ([`cargo-evidence.md`](cargo-evidence.md), which also gives their IDs), and:
   - `repository`: the repository binding `binding`, declared with `locator`, exists on its host
     as `repository` (`<owner>/<name>` as the host names it now), with that `visibility`
     (`public`, `private`, `internal`), archive state and default branch. A `repository` that

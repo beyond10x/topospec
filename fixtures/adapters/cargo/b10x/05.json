@@ -1,0 +1,21 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/cortex-docs/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/cortex-model/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "generated/spec-types/Cargo.toml",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

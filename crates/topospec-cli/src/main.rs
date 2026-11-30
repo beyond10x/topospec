@@ -9,6 +9,7 @@ mod cmd {
     pub mod change;
     pub mod check;
     pub mod discover;
+    pub mod discover_cargo;
     pub mod graph;
     pub mod validate;
 }

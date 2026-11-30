@@ -1,0 +1,16 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+serde_json = "1"
+serde_norway = "0.9"
+sha2 = "0.11"
+
+[dependencies.agenticspec-render]
+git = "https://github.com/beyond10x/agenticspec"
+rev = "d34ea91cbaf444d113b8884a705ac9a1ada8d7df"
+
+[dependencies.serde]
+features = ["derive"]
+version = "1"
+
+[package]
+name = "cloudspec"

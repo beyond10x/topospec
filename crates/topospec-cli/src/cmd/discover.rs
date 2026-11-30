@@ -3,7 +3,8 @@
 //! GitHub and writes the observations (`docs/observations.md`). `--replay` answers every request
 //! from a recording and makes no network request; `--record` writes the responses of a live run
 //! as such a recording. `--api` replaces the API's base URL; `--timeout` bounds each live request
-//! (default `REQUEST_TIMEOUT`, at most `MAX_TIMEOUT_SECS`).
+//! (default `REQUEST_TIMEOUT`, at most `MAX_TIMEOUT_SECS`). `--adapter cargo` is run by
+//! `discover_cargo`.
 //!
 //! Exit codes (design § 12.2): 0 written; 2 invalid arguments, spec or recording; 4 the adapter
 //! failed (a rate limit, no or an unexpected response, a request over its timeout) or the output
@@ -15,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Duration;
 
+use topospec_adapters::cargo;
 use topospec_adapters::clock;
 use topospec_adapters::github::{self, ADAPTER, API};
 use topospec_adapters::http::{Live, REQUEST_TIMEOUT, Replay};
@@ -54,7 +56,7 @@ fn api_base(value: &str) -> Result<&str, String> {
 }
 
 /// `--timeout`'s value: whole seconds, 1 to [`MAX_TIMEOUT_SECS`].
-fn timeout(value: &str) -> Result<Duration, String> {
+pub(super) fn timeout(value: &str) -> Result<Duration, String> {
     match value.parse::<u64>() {
         Ok(seconds) if (1..=MAX_TIMEOUT_SECS).contains(&seconds) => {
             Ok(Duration::from_secs(seconds))
@@ -66,7 +68,7 @@ fn timeout(value: &str) -> Result<Duration, String> {
 }
 
 /// Writes `text` to stderr; a failed write is exit 4, else `code`.
-fn to_stderr(text: &str, code: u8) -> ExitCode {
+pub(super) fn to_stderr(text: &str, code: u8) -> ExitCode {
     let mut stderr = io::stderr().lock();
     match stderr
         .write_all(text.as_bytes())
@@ -82,7 +84,7 @@ fn usage(problem: &str) -> ExitCode {
 }
 
 /// The value after `flag`, once.
-fn take<'a>(
+pub(super) fn take<'a>(
     slot: &mut Option<&'a str>,
     flag: &str,
     value: Option<&'a String>,
@@ -100,6 +102,12 @@ fn take<'a>(
 }
 
 pub fn run(args: &[String]) -> ExitCode {
+    if args
+        .windows(2)
+        .any(|pair| pair[0] == "--adapter" && pair[1] == cargo::ADAPTER)
+    {
+        return super::discover_cargo::run(args);
+    }
     let mut adapter = None;
     let mut spec = None;
     let mut output = None;
@@ -125,7 +133,12 @@ pub fn run(args: &[String]) -> ExitCode {
     }
     match adapter {
         Some(ADAPTER) => {}
-        Some(other) => return usage(&format!("unknown adapter {other:?}; known: {ADAPTER}")),
+        Some(other) => {
+            return usage(&format!(
+                "unknown adapter {other:?}; known: {ADAPTER}, {}",
+                cargo::ADAPTER
+            ));
+        }
         None => return usage("--adapter is required"),
     }
     let Some(spec) = spec else {
@@ -207,7 +220,7 @@ pub fn run(args: &[String]) -> ExitCode {
 
 /// Writes `text` to a temporary file beside `path` and renames it to `path`, so a failed write
 /// leaves a previous file at `path` as it was; the temporary file is removed on failure.
-fn write_replacing(path: &Path, text: &str) -> io::Result<()> {
+pub(super) fn write_replacing(path: &Path, text: &str) -> io::Result<()> {
     let name = path
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
