@@ -14,6 +14,7 @@ mod load;
 mod load_adversary;
 mod model;
 mod negative;
+mod negative_adversary;
 mod observe;
 mod observe_adversary;
 mod policy;

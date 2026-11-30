@@ -120,7 +120,7 @@ fn task_cmds(taskfile: &Yaml, name: &str) -> Vec<String> {
 }
 
 /// Every command task `name` runs, the tasks it calls expanded, as one text.
-fn task_text(taskfile: &Yaml, name: &str, depth: usize) -> String {
+pub(crate) fn task_text(taskfile: &Yaml, name: &str, depth: usize) -> String {
     assert!(depth < 16, "task {name}: tasks call each other in a loop");
     let mut out = String::new();
     for cmd in task_cmds(taskfile, name) {
@@ -134,7 +134,7 @@ fn task_text(taskfile: &Yaml, name: &str, depth: usize) -> String {
 }
 
 /// The tasks a workflow step runs with `task <name>...` on a line of its `run:`.
-fn step_tasks(step: &str) -> Vec<String> {
+pub(crate) fn step_tasks(step: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in step.lines() {
         let line = line.trim_start();
