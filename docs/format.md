@@ -59,9 +59,9 @@ relationships:                       # optional
   `spec/2-model/system.yaml`.
 - An alias's `target` is a system ID or another alias.
 - Endpoint kinds `system`, `capability` and `contract` must name a declared entity of that kind
-  (a `system` endpoint may name an alias). `component` names nothing yet: this version declares no
-  components. `authority`, `infrastructure` and `artifact` belong to other specifications and are
-  not resolved.
+  (a `system` endpoint may name an alias). `component` names nothing yet: the model declares
+  `Component` (`spec/2-model/system.yaml`), but this version reads no components. `authority`,
+  `infrastructure` and `artifact` belong to other specifications and are not resolved.
 - `owner` and `domain` are references to things this version does not declare; they are not
   resolved.
 - A relationship's `status` says whether the edge is intended yet: a `proposed` edge does not
@@ -72,6 +72,23 @@ relationships:                       # optional
   URL of its `Cargo.toml` at a pinned commit:
   `https://github.com/<owner>/<repository>/blob/<commit>/<path>/Cargo.toml` (design § 22 R12).
   `topospec validate` does not check that the locator exists.
+
+## Model fields this version does not read
+
+The ESS model in `spec/` holds more than `topospec/0.1` reads (design § 22 R14). The loader
+refuses each of these as an unknown field until a story makes it read them:
+
+| model | fields not read |
+|---|---|
+| `System` | `owns`, `excludes`, `roles`, `domains`, `criticality`, `brand` (`name` is read) |
+| `Component` | the entity (`component_id`, `system_id`) |
+| `Relationship` | `optional`, `scope`, `conditions`, `environment`, `version_constraint` |
+| `Contract` | `visibility`, `version_scheme`, `compatibility_policy` |
+| `Ecosystem` | `policy_refs` (`schema_version` is the file's `schema`, and `aliases` are read at the top of the file) |
+| `Policy`, `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+
+The ID character set of the model (the newtype `Id`, its alphabet and invariants) is the one
+`TS-ID-CHARS` checks.
 
 ## System files
 

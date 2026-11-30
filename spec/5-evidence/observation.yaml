@@ -35,9 +35,29 @@ entities:
       - name: collector
         type: String
         summary: The collector and its version, such as `cargo-adapter@0.1.0` (§ 10.3).
+      # The fields § 10.2 and § 10.3 add to the minimum of § 6.1 (§ 22 R14). Evaluating them
+      # (freshness, TS017) is the conformance check's, not this specification's.
+      - name: observed_at
+        type: Timestamp
+        summary: When the evidence was read (§ 10.3); freshness is computed from it (TS017).
+      - name: confidence
+        type: String
+        summary: How sure the collector is, such as `exact-manifest` (§ 10.3).
+      - name: attribution
+        type: topospec.shared.Attribution
+        summary: >-
+          Whether the observation is attributable to its subject or ambiguous, as one repository
+          bound to several systems is (§ 6.6).
+      - name: artifact_digest
+        type: Optional<String>
+        summary: The hash of the artifact the evidence was read from, where there is one (§ 10.2).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]
