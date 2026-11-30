@@ -416,7 +416,7 @@
         "verdict": "killed"
       }
     ],
-    "spec_digest": "7eea7bfd80d3b64c39612b2c84330e99efd85c7c407bddbf0b425546478af8cf",
+    "spec_digest": "898af941667eae0a9471914841ac571f2757010fbeb3d1d47ebe0a983cff18ac",
     "specification": "topospec v1",
     "unmutated_sites": [
       {
@@ -775,5 +775,5 @@
       }
     ]
   },
-  "sources_digest": "sha256:4451623432a0aecd3bd1591e4cd49f17a7fa8b9191fc84f0a405cd857d89a897"
+  "sources_digest": "sha256:34a8711e17aac8a7aa2d37aa2696a304c3bff33d43c4b10a458336fe087bbfca"
 }

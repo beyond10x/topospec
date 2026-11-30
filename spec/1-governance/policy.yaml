@@ -165,7 +165,7 @@ entities:
     naming:
       summary: >-
         An approval (§ 9.4, § 11.4, § 14, § 22 R31): an owner approves an exception, or the
-        transitions or the other operations of a change, at a topology revision, at a time.
+        transitions or the other operations of a change, as written (by its digest), at a time.
     identity:
       name: approval_id
       type: topospec.shared.ApprovalId
@@ -178,8 +178,9 @@ entities:
       - name: revision
         type: String
         summary: >-
-          The topology revision approved: an exception's `created_revision`, a change's
-          `base_revision`.
+          The digest of the subject approved: SHA-256 of the canonical JSON of the exception or
+          the change without its approvals, as `topospec approval digest` prints it (§ 22 R31
+          (11)), so editing the subject takes its approvals away.
       - name: approved_at
         type: Timestamp
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
