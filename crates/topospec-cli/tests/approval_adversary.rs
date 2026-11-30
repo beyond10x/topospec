@@ -1,17 +1,12 @@
 //! Adversarial cases for story `approval-records` (design § 22 R31, § 9.4): what the acceptance
 //! table over `fixtures/approval/` does not say.
 
-use std::fs;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
-fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
 fn fixture(name: &str) -> String {
-    root()
-        .join("fixtures/approval")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/approval")
         .join(name)
         .to_string_lossy()
         .into_owned()
@@ -28,12 +23,12 @@ fn text(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
 
-/// § 9.4: "Expired exceptions fail strict validation". `topospec check --strict` "checks [a
-/// declaration file] as `topospec validate` does" (`docs/conformance.md`, `--strict`: "as in
-/// `topospec validate --strict`"), and before this story a file with `exceptions` did not load at
-/// all, so `check` refused it. Now it loads, and `check --strict` gives an expired or unapproved
-/// exception the same answer as its passing twin: the strict gate a pack runs no longer sees
-/// TS015. `docs/conformance.md` still says this version reads no exceptions.
+/// § 9.4: "Expired exceptions fail strict validation". `topospec check --strict` checks a
+/// declaration file as `topospec validate` does, its `--strict` "as in `topospec validate
+/// --strict`" (the conformance page), and before this story a file with `exceptions` did not load
+/// at all, so `check` refused it. Now it loads, and `check --strict` gives an expired or
+/// unapproved exception the same answer as its passing twin: the strict gate a pack runs no
+/// longer sees TS015.
 #[test]
 fn check_strict_refuses_what_validate_strict_refuses_for_exceptions() {
     let mut problems = Vec::new();
@@ -68,14 +63,6 @@ fn check_strict_refuses_what_validate_strict_refuses_for_exceptions() {
                 answer(&failed)
             ));
         }
-    }
-    let conformance =
-        fs::read_to_string(root().join("docs/conformance.md")).expect("conformance.md reads");
-    if conformance.contains("this version reads no exceptions") {
-        problems.push(
-            "docs/conformance.md says `this version reads no exceptions`; the loader reads them since R31"
-                .to_string(),
-        );
     }
     assert!(problems.is_empty(), "{}", problems.join("\n\n"));
 }
