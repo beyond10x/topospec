@@ -1,8 +1,8 @@
 //! Tests of the list of planning and prose paths a pull request may change without the build.
 //!
 //! `ci/prose-only.sh` reads changed paths on stdin and exits 0 only when every one matches a
-//! pattern of `ci/prose-paths.txt`; the `check` workflow runs it first and skips every later step
-//! on a prose-only pull request.
+//! pattern of `ci/prose-paths.txt`; the `check` workflow runs it first and, on a prose-only pull
+//! request, skips every step that installs or runs the build and runs the files and plan checks.
 
 use std::io::Write;
 use std::path::PathBuf;
@@ -108,37 +108,79 @@ fn steps_of(text: &str) -> Vec<String> {
     blocks
 }
 
-/// The skip condition every step after the path check carries.
+/// The skip condition every step that builds or tests carries.
 const SKIP: &str = "if: steps.paths.outputs.prose_only != 'true'";
 
-/// The steps among `steps` that do not carry [`SKIP`] at the start of an `if:`.
+/// Whether `step` carries [`SKIP`]: an `if:` that is the condition itself, or the condition
+/// joined to others with `&&` only. Any `||` could run the step on a prose-only pull request.
+fn carries_skip(step: &str) -> bool {
+    let condition = SKIP.strip_prefix("if:").expect("SKIP is an if:").trim();
+    step.lines().any(|line| {
+        line.trim_start().strip_prefix("if:").is_some_and(|expr| {
+            !expr.contains("||") && expr.split("&&").any(|part| part.trim() == condition)
+        })
+    })
+}
+
+/// The steps among `steps` that do not carry [`SKIP`].
 fn unskipped(steps: &[String]) -> Vec<&String> {
-    steps
-        .iter()
-        .filter(|s| !s.lines().any(|l| l.trim_start().starts_with(SKIP)))
+    steps.iter().filter(|s| !carries_skip(s)).collect()
+}
+
+/// What in a step's text says it installs or runs the Rust build: a step that names one of these
+/// must carry [`SKIP`], and a skipped job's log must not show one.
+const BUILD_WORDS: [&str; 6] = [
+    "cargo",
+    "rustup",
+    "rustc",
+    "rust-cache",
+    "nextest",
+    "task check",
+];
+
+/// The words of [`BUILD_WORDS`] that `text` names, in any case.
+fn build_words(text: &str) -> Vec<&'static str> {
+    let text = text.to_lowercase();
+    BUILD_WORDS
+        .into_iter()
+        .filter(|w| text.contains(w))
         .collect()
 }
 
 #[test]
 fn the_step_parser_finds_a_step_without_the_skip_condition() {
     let text = format!(
-        "jobs:\n  check:\n    steps:\n      - uses: a\n\n      - name: b\n        {SKIP} && x\n        run: |\n          b\n      - name: c\n        if: steps.other.outputs.y != 'true'\n        run: c\n  other:\n    steps:\n      - run: d\n"
+        "jobs:\n  check:\n    steps:\n      - uses: a\n\n      - name: b\n        {SKIP} && x\n        run: |\n          b\n      - name: c\n        if: steps.other.outputs.y != 'true'\n        run: c\n      - name: d\n        if: x && !({SKIP_CONDITION} && y)\n  other:\n    steps:\n      - run: d\n",
+        SKIP_CONDITION = SKIP.strip_prefix("if: ").expect("if:")
     );
     let steps = steps_of(&text);
-    assert_eq!(steps.len(), 3, "{steps:?}");
-    assert_eq!(unskipped(&steps[1..]), vec![&steps[2]]);
+    assert_eq!(steps.len(), 4, "{steps:?}");
+    assert_eq!(unskipped(&steps[1..]), vec![&steps[2], &steps[3]]);
 }
 
 #[test]
-fn the_check_job_runs_prose_only_first_and_skips_every_later_step() {
+fn a_build_word_is_found_in_any_case() {
+    assert_eq!(
+        build_words("env:\n  CARGO_TERM_COLOR: always\n"),
+        vec!["cargo"]
+    );
+    assert_eq!(
+        build_words("run: rustup toolchain install x; rustc --version"),
+        vec!["rustup", "rustc"]
+    );
+    assert_eq!(build_words("run: task files plan"), Vec::<&str>::new());
+}
+
+#[test]
+fn the_check_job_runs_prose_only_first_and_skips_every_build_step() {
     let text = std::fs::read_to_string(repo_root().join(".github/workflows/check.yml"))
         .expect("read .github/workflows/check.yml");
     let steps = steps_of(&text);
     let before_steps = text.split_once("\n    steps:\n").expect("steps:").0;
-    assert!(
-        !before_steps.to_lowercase().contains("cargo")
-            && !steps[0].to_lowercase().contains("cargo"),
-        "a workflow or job setting before the path check names cargo; a skipped job's log shows it"
+    assert_eq!(
+        build_words(before_steps),
+        Vec::<&str>::new(),
+        "a workflow or job setting names the build; a skipped job's log shows it"
     );
     assert!(
         steps[0].contains("uses: actions/checkout@") && steps[0].contains("fetch-depth: 2"),
@@ -150,19 +192,29 @@ fn the_check_job_runs_prose_only_first_and_skips_every_later_step() {
         paths.contains("id: paths") && paths.contains("sh ci/prose-only.sh"),
         "the second step must be the path check: {paths}"
     );
-    assert!(
-        !paths.to_lowercase().contains("cargo"),
-        "the path check names cargo: {paths}"
-    );
     let later = &steps[2..];
     assert!(
-        later.iter().any(|s| s.contains("run: task check")),
-        "the gate step is not after the path check"
+        later
+            .iter()
+            .any(|s| s.contains("run: task check") && carries_skip(s)),
+        "the gate step is not after the path check or does not carry `{SKIP}`"
     );
-    assert_eq!(
-        unskipped(later),
-        Vec::<&String>::new(),
-        "steps after the path check without `{SKIP}`"
+    assert!(
+        later
+            .iter()
+            .any(|s| s.contains("run: task files plan") && !carries_skip(s)),
+        "no step runs the files and plan checks on a prose-only pull request"
+    );
+    let unskipped_builds: Vec<(&String, Vec<&str>)> = steps[..2]
+        .iter()
+        .chain(unskipped(later))
+        .map(|s| (s, build_words(s)))
+        .filter(|(_, words)| !words.is_empty())
+        .collect();
+    assert!(
+        unskipped_builds.is_empty(),
+        "steps a prose-only pull request runs that name the build (carry `{SKIP}`): \
+         {unskipped_builds:?}"
     );
 }
 
