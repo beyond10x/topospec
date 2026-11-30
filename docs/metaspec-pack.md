@@ -33,9 +33,12 @@ Neither command runs the tool of the pack; `metaspec render` does, once the pack
 
 ## Run it over topospec
 
-From the root of this repository, which is the pack directory:
+From the root of this repository, which is the pack directory. Build the CLI first (through the build
+pool, where one is used): `pack check` looks for the tool's `run` path, `target/debug/topospec`,
+and on a checkout that has not built it the record says the tool is `not_found`.
 
 ```console
+cargo build -p topospec-cli
 metaspec pack check --manifest ci/pack-manifest.yaml --pack .
 metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json > docs/pack-check.json
 metaspec docs build --manifest ci/pack-manifest.yaml --pack . --out target/metaspec-docs
@@ -124,17 +127,24 @@ finding on the link `example:alpha->example:beta:build_depends_on`.
 | key of `verbs.check` | value | why |
 |---|---|---|
 | `args` | `[check, --format, json, --projection]` | MetaSpec appends the document's path; `--projection` checks the projection's source, found beside it (R23 (7)) |
-| `exit` | `[0, 1, 3]` | PASS, FAIL and UNKNOWN come with an answer; exit 2 does not, and MetaSpec reports the run as failed with the text at `error` |
+| `exit` | `[0, 1, 3]` | PASS, FAIL and UNKNOWN come with an answer; exit 2 does not, and MetaSpec 0.2.0 reads `error` first and reports the check as refused, with the text at `error` |
 | `error` | `/error` | the answer of exit 2, `{"error": …}` |
 | `valid`, `counts`, `kpis` | `/valid`, `/counts`, `/kpis` | as the answer names them |
 | `findings` | `/violations` with `gate` from the entry, `/warnings` with `gate: false` | `rule`, `message` and `subject` from the finding; a `subject` that holds `->` is a link (`link_when_contains`), any other a part |
-| `not_run` | `/not_run` | TS006 and TS017 without observations, each a finding about the document that does not gate |
+| `not_run` | `at: /not_run`, `message` (below) | TS006 and TS017 without observations, each a finding about the document that does not gate |
 | `ignore` | `[format, ecosystem, verdict, revision]` | the members MetaSpec has no use for; any other unread member would be an `unread_member` finding |
 | `classes` | `example`: `[check, --format, json, --spec, fixtures/pack/src/fail-TS003.yaml, --projection]` | below |
 
 MetaSpec 0.2.0 has no UNKNOWN outcome (the MetaSpec owner's answer 3): an UNKNOWN answer is
 valid, with its gaps as warnings (`gate: false`) and the rules that did not run in `not_run`. The
 b10x projection is checked without observations, so it is UNKNOWN with TS006 and TS017 not run.
+
+The page of such a document reads "Valid." and, from MetaSpec alone, never says UNKNOWN. The only
+text of the page that can say what the answer is, is the finding of each rule not run, so the
+manifest sets `not_run.message` to a text that says this finding concerns the whole document and
+is not drawn, and that the check's verdict (PASS, FAIL or UNKNOWN, UNKNOWN meaning incomplete
+evidence) is the answer's `verdict` member, shown this way until MetaSpec has an UNKNOWN outcome
+(answer 3). A Rust test holds the manifest to setting it (R24 (4)).
 
 ## The class `example`
 
@@ -155,3 +165,7 @@ cycle links are `example:alpha->example:beta:build_depends_on` and
 it, and `fixtures/pack/src/` is neither, so the adapter's entry for the class `example` names the
 source with `--spec`. Such an entry is per class, so the class holds one example; a Rust test
 fails when it holds another before the check can find each example's own source (R24 (2)).
+
+A second example document in the class is checked against the same source, so its projection does
+not match that source. `topospec check` refuses it with the stale-projection text (a digest that
+differs), when the real cause is a wrong source for that document.
