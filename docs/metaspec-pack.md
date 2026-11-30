@@ -12,7 +12,7 @@ design § 22 R13, R17 and R19.
 
 topospec's own gate does not run MetaSpec. A Rust test (`crates/topospec-core/tests/pack_manifest.rs`)
 holds the manifest's `documents` section to the rules below, and the recorded check
-[`pack-check.json`](pack-check.json) to a valid pack.
+[`pack-check.json`](pack-check.json) to a valid pack that counts what the pack holds now.
 
 ## Build MetaSpec
 
@@ -42,9 +42,13 @@ metaspec docs build --manifest ci/pack-manifest.yaml --pack . --out target/metas
 class, no tool, 0 errors and 0 warnings. With `--json` it prints `metaspec-pack-check/1`;
 [`pack-check.json`](pack-check.json) is that output over the manifest as committed, recorded by hand
 whenever the manifest or the pack changes (story `pack-tool` refreshes it with the `tool`
-section). It holds no path. Its name does not start with `metaspec`: MetaSpec's pack-directory
-check refuses a pack directory that holds a file named `metaspec*.yaml`, `metaspec*.yml` or
-`metaspec*.json` (R13 (4)).
+section). It holds no path. A Rust test compares the record with the pack: its block count
+and layer list (number, name and blocks of each layer) with `spec/`, its KPI count with
+`kpis/catalogue.yaml`, its class and document counts with the manifest's classes and the files
+their globs match, and the counts this page quotes with the same. A record that differs is stale:
+the gate fails until it is recorded again (R19 (6)). Its name does not start with `metaspec`:
+MetaSpec's pack-directory check refuses a pack directory that holds a file named
+`metaspec*.yaml`, `metaspec*.yml` or `metaspec*.json` (R13 (4)).
 
 `docs build` writes the pages of the docs site to the directory `--out` names, which MetaSpec owns:
 it removes a file there that it did not write and refuses a directory that holds other files, so
@@ -66,17 +70,30 @@ The `documents` section of the manifest holds one class, `ecosystem`:
 | `ignore` | `[source]` | `source` holds the digest of the topology; MetaSpec has no use for it, and without `ignore` it would be an `unread_key` finding |
 | `views` | `build`, `contracts`, `runtime`, `lineage` | one view per edge family, below |
 
-Each edge type of § 7 (the closed set `topospec.shared.EdgeType`) is carried by exactly one view,
-so no link falls to an implicit `all` view:
+Each edge type the projection emits is carried by exactly one view, so no link falls to an
+implicit `all` view. A Rust test reads the edge types from the model (`EdgeType::ALL`, the type of
+a link's `carries`) and from `spec/` (the closed set `topospec.shared.EdgeType` of § 7), and fails if
+the two sets differ, if a type is in no view or in two, or if a link of the committed projection
+carries a type no view carries (R19 (5)):
 
 | view | layout | edge types |
 |---|---|---|
-| `build` | `rows`, the systems collapsed into one box per `layer` (`collapse.groups`, answer 2) | `build_depends_on`, `test_depends_on`, `contains` |
+| `build` | `rows`, the systems collapsed by `layer` (`collapse.groups`, answer 2), below | `build_depends_on`, `test_depends_on`, `contains` |
 | `contracts` | `nested`, each capability and contract inside its provider | `uses_contract`, `requires_capability`, `provides_capability`, `realizes`, `governed_by` |
 | `runtime` | `rows` | `runtime_calls`, `publishes_event`, `subscribes_event`, `deploys_on` |
 | `lineage` | `rows` | `supersedes`, `generated_from` |
 
 A `rows` view draws a part's row from the layer of its block, and every system has the block
 `system`, so the systems share one row; the build view therefore groups them by the part field
-`layer` until MetaSpec keys a row on a part field (draft `story:rows-by-field`). An end that is no
+`layer` until MetaSpec keys a row on a part field (draft `story:rows-by-field`).
+
+MetaSpec 0.2.0 keeps a group of one part a plain part, with no box. So the build view draws
+one box per `layer` that holds two or more systems; a layer with one system shows that system
+without a layer box (R19 (3)). In the b10x projection that is a box for `semantics` (CloudSpec,
+ESS) and one for `execution` (Slot, Weft), and `b10x:substrate` (`primitives`) and `b10x:cortex`
+(`composition`) drawn bare, with no layer shown for them. A Rust test
+(`crates/topospec-core/tests/pack_manifest_adversary.rs`) applies MetaSpec's group rule to the
+manifest and the projection and holds the result to this rule.
+
+An end that is no
 part (`<kind> <id>`, [`projection.md`](projection.md)) is drawn as a ghost end (answer 4).
