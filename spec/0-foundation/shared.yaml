@@ -378,7 +378,8 @@ types:
     naming:
       summary: >-
         The ID of the lifecycle an ecosystem declares for its systems: the ecosystem's ID, such
-        as `demo`, since an ecosystem declares at most one (§ 22 R30).
+        as `demo`, since an ecosystem declares at most one, which DeclareSystemLifecycle holds
+        under any ID (§ 22 R30).
 
   - name: topospec.shared.AssessmentKind
     kind: struct
@@ -399,4 +400,5 @@ types:
       summary: >-
         The ID of an assessment a system records: the system's ID, `/assessment/` and the
         assessment's name, such as `demo:beta/assessment/graduation`. The format names no ID
-        for it: a system records at most one assessment of each name (§ 22 R30).
+        for it: a system records at most one assessment of each name, which AssessSystem holds
+        under any ID (§ 22 R30).

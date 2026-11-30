@@ -1,0 +1,77 @@
+# An authored scenario (design § 22 R30 (5)): a system records at most one assessment of each
+# name, as the loader refuses a system that records two (TS-SCHEMA). A second assessment of the
+# name under another assessment ID is refused, and the first stays as it was recorded.
+type: ess-scenario/7
+covers:
+  - topospec.ecosystem.AssessSystem/outcome/name-taken
+domain: topospec.ecosystem
+scenario: a-system-records-one-assessment-of-each-name
+summary: >-
+  A system records the graduation reading `later`, then is refused a second graduation
+  assessment under another ID, and keeps the first.
+
+arrange:
+  - instance: beta
+    entity: topospec.system.System
+  - instance: assessed
+    entity: topospec.ecosystem.Assessment
+
+timeline:
+  - at: 2026-11-30T18:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments:
+        - {name: graduation, readings: ["true", "false", later]}
+    outcome: declared
+
+  - at: 2026-11-30T18:00:01Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:beta
+      kind: tool
+      purpose: Grow a tool
+      owner: demo:maintainers
+      domain: engineering
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: []
+    outcome: introduced
+    capture: {instance: beta, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T18:00:02Z
+    command: topospec.ecosystem.AssessSystem
+    input:
+      assessment_id: demo:beta/assessment/graduation
+      ecosystem_id: demo
+      system_id: {$instance: beta}
+      name: graduation
+      reading: later
+      reason: No second consumer yet
+    outcome: assessed
+    capture: {instance: assessed, event: topospec.ecosystem.SystemAssessed, field: assessment_id}
+
+  - at: 2026-11-30T18:00:03Z
+    command: topospec.ecosystem.AssessSystem
+    input:
+      assessment_id: demo:beta/assessment/graduation-2
+      ecosystem_id: demo
+      system_id: {$instance: beta}
+      name: graduation
+      reading: "true"
+      reason: The criteria are met
+    outcome: name-taken
+    error: {name: topospec.ecosystem.AssessmentNameTaken}
+
+assert:
+  - view: topospec.ecosystem.AssessmentById
+    contains:
+      assessment_id: {$instance: assessed}
+      system_id: {$instance: beta}
+      name: graduation
+      reading: later
+      reason: No second consumer yet

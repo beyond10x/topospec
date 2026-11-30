@@ -3,7 +3,7 @@
 {
   "format": "ess-diff-acknowledgements/1",
   "before": "aae2c6591f84698f5831c9ee500a6b30d325ca231a1c5fefc808c5abc0a5e5f6",
-  "after": "3de42fd3f987a9e448e0079d960db5a011d539799a9749f5bad1c3d421949326",
+  "after": "ec3441560c17163bbad04b0d0a8bab7f0afc6fce67f476afdc6e0475337acec6",
   "acknowledged": [
     # R30: the assessments an ecosystem declares; no command set an Ecosystem field before this story, and an ecosystem declared without them holds an empty list.
     "entity/topospec.ecosystem.Ecosystem/field-added/assessments",

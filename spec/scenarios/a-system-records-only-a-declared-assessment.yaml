@@ -2,7 +2,13 @@
 # with one of its declared readings, and is refused an assessment the ecosystem does not declare
 # (TS-ASSESSMENT-NAME) and a reading it does not declare for a declared assessment
 # (TS-ASSESSMENT-READING), in the CLI's order; refused requests record nothing.
-type: ess-scenario/1
+type: ess-scenario/7
+covers:
+  - topospec.ecosystem.AssessSystem/outcome/assessed
+  - topospec.ecosystem.AssessSystem/outcome/undeclared-assessment
+  - topospec.ecosystem.AssessSystem/outcome/undeclared-reading
+  - topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id
+  - topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id
 domain: topospec.ecosystem
 scenario: a-system-records-only-a-declared-assessment
 summary: >-
@@ -64,6 +70,7 @@ timeline:
       reading: later
       reason: No second consumer yet
     outcome: undeclared-assessment
+    error: {name: topospec.ecosystem.UndeclaredAssessment}
 
   - at: 2026-11-30T15:00:04Z
     command: topospec.ecosystem.AssessSystem
@@ -75,6 +82,7 @@ timeline:
       reading: soon
       reason: Soon
     outcome: undeclared-reading
+    error: {name: topospec.ecosystem.UndeclaredReading}
 
 assert:
   - view: topospec.ecosystem.AssessmentById

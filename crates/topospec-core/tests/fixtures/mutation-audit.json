@@ -6,14 +6,14 @@
   "report": {
     "baseline": {
       "not_scored": [],
-      "refusals": 0,
-      "scenarios": 97
+      "refusals": 6,
+      "scenarios": 94
     },
     "counts": {
       "equivalent": 0,
       "inconclusive": 0,
-      "killed": 73,
-      "mutants": 90,
+      "killed": 75,
+      "mutants": 92,
       "stillborn": 17,
       "survived": 0,
       "unwitnessed": 0
@@ -193,8 +193,8 @@
         "killers": [
           "topospec.change.RelocateSystem/outcome/binding-of-another-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -204,8 +204,8 @@
         "killers": [
           "topospec.change.RelocateSystem/outcome/not-at-from"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -215,19 +215,30 @@
         "killers": [
           "topospec.change.RelocateSystem/outcome/same-locator"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
-        "change": "`error: topospec.ecosystem.AssessmentIdTaken` becomes `error: topospec.ecosystem.EcosystemIdTaken`",
+        "change": "`error: topospec.ecosystem.AssessmentIdTaken` becomes `error: topospec.ecosystem.AssessmentNameTaken`",
         "class": "error-swap",
         "id": "error-swap/topospec.ecosystem.AssessSystem/identity-taken",
         "killers": [
           "topospec.ecosystem.AssessSystem/outcome/identity-taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.AssessmentNameTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/name-taken",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name"
+        ],
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -235,11 +246,10 @@
         "class": "error-swap",
         "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-assessment",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading"
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -247,10 +257,10 @@
         "class": "error-swap",
         "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-reading",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading"
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -260,8 +270,8 @@
         "killers": [
           "topospec.ecosystem.AssessSystem/outcome/unknown-ecosystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -271,8 +281,8 @@
         "killers": [
           "topospec.ecosystem.AssessSystem/outcome/unknown-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -282,8 +292,19 @@
         "killers": [
           "topospec.ecosystem.DeclareEcosystem/outcome/identity-taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.SystemLifecycleTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/ecosystem-declares-one",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/ecosystem-declares-one"
+        ],
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -293,8 +314,8 @@
         "killers": [
           "topospec.ecosystem.DeclareSystemLifecycle/outcome/identity-taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -304,8 +325,8 @@
         "killers": [
           "topospec.ecosystem.DeclareSystemLifecycle/outcome/unknown-ecosystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -315,8 +336,8 @@
         "killers": [
           "topospec.ecosystem.EnterDeclaredState/outcome/no-declared-lifecycle"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -326,8 +347,8 @@
         "killers": [
           "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -337,8 +358,8 @@
         "killers": [
           "topospec.ecosystem.TakeDeclaredTransition/outcome/no-declared-lifecycle"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -348,8 +369,8 @@
         "killers": [
           "topospec.ecosystem.TakeDeclaredTransition/outcome/undeclared-transition"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -359,8 +380,8 @@
         "killers": [
           "topospec.system.BindSystem/outcome/identity-taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -370,8 +391,8 @@
         "killers": [
           "topospec.system.BindSystem/outcome/unknown-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -384,8 +405,8 @@
           "topospec.system.System/state/Experimental/refuses/topospec.system.DeprecateSystem",
           "topospec.system.System/state/Retired/refuses/topospec.system.DeprecateSystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -400,8 +421,8 @@
           "topospec.system.System/state/Incubating/refuses/topospec.system.GraduateSystem",
           "topospec.system.System/state/Retired/refuses/topospec.system.GraduateSystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -416,8 +437,8 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.IncubateSystem",
           "topospec.system.System/state/Validated/refuses/topospec.system.IncubateSystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -427,8 +448,8 @@
         "killers": [
           "topospec.system.IntroduceSystem/outcome/identity-taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -443,8 +464,8 @@
           "topospec.system.System/state/Incubating/refuses/topospec.system.RequalifySystem",
           "topospec.system.System/state/Retired/refuses/topospec.system.RequalifySystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -458,8 +479,8 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.RetireSystem",
           "topospec.system.System/state/Validated/refuses/topospec.system.RetireSystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -470,8 +491,8 @@
           "topospec.system.ReviseSystem/outcome/retired",
           "topospec.system.System/state/Retired/refuses/topospec.system.ReviseSystem"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -486,8 +507,8 @@
           "topospec.system.System/state/Validated/refuses/topospec.system.ValidateSystem",
           "topospec.system.ValidateSystem/outcome/wrong-state"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -508,8 +529,8 @@
         "killers": [
           "topospec.system.System/state/Incubating/refuses/topospec.system.DeprecateSystem"
         ],
-        "refusals": 0,
-        "scenarios": 98,
+        "refusals": 6,
+        "scenarios": 95,
         "verdict": "killed"
       },
       {
@@ -519,8 +540,8 @@
         "killers": [
           "topospec.system.System/state/Validated/refuses/topospec.system.DeprecateSystem"
         ],
-        "refusals": 0,
-        "scenarios": 98,
+        "refusals": 6,
+        "scenarios": 95,
         "verdict": "killed"
       },
       {
@@ -542,8 +563,8 @@
           "topospec.system.System/state/Experimental/refuses/topospec.system.RetireSystem",
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
-        "refusals": 0,
-        "scenarios": 98,
+        "refusals": 6,
+        "scenarios": 95,
         "verdict": "killed"
       },
       {
@@ -551,16 +572,12 @@
         "class": "guard-boundary",
         "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-assessment/when_related/equality-0",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -568,15 +585,11 @@
         "class": "guard-boundary",
         "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-0",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -584,15 +597,12 @@
         "class": "guard-boundary",
         "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-1",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -600,15 +610,11 @@
         "class": "guard-boundary",
         "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-2",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -619,8 +625,8 @@
           "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state",
           "topospec.ecosystem/authored/a-system-enters-only-a-declared-state"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -631,8 +637,8 @@
           "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -642,64 +648,39 @@
         "killers": [
           "topospec.ecosystem.TakeDeclaredTransition/outcome/taken"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
         "added_refusals": [
           {
-            "code": "ESS-SYNTH-003",
-            "scenario": "topospec.ecosystem.AssessSystem/outcome/assessed",
-            "subject": "outcome topospec.ecosystem.AssessSystem/assessed"
-          },
-          {
             "code": "ESS-SYNTH-004",
             "scenario": "topospec.ecosystem.AssessSystem/outcome/identity-taken",
             "subject": "outcome topospec.ecosystem.AssessSystem/identity-taken"
-          },
-          {
-            "code": "ESS-SYNTH-013",
-            "scenario": "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-            "subject": "type topospec.shared.Id"
-          },
-          {
-            "code": "ESS-SYNTH-013",
-            "scenario": "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id",
-            "subject": "type topospec.shared.Id"
           }
         ],
         "change": "`(exists k in assessments: (k.name == input.name) and not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading)))))` becomes `(exists k in assessments: (k.name == input.name) or not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading)))))`",
         "class": "guard-connective",
         "id": "guard-connective/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/0",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
           "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 4,
+        "refusals": 7,
         "scenarios": 93,
         "verdict": "killed"
       },
       {
-        "added_refusals": [
-          {
-            "code": "ESS-SYNTH-003",
-            "scenario": "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-            "subject": "outcome topospec.ecosystem.AssessSystem/undeclared-reading"
-          }
-        ],
         "change": "`(k.name == input.name and exists r in k.readings: (r == input.reading))` becomes `(k.name == input.name or exists r in k.readings: (r == input.reading))`",
         "class": "guard-connective",
         "id": "guard-connective/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/1",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 1,
-        "scenarios": 96,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -710,8 +691,8 @@
           "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -727,8 +708,8 @@
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/binding_id",
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -743,8 +724,8 @@
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/binding_id",
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -765,31 +746,21 @@
           "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
-        "refusals": 1,
-        "scenarios": 96,
+        "refusals": 7,
+        "scenarios": 93,
         "verdict": "killed"
       },
       {
-        "added_refusals": [
-          {
-            "code": "ESS-SYNTH-003",
-            "scenario": "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-            "subject": "outcome topospec.ecosystem.AssessSystem/undeclared-reading"
-          }
-        ],
         "change": "`when_related: not (exists k in assessments: (k.name == input.name))` becomes `when_related: exists k in assessments: (k.name == input.name)`",
         "class": "guard-negate",
         "id": "guard-negate/topospec.ecosystem.AssessSystem/undeclared-assessment/when_related",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 1,
-        "scenarios": 96,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -797,15 +768,12 @@
         "class": "guard-negate",
         "id": "guard-negate/topospec.ecosystem.AssessSystem/undeclared-reading/when_related",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
           "topospec.ecosystem.AssessSystem/outcome/identity-taken",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
-          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
-          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -822,8 +790,8 @@
           "topospec.shared.Id/invariant/at/topospec.system.SystemById/owner",
           "topospec.shared.Id/invariant/at/topospec.system.SystemById/system_id"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -835,8 +803,8 @@
           "topospec.ecosystem.TakeDeclaredTransition/outcome/undeclared-transition",
           "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -846,8 +814,8 @@
         "killers": [
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -858,8 +826,8 @@
           "topospec.change.RelocateSystem/outcome/relocated",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -870,8 +838,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -882,8 +850,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -895,8 +863,8 @@
           "topospec.system/authored/a-placeholder-is-marked-and-settled",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -908,8 +876,8 @@
           "topospec.system/authored/a-placeholder-is-marked-and-settled",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -920,8 +888,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -932,8 +900,8 @@
           "topospec.change.RelocateSystem/outcome/relocated",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -941,12 +909,11 @@
         "class": "sets-retarget",
         "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/name",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
           "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -954,12 +921,11 @@
         "class": "sets-retarget",
         "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reading",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
           "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -967,12 +933,11 @@
         "class": "sets-retarget",
         "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reason",
         "killers": [
-          "topospec.ecosystem.AssessSystem/outcome/assessed",
-          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
           "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -982,8 +947,8 @@
         "killers": [
           "topospec.ecosystem.DeclareEcosystem/outcome/declared"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -993,8 +958,8 @@
         "killers": [
           "topospec.ecosystem.DeclareEcosystem/outcome/declared"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1004,8 +969,8 @@
         "killers": [
           "topospec.ecosystem.DeclareEcosystem/outcome/declared"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1016,8 +981,8 @@
           "topospec.ecosystem.EnterDeclaredState/outcome/entered",
           "topospec.ecosystem/authored/a-system-enters-only-a-declared-state"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1028,8 +993,8 @@
           "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1047,8 +1012,8 @@
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id",
           "topospec.system.BindSystem/outcome/bound"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1060,8 +1025,8 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
           "topospec.system.IntroduceSystem/outcome/introduced"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1088,8 +1053,8 @@
           "topospec.system.ValidateSystem/outcome/validated",
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1101,8 +1066,8 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
           "topospec.system.IntroduceSystem/outcome/introduced"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1129,8 +1094,8 @@
           "topospec.system.ValidateSystem/outcome/validated",
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1159,8 +1124,8 @@
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1171,8 +1136,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1183,8 +1148,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1195,8 +1160,8 @@
           "topospec.system.ReviseSystem/outcome/revised",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1208,8 +1173,8 @@
           "topospec.system/authored/a-placeholder-is-marked-and-settled",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1238,8 +1203,8 @@
           "topospec.system.ValidateSystem/outcome/validated",
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       },
       {
@@ -1250,12 +1215,12 @@
           "topospec.system.RequalifySystem/outcome/requalified",
           "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified"
         ],
-        "refusals": 0,
-        "scenarios": 97,
+        "refusals": 6,
+        "scenarios": 94,
         "verdict": "killed"
       }
     ],
-    "spec_digest": "3de42fd3f987a9e448e0079d960db5a011d539799a9749f5bad1c3d421949326",
+    "spec_digest": "ec3441560c17163bbad04b0d0a8bab7f0afc6fce67f476afdc6e0475337acec6",
     "specification": "topospec v1",
     "unavailable_sites": [
       {
@@ -1721,5 +1686,5 @@
       }
     ]
   },
-  "sources_digest": "sha256:2bce3f50e3e306167291e99fdabd243ed706829cd2052b52b23dadf691c2b544"
+  "sources_digest": "sha256:a585150b20d59f9ceded5d36dd897327aaf9ea7334453a3f8829e68b9eca6677"
 }

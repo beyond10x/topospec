@@ -163,6 +163,8 @@ errors:
       CLI reports such a reading as TS-ASSESSMENT-READING (§ 22 R30).
   - name: topospec.ecosystem.AssessmentIdTaken
     summary: An assessment holds the ID, so nothing was recorded.
+  - name: topospec.ecosystem.AssessmentNameTaken
+    summary: The system records an assessment of the name already, so nothing was recorded.
 
 # The declared lifecycle and the assessments (§ 22 R30). A system's state under a lifecycle its
 # ecosystem declares is the System field `declared_lifecycle`, which only the two commands that
@@ -208,8 +210,8 @@ commands:
             ecosystem_id: input.ecosystem_id
         summary: The ecosystem exists with its declarations.
 
-  # An ecosystem declares the lifecycle of its systems; its ID is the ecosystem's, so one
-  # ecosystem declares at most one.
+  # An ecosystem declares the lifecycle of its systems, at most one: a second declaration of the
+  # ecosystem is refused under its own ID and under any other (§ 22 R30 (1), (5)).
   - name: topospec.ecosystem.DeclareSystemLifecycle
     naming:
       wire: declare-system-lifecycle
@@ -232,6 +234,13 @@ commands:
         when_related: {via: input.ecosystem_id, exists: false}
         error: topospec.ecosystem.EcosystemNotFound
         summary: No ecosystem holds the ID, so nothing was declared.
+      - name: ecosystem-declares-one
+        when_related:
+          entity: topospec.ecosystem.SystemLifecycle
+          where: ecosystem_id == input.ecosystem_id
+          exists: true
+        error: topospec.ecosystem.SystemLifecycleTaken
+        summary: The ecosystem declares a lifecycle already, so nothing was declared.
       - name: declared
         creates: topospec.ecosystem.SystemLifecycle
         instance: lifecycle_id
@@ -248,7 +257,9 @@ commands:
         summary: The ecosystem declares the lifecycle of its systems.
 
   # A system takes a state of the lifecycle its ecosystem declares, as the loader reads a
-  # system's `lifecycle` against the declaration (TS-LIFECYCLE-STATE).
+  # system's `lifecycle` against the declaration (TS-LIFECYCLE-STATE). Neither that the lifecycle
+  # is the one of the system's ecosystem nor that the system leaves no terminal declared state is
+  # checked here (§ 22 R30 (6)(d), (f)).
   - name: topospec.ecosystem.EnterDeclaredState
     naming:
       wire: enter-declared-state
@@ -288,8 +299,9 @@ commands:
 
   # A system takes a transition of the lifecycle its ecosystem declares, as `topospec change
   # validate` reads an operation `transition` against the declaration
-  # (TS-LIFECYCLE-TRANSITION). The state the transition leaves is input: a guard cannot compare
-  # a stored field of the system with a field of the declaration (§ 22 R30).
+  # (TS-LIFECYCLE-TRANSITION). The state the transition leaves is input and is not compared with
+  # the system's state, nor is the state the system is in checked for terminal (§ 22 R30 (6)(b),
+  # (d), (f)).
   - name: topospec.ecosystem.TakeDeclaredTransition
     naming:
       wire: take-declared-transition
@@ -333,7 +345,8 @@ commands:
         summary: The system is in the state the transition enters.
 
   # A system records an assessment its ecosystem declares, with a declared reading
-  # (TS-ASSESSMENT-NAME, then TS-ASSESSMENT-READING).
+  # (TS-ASSESSMENT-NAME, then TS-ASSESSMENT-READING), and at most one of each name, under any
+  # assessment ID (TS-SCHEMA).
   - name: topospec.ecosystem.AssessSystem
     naming:
       wire: assess-system
@@ -388,6 +401,13 @@ commands:
                         - exists: {in: k.readings, as: r, that: r == input.reading}
         error: topospec.ecosystem.UndeclaredReading
         summary: The ecosystem declares the assessment but not the reading, so nothing was recorded.
+      - name: name-taken
+        when_related:
+          entity: topospec.ecosystem.Assessment
+          where: {all: [system_id == input.system_id, name == input.name]}
+          exists: true
+        error: topospec.ecosystem.AssessmentNameTaken
+        summary: The system records an assessment of the name already, so nothing was recorded.
       - name: assessed
         creates: topospec.ecosystem.Assessment
         instance: assessment_id
