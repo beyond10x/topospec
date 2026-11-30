@@ -322,7 +322,7 @@ fn intent_findings(
                     first.clone(),
                     vec![first, last],
                     format!("a reach that {} allows", f.policy),
-                    nodes.join(" -> "),
+                    policy::witness_text(nodes, f.omitted),
                 )
             }
             _ => {

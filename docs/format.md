@@ -144,8 +144,9 @@ systems:
   a regular file (a directory, a pipe, a device), a file that cannot be read, and a name given
   twice. Text that is not read from a file (no directory) names no system
   files.
-- Each file is bounded on its own: at most 16 MiB, UTF-8, no tag, no key given twice. A file over
-  the bound is not parsed.
+- Each file is bounded on its own: at most 16 MiB, flow collections (`[...]`, `{...}`) nested at
+  most 32 deep, UTF-8, no tag, no key given twice. A file over either bound is not parsed
+  (`TS-INPUT-SIZE`; the nesting below).
 - All files are bounded together: at most 1,024 system files, and at most 64 MiB (67,108,864
   bytes) read from all files, the ecosystem file included (`TS-INPUT-SIZE`, at `$.system_files`
   for the count and at the file that passes the sum). Every file is read before any is parsed;
@@ -181,7 +182,7 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 
 | code | finding |
 |---|---|
-| `TS-INPUT-SIZE` | a file is over 16 MiB, an ecosystem file names over 1,024 system files or over 1,024 policy files, or the files read, policy files included, are over 64 MiB together; such input is not parsed (design § 22 R11, R12) |
+| `TS-INPUT-SIZE` | a file is over 16 MiB or nests flow collections deeper than 32 (`flow collections nest deeper than 32 at line <n>`), an ecosystem file names over 1,024 system files or over 1,024 policy files, or the files read, policy files included, are over 64 MiB together; such input is not parsed (design § 22 R11, R12, R28 (6)) |
 | `TS-FILE` | a file cannot be read, or a system or policy file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice across `system_files` and `policy_files`; or text that is not a file names system or policy files |
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
@@ -198,6 +199,17 @@ not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-Y
 `TS-DUPLICATE-KEY` findings is read no further. An unknown `schema` is the
 only finding reported for its file. `TS-SCHEMA` findings stop the run before the resolver. The
 findings of every file read come out together, sorted.
+
+The nesting of flow collections is bounded because both YAML parsers take time that grows with
+the square of it (a 128 KB file of nested `[` took 20 s). Before either parser reads a file, one
+pass over its text, linear in its length, counts the nesting: each `[` and `{` opens a collection
+and each `]` and `}` closes one, except in a comment and in the lines of a block scalar (`|`,
+`>`), which are skipped, and in a quoted scalar, where a closing bracket closes only what the same
+scalar opened. A bracket in a plain scalar counts too, so the count is never shallower than the
+parsers nest, at worst deeper. Over 32 the file is refused with `TS-INPUT-SIZE $: flow
+collections nest deeper than 32 at line <n>`, the line where the count first passes 32. The
+deepest YAML file of this repository nests 3 (design § 22 R28 (6)). Block nesting is parsed in
+linear time and bounded by the parser's recursion limit (`TS-YAML`).
 
 A file without these findings is then checked against the graph checks of
 [`graph.md`](graph.md): `TS003`, a cycle in the build projection, exits 1. Then its policies are

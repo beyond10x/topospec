@@ -229,3 +229,44 @@ fn a_digest_that_cannot_be_written_exits_4() {
     assert_eq!(output.status.code(), Some(4), "{stderr}");
     assert!(stderr.contains("cannot write"), "{stderr}");
 }
+
+/// Design § 22 R28 (7): when the thread of the tag pass cannot be started, the loader runs the
+/// tag pass after the first parser on its own thread and does not panic. A stack of 2^62 bytes
+/// for each new thread (`RUST_MIN_STACK`) makes every thread start fail; the command still
+/// accepts a valid file, still refuses a tag and still puts a YAML error first.
+#[test]
+fn a_thread_that_cannot_be_started_runs_the_tag_pass_in_place() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("no-thread");
+    std::fs::create_dir_all(&dir).expect("scratch directory");
+    let tagged = dir.join("tagged.yaml");
+    std::fs::write(
+        &tagged,
+        "schema: topospec/0.1\necosystem: {id: !!str demo}\nsystems: []\n",
+    )
+    .expect("write");
+    let run = |spec: &PathBuf| {
+        Command::new(env!("CARGO_BIN_EXE_topospec"))
+            .args(["validate", "--spec", spec.to_str().unwrap()])
+            .env("RUST_MIN_STACK", (1u64 << 62).to_string())
+            .output()
+            .expect("run topospec")
+    };
+    let output = run(&fixtures().join("pass-references.yaml"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert!(stderr.is_empty(), "{stderr}");
+    let output = run(&tagged);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.starts_with("TS-YAML $: a YAML tag (tag:yaml.org,2002:str) at line 2"),
+        "{stderr}"
+    );
+    let output = run(&fixtures().join("fail-TS-YAML.yaml"));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{stderr}");
+    assert!(
+        stderr.starts_with("TS-YAML $: ") && !stderr.contains("a YAML tag"),
+        "{stderr}"
+    );
+}

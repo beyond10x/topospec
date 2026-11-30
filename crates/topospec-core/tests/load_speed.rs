@@ -1,18 +1,20 @@
 //! The performance target of design § 16: `topospec validate` of 1,000 systems and 20,000
-//! relationships within five seconds, load, resolve, graph checks and policy evaluation together.
-//! Design § 22 R5 keeps it out of the test step: the benchmark is ignored there and run by
-//! `task slow` alone, which this module checks against `Taskfile.yml` (design § 22 R28).
+//! relationships within five seconds, as the command runs it: load and resolve, the graph checks
+//! and the policies, the lines of the findings and the digest, both written to a sink. Design
+//! § 22 R5 keeps it out of the test step: the benchmark is ignored there and run by `task slow`
+//! alone, which this module checks against `Taskfile.yml` (design § 22 R28). The bound on the
+//! nesting of flow collections, which keeps the parsers linear, is held here too (R28 (6)).
 
 use std::fmt::Write as _;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde_yaml_ng::Value as Yaml;
 
-use topospec_core::graph::{LocalPredicates, build_cycles};
-use topospec_core::load::{load_file, load_str};
-use topospec_core::policy::evaluate;
-use topospec_core::resolve::resolve;
+use topospec_core::graph::LocalPredicates;
+use topospec_core::load::{MAX_FLOW_DEPTH, flow_depth, load_and_resolve_file, load_str};
+use topospec_core::policy::{Checked, check};
 
 const SYSTEMS: usize = 1000;
 const RELATIONSHIPS: usize = 20_000;
@@ -33,12 +35,34 @@ fn layer(i: usize) -> &'static str {
     ][i * 5 / SYSTEMS]
 }
 
-/// Writes the topology under `dir`, as the b10x fixture is written: an ecosystem file holding the
-/// relationships, one system file per system and one policy file per policy (the three policies
-/// of the fixture). Every relationship runs from a system to one after it, 20,000 distinct pairs
-/// drawn by a fixed xorshift, one in ten `generated_from` and the rest `build_depends_on`, so the
-/// build projection is dense, acyclic and refused by no policy. Returns the bytes written.
-fn write_topology(dir: &Path) -> usize {
+/// The two topologies of the benchmark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shape {
+    /// 20,000 relationships, each from a system to one after it: dense, acyclic and refused by
+    /// no policy.
+    Clean,
+    /// The upward chain of the adversary of story `load-speed` over all 1,000 systems, each
+    /// system building on the one before it (999 relationships, each one system up), and 19,001
+    /// relationships of the clean shape: every policy reports, and each foundation reaches
+    /// every system.
+    Upward,
+}
+
+impl Shape {
+    fn name(self) -> &'static str {
+        match self {
+            Shape::Clean => "clean",
+            Shape::Upward => "upward",
+        }
+    }
+}
+
+/// Writes the topology of `shape` under `dir`, as the b10x fixture is written: an ecosystem file
+/// holding the relationships, one system file per system and one policy file per policy (the
+/// three policies of the fixture). The relationships of the clean shape are distinct pairs from a
+/// system to one after it, drawn by a fixed xorshift, one in ten `generated_from` and the rest
+/// `build_depends_on`. Returns the bytes written.
+fn write_topology(dir: &Path, shape: Shape) -> usize {
     if dir.exists() {
         std::fs::remove_dir_all(dir).expect("remove the old topology");
     }
@@ -67,6 +91,10 @@ fn write_topology(dir: &Path) -> usize {
         write(&format!("policies/{name}.yaml"), text);
     }
 
+    let upward = match shape {
+        Shape::Clean => 0,
+        Shape::Upward => SYSTEMS - 1,
+    };
     let mut pairs = std::collections::BTreeSet::new();
     let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
     let mut next = || {
@@ -75,7 +103,7 @@ fn write_topology(dir: &Path) -> usize {
         seed ^= seed << 17;
         (seed % SYSTEMS as u64) as usize
     };
-    while pairs.len() < RELATIONSHIPS {
+    while pairs.len() < RELATIONSHIPS - upward {
         let (a, b) = (next(), next());
         if a != b {
             pairs.insert((a.min(b), a.max(b)));
@@ -91,6 +119,14 @@ fn write_topology(dir: &Path) -> usize {
         writeln!(
             ecosystem,
             "  - id: bench:e{n:05}\n    type: {edge_type}\n    source: {{kind: system, id: bench:s{source:04}}}\n    target: {{kind: system, id: bench:s{target:04}}}\n    status: proposed\n    justification: Edge {n} of the benchmark"
+        )
+        .expect("string");
+    }
+    for i in 1..=upward {
+        writeln!(
+            ecosystem,
+            "  - id: bench:u{i:04}\n    type: build_depends_on\n    source: {{kind: system, id: bench:s{i:04}}}\n    target: {{kind: system, id: bench:s{:04}}}\n    status: proposed\n    justification: Edge {i} of the upward chain",
+            i - 1
         )
         .expect("string");
     }
@@ -114,64 +150,329 @@ const POLICIES: [(&str, &str); 3] = [
     ),
 ];
 
-/// Design § 16: what `topospec validate --strict` runs (`crates/topospec-cli/src/cmd/validate.rs`:
-/// load and resolve, then `policy::check`, the built-in TS003 graph check and the policies) over
-/// 1,000 systems and 20,000 relationships, each phase timed and printed, within five seconds
-/// together in the test profile the gate builds. Writing the files is not timed. Run by
-/// `task slow` only (design § 22 R5, R28).
+/// What one timed run of [`validate_as_the_command_does`] found.
+struct Run {
+    phases: Vec<(&'static str, Duration)>,
+    checked: Checked,
+    failed: bool,
+    systems: usize,
+    relationships: usize,
+    policies: usize,
+    bytes_out: usize,
+}
+
+/// What `topospec validate --strict --digest --spec <spec>` runs
+/// (`crates/topospec-cli/src/cmd/validate.rs`, held by
+/// [`the_benchmark_runs_what_the_validate_command_runs`]): `load_and_resolve_file`, `check`,
+/// `failed`, the lines written, then the digest written, the two outputs to a sink in place of
+/// stderr and stdout. Each phase is timed.
+fn validate_as_the_command_does(spec: &Path) -> Run {
+    let mut sink = std::io::sink();
+    let mut phases = Vec::new();
+    let started = Instant::now();
+    let resolved = load_and_resolve_file(spec).unwrap_or_else(|d| panic!("load: {d:?}"));
+    phases.push(("load and resolve", started.elapsed()));
+
+    let started = Instant::now();
+    let checked = check(&resolved, &LocalPredicates);
+    let failed = checked.failed(true);
+    phases.push(("checks", started.elapsed()));
+
+    let started = Instant::now();
+    let lines = checked.lines();
+    sink.write_all(lines.as_bytes()).expect("the sink");
+    sink.flush().expect("the sink");
+    phases.push(("lines", started.elapsed()));
+
+    let started = Instant::now();
+    let digest = resolved.topology.digest();
+    writeln!(sink, "{digest}").expect("the sink");
+    sink.flush().expect("the sink");
+    phases.push(("digest", started.elapsed()));
+
+    Run {
+        phases,
+        checked,
+        failed,
+        systems: resolved.topology.systems.len(),
+        relationships: resolved.topology.relationships.len(),
+        policies: resolved.topology.policies.len(),
+        bytes_out: lines.len() + digest.len() + 1,
+    }
+}
+
+/// The number of findings of each code in `checked`, the built-in TS003 cycles under `TS003
+/// built-in`.
+fn counts(checked: &Checked) -> Vec<(&'static str, usize)> {
+    let mut counts = std::collections::BTreeMap::new();
+    if !checked.cycles.is_empty() {
+        counts.insert("TS003 built-in", checked.cycles.len());
+    }
+    for finding in &checked.findings {
+        *counts.entry(finding.code).or_default() += 1;
+    }
+    counts.into_iter().collect()
+}
+
+/// Design § 16: the whole of `topospec validate --strict --digest` over 1,000 systems and 20,000
+/// relationships, as the command runs it ([`validate_as_the_command_does`]), within five seconds
+/// in the test profile the gate builds, once over each [`Shape`]: the clean topology, and the
+/// same systems with the upward chain of 1,000 systems among the relationships. Each phase is
+/// timed and printed. Writing the files is not timed. Run by `task slow` only (design § 22 R5,
+/// R28).
 #[test]
 #[ignore = "the § 16 benchmark runs in `task slow`, not in the test step (design § 22 R5)"]
 fn validate_of_1000_systems_and_20000_relationships_ends_within_5_s() {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("load-speed");
-    let bytes = write_topology(&dir);
-    let spec = dir.join("ecosystem.yaml");
+    let mut over = Vec::new();
+    for shape in [Shape::Clean, Shape::Upward] {
+        let dir =
+            PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("load-speed-{}", shape.name()));
+        let bytes = write_topology(&dir, shape);
+        let run = validate_as_the_command_does(&dir.join("ecosystem.yaml"));
+        let total: Duration = run.phases.iter().map(|(_, time)| *time).sum();
+        let name = shape.name();
+        eprintln!(
+            "load-speed {name}: {} systems, {} relationships, {} policies, {} files, {bytes} bytes in, {} bytes out, findings {:?}, debug assertions {}, the tag pass of each file on a second thread",
+            run.systems,
+            run.relationships,
+            run.policies,
+            SYSTEMS + POLICIES.len() + 1,
+            run.bytes_out,
+            counts(&run.checked),
+            if cfg!(debug_assertions) { "on" } else { "off" },
+        );
+        for (phase, time) in run.phases.iter().chain([&("total", total)]) {
+            eprintln!(
+                "load-speed {name}: {phase:<16} {:>8.3} s",
+                time.as_secs_f64()
+            );
+        }
 
-    let started = Instant::now();
-    let topology = load_file(&spec).unwrap_or_else(|d| panic!("load: {d:?}"));
-    let load = started.elapsed();
-
-    let started = Instant::now();
-    let resolved = resolve(&topology).unwrap_or_else(|d| panic!("resolve: {d:?}"));
-    let resolve = started.elapsed();
-
-    let started = Instant::now();
-    let cycles = build_cycles(&resolved, &LocalPredicates);
-    let graph = started.elapsed();
-
-    let started = Instant::now();
-    let findings = evaluate(&resolved, &LocalPredicates);
-    let policy = started.elapsed();
-
-    let total = load + resolve + graph + policy;
-    eprintln!(
-        "load-speed: {} systems, {} relationships, {} policies, {} files, {bytes} bytes, debug assertions {}, the tag pass of each file on a second thread",
-        resolved.topology.systems.len(),
-        resolved.topology.relationships.len(),
-        resolved.topology.policies.len(),
-        SYSTEMS + POLICIES.len() + 1,
-        if cfg!(debug_assertions) { "on" } else { "off" },
-    );
-    for (phase, time) in [
-        ("load", load),
-        ("resolve", resolve),
-        ("graph checks", graph),
-        ("policy evaluation", policy),
-        ("total", total),
-    ] {
-        eprintln!("load-speed: {phase:<17} {:>8.3} s", time.as_secs_f64());
+        assert_eq!(run.systems, SYSTEMS);
+        assert_eq!(run.relationships, RELATIONSHIPS);
+        assert_eq!(run.policies, POLICIES.len());
+        match shape {
+            Shape::Clean => {
+                assert!(!run.failed, "the clean topology passes --strict");
+                assert!(counts(&run.checked).is_empty(), "{:?}", run.checked);
+            }
+            Shape::Upward => {
+                assert!(run.failed, "the upward chain fails --strict");
+                assert_eq!(
+                    counts(&run.checked),
+                    [
+                        ("TS003", 1),
+                        ("TS003 built-in", 1),
+                        ("TS004", 4),
+                        ("TS005", 1)
+                    ],
+                    "one cycle through every system; the four upward edges between layers; the \
+                     one edge out of the foundation layers"
+                );
+                let ts005 = run.checked.findings.last().expect("the TS005 finding");
+                assert_eq!(
+                    ts005.to_string(),
+                    "TS005 $.policies[bench:foundation-independence]: bench:s0600 -> bench:s0599 (execution) in the projection of build_depends_on, generated_from is reached from 400 selected systems; the nearest, bench:s0600 (primitives), reaches bench:s0599 through bench:s0600 -> bench:s0599; primitives may reach semantics, primitives"
+                );
+            }
+        }
+        if total >= BOUND {
+            over.push(format!("{name}: {total:?}"));
+        }
     }
-
-    assert_eq!(resolved.topology.systems.len(), SYSTEMS);
-    assert_eq!(resolved.topology.relationships.len(), RELATIONSHIPS);
-    assert_eq!(resolved.topology.policies.len(), POLICIES.len());
-    assert!(cycles.is_empty(), "the build projection is acyclic");
     assert!(
-        findings.is_empty(),
-        "no policy refuses an edge: {findings:?}"
+        over.is_empty(),
+        "validate of {SYSTEMS} systems and {RELATIONSHIPS} relationships ran over the {BOUND:?} of design § 16: {over:?}"
     );
+}
+
+/// The benchmark runs what the command runs: the calls of [`validate_as_the_command_does`] come
+/// in `crates/topospec-cli/src/cmd/validate.rs` in this order, and nothing else there loads,
+/// checks or writes the topology.
+#[test]
+fn the_benchmark_runs_what_the_validate_command_runs() {
+    let source = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../topospec-cli/src/cmd/validate.rs"),
+    )
+    .expect("validate.rs");
+    let calls = [
+        "load_and_resolve_file(Path::new(spec))",
+        "check(&resolved, &LocalPredicates)",
+        "checked.failed(strict)",
+        "checked.lines()",
+        "resolved.topology.digest()",
+    ];
+    let mut from = 0;
+    for call in calls {
+        let at = source[from..]
+            .find(call)
+            .unwrap_or_else(|| panic!("validate.rs does not call `{call}` after the call before"));
+        from += at + call.len();
+        assert_eq!(source.matches(call).count(), 1, "`{call}` once");
+    }
+    for other in [
+        "load_file(",
+        "load_str(",
+        "resolve(&",
+        "evaluate(",
+        "build_cycles(",
+    ] {
+        assert!(!source.contains(other), "validate.rs calls `{other}`");
+    }
+    let this = include_str!("load_speed.rs");
+    let body = &this[this
+        .find("fn validate_as_the_command_does")
+        .expect("the function")..];
+    let body = &body[..body.find("\n}\n").expect("its end")];
+    let mut from = 0;
+    for call in [
+        "load_and_resolve_file(spec)",
+        "check(&resolved, &LocalPredicates)",
+        "checked.failed(true)",
+        "checked.lines()",
+        "resolved.topology.digest()",
+    ] {
+        let at = body[from..].find(call).unwrap_or_else(|| {
+            panic!("the benchmark does not call `{call}` after the call before")
+        });
+        from += at + call.len();
+    }
+}
+
+/// Design § 22 R28 (6): a file whose flow collections nest deeper than [`MAX_FLOW_DEPTH`] is
+/// refused before either parser reads it, with TS-INPUT-SIZE naming the line, and the scan is
+/// linear: the adversary's inputs of 16 MiB, nested flow sequences, nested flow mappings and
+/// unclosed ones, are each refused within one second together.
+#[test]
+fn flow_collections_nested_deeper_than_the_bound_are_refused_before_parsing() {
+    const SIZE: usize = 16 * 1024 * 1024;
+    let fill = |head: &str, unit: &str| -> String {
+        format!("{head}{}", unit.repeat((SIZE - head.len()) / unit.len()))
+    };
+    let depth = MAX_FLOW_DEPTH + 1;
+    let item = format!("  - {}a{}\n", "[".repeat(depth), "]".repeat(depth));
+    let inputs = [
+        ("sequences", fill("schema: topospec/0.1\nsystems: ", "[")),
+        ("mappings", fill("schema: topospec/0.1\nsystems: ", "{a: ")),
+        ("balanced", fill("schema: topospec/0.1\nsystems:\n", &item)),
+    ];
+    let started = Instant::now();
+    for (name, text) in &inputs {
+        assert!(
+            text.len() > SIZE - item.len() && text.len() <= SIZE,
+            "{name}"
+        );
+        let lines: Vec<String> = load_str(text)
+            .expect_err("refused")
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let line = if *name == "balanced" { 3 } else { 2 };
+        assert_eq!(
+            lines,
+            [format!(
+                "TS-INPUT-SIZE $: flow collections nest deeper than {MAX_FLOW_DEPTH} at line {line}"
+            )],
+            "{name}"
+        );
+    }
+    let took = started.elapsed();
+    eprintln!("three inputs of 16 MiB refused in {took:?}");
+    assert!(took < Duration::from_secs(1), "{took:?}");
+}
+
+/// The scan skips comments and the lines of block scalars; a bracket in a quoted scalar closes
+/// only what the same scalar opened; a bracket in a plain scalar counts (the count may be deeper
+/// than the parsers nest, never shallower); and a file nested exactly to the bound is parsed.
+#[test]
+fn the_nesting_scan_skips_comments_and_block_scalars_and_quotes_close_only_their_own() {
+    assert_eq!(flow_depth("a: [b, {c: [d]}]\n"), 3);
+    assert_eq!(flow_depth("--- [[x]]\n"), 2);
+    assert_eq!(flow_depth("# [[[[\nc: x # [[\nd: x#[\n"), 1);
+    assert_eq!(flow_depth("a: |\n  [[[[\n  {{{{\nb: >-\n    [[[\n"), 0);
+    assert_eq!(flow_depth("- k: |+2 # c\n    [[[\n  o: [x]\n"), 1);
+    assert_eq!(flow_depth("a: \"]]]]\"\nb: [c]\n"), 1);
+    assert_eq!(flow_depth("a: \"[x] {y}\"\nb: '[x]'' {y}'\n"), 1);
+    assert_eq!(flow_depth("- [a, \"]\", b]\n- {a: \"x\\\"]\"}\n"), 1);
+    assert_eq!(flow_depth("a: '[['\n"), 2, "counted, never less");
+    assert_eq!(flow_depth("a: b [c {d\n"), 2, "counted, never less");
+    assert_eq!(flow_depth("- - [a]\n? [b]\n: [[c]]\n"), 2);
+    assert_eq!(flow_depth("a: &x [b]\nc: !t {d: [e]}\nd: &y[[z]]\n"), 2);
+    let deep = |depth: usize| {
+        format!(
+            "schema: topospec/0.1\necosystem: {{id: demo}}\nsystems: []\nx: {}1{}\n",
+            "[".repeat(depth),
+            "]".repeat(depth)
+        )
+    };
+    let at_bound: Vec<String> = load_str(&deep(MAX_FLOW_DEPTH))
+        .expect_err("an unknown field")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
     assert!(
-        total < BOUND,
-        "validate of {SYSTEMS} systems and {RELATIONSHIPS} relationships took {total:?}, over the {BOUND:?} of design § 16"
+        at_bound.iter().all(|l| !l.starts_with("TS-INPUT-SIZE")),
+        "{at_bound:?}"
+    );
+    let over: Vec<String> = load_str(&deep(MAX_FLOW_DEPTH + 1))
+        .expect_err("refused")
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        over,
+        [format!(
+            "TS-INPUT-SIZE $: flow collections nest deeper than {MAX_FLOW_DEPTH} at line 4"
+        )]
+    );
+}
+
+/// What only looks like a quoted scalar, a comment or a block scalar hides no nesting: a quote
+/// within a plain scalar opens no quoted scalar, a `|` followed by text is no block scalar, the
+/// lines of a block scalar end at the first line no deeper than the node that holds it, and a
+/// quote that is part of a plain scalar and runs on over lines cannot close what is outside it.
+#[test]
+fn what_only_looks_like_a_quote_or_a_block_scalar_hides_no_nesting() {
+    assert_eq!(flow_depth("a: b \"c\nd: [[[[1]]]]\n"), 4);
+    assert_eq!(flow_depth("a: |x\nb: [[[[1]]]]\n"), 4);
+    assert_eq!(flow_depth("- k: |\n    t\n  o: [[[[1]]]]\n"), 4);
+    assert_eq!(flow_depth("a: [[x,\n  \"y]]\nb: [[[[1]]]]\n"), 6);
+    assert_eq!(flow_depth("a: [b, c # ]]]]\n  , [[d]]]\n"), 3);
+}
+
+/// The bound is at least the deepest nesting of flow collections in any YAML file of the
+/// repository (fixtures, specification, catalogue, manifests, workflows) times a margin of
+/// eight, and at least 32.
+#[test]
+fn the_nesting_bound_is_at_least_eight_times_the_deepest_file_of_the_repository() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut open = vec![root.clone()];
+    let mut deepest = (0, String::new());
+    let mut files = 0;
+    while let Some(dir) = open.pop() {
+        for entry in std::fs::read_dir(&dir).expect("a directory") {
+            let path = entry.expect("an entry").path();
+            let name = path.file_name().expect("a name").to_string_lossy();
+            if path.is_dir() {
+                if !matches!(name.as_ref(), "target" | ".git") {
+                    open.push(path);
+                }
+            } else if name.ends_with(".yaml") || name.ends_with(".yml") {
+                let text = std::fs::read_to_string(&path).expect("a YAML file reads");
+                files += 1;
+                let depth = flow_depth(&text);
+                if depth > deepest.0 {
+                    deepest = (depth, path.display().to_string());
+                }
+            }
+        }
+    }
+    eprintln!("{files} YAML files, the deepest nesting of flow collections {deepest:?}");
+    assert!(files > 100, "{files}");
+    assert!(deepest.0 >= 2, "{deepest:?}");
+    assert!(
+        MAX_FLOW_DEPTH >= deepest.0 * 8 && MAX_FLOW_DEPTH >= 32,
+        "{MAX_FLOW_DEPTH} for {deepest:?}"
     );
 }
 

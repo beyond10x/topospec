@@ -14,6 +14,8 @@ use std::process::{Command, Output};
 
 use serde_json::Value;
 use serde_yaml_ng::Value as Yaml;
+use topospec_core::graph::{GraphPredicates, LocalPredicates, Projection};
+use topospec_core::model::Layer;
 
 use crate::prose_paths::{build_words, carries_skip, steps_of};
 
@@ -376,8 +378,10 @@ fn the_negative_fixture_is_the_b10x_fixture_with_one_upward_build_edge() {
 }
 
 /// The command line of `task topology:validate`, over the negative fixture: exit 1, a TS004
-/// finding on the added edge, and every finding is about that edge: its TS004, and one TS005 for
-/// each foundation that reaches `b10x:slot` through it, three (docs/policy.md § In CI).
+/// finding on the added edge, and every finding is about that edge: its TS004, and one TS005 on
+/// it, the one edge out of the foundation layers, naming the three foundations whose reach takes
+/// it, `b10x:cloudspec`, `b10x:ess` and `b10x:substrate` (docs/policy.md § In CI, design § 22
+/// R15 (8)).
 #[test]
 fn strict_validate_refuses_the_upward_edge_with_ts004() {
     let output = topospec(&with_spec(&VALIDATE, &format!("{NEGATIVE}/ecosystem.yaml")));
@@ -397,16 +401,41 @@ fn strict_validate_refuses_the_upward_edge_with_ts004() {
             "a finding that is not about the added edge: {line}"
         );
     }
-    let reaching: Vec<&str> = stderr
-        .lines()
-        .filter_map(|l| l.strip_prefix("TS005 $.policies[b10x:foundation-independence]: "))
-        .filter_map(|l| l.split_once(' ').map(|(system, _)| system))
-        .collect();
+    let reaching: Vec<&str> = stderr.lines().filter(|l| l.starts_with("TS005 ")).collect();
     assert_eq!(
         reaching,
-        ["b10x:cloudspec", "b10x:ess", "b10x:substrate"],
+        [
+            "TS005 $.policies[b10x:foundation-independence]: b10x:ess -> b10x:slot (execution) in the projection of build_depends_on, generated_from is reached from 3 selected systems; the nearest, b10x:ess (semantics), reaches b10x:slot through b10x:ess -> b10x:slot; semantics may reach semantics, primitives"
+        ],
         "stderr: {stderr}"
     );
+    // The three: each foundation of the fixture that is `b10x:ess` or reaches it.
+    let resolved = topospec_core::load::load_and_resolve_file(
+        &repo_root().join(NEGATIVE).join("ecosystem.yaml"),
+    )
+    .expect("the negative fixture resolves");
+    let policy = resolved
+        .topology
+        .policies
+        .iter()
+        .find(|p| p.id == "b10x:foundation-independence")
+        .expect("the policy");
+    let graph = Projection::select_by_provider(&resolved, &policy.select.edge_types);
+    let ess = graph.position("b10x:ess").expect("b10x:ess");
+    let foundations: Vec<usize> = resolved
+        .topology
+        .systems
+        .iter()
+        .filter(|s| matches!(s.layer, Some(Layer::Semantics | Layer::Primitives)))
+        .map(|s| graph.position(&s.id).expect("a system is a node"))
+        .collect();
+    let through: Vec<&str> = LocalPredicates
+        .reachable(&graph, &foundations)
+        .iter()
+        .filter(|tree| tree.start == ess || tree.path(&graph, ess).is_some())
+        .map(|tree| graph.label(tree.start))
+        .collect();
+    assert_eq!(through, ["b10x:cloudspec", "b10x:ess", "b10x:substrate"]);
 }
 
 /// `topospec check --strict` over the negative fixture: FAIL, exit 1, a TS004 `layer-violation`

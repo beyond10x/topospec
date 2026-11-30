@@ -168,9 +168,12 @@ pub struct Finding {
     pub mode: Mode,
     /// The labels of the projection's nodes the finding names: a cycle's members in byte order
     /// (TS003), the source and target of a refused edge (TS004), or the witness path from the
-    /// selected system to the system it may not reach (TS005). `topospec check` reads them; the
-    /// line does not print them.
+    /// nearest selected system through the edge that leaves the allowed layers (TS005), at most
+    /// [`WITNESS_NODES`] of them. `topospec check` reads them; the line does not print them.
     pub nodes: Vec<String>,
+    /// TS005: the number of nodes of the witness path left out after the first [`WITNESS_ENDS`]
+    /// of `nodes`; 0 when the path is named whole, and for every other code.
+    pub omitted: usize,
 }
 
 impl Finding {
@@ -227,16 +230,18 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
     for policy in &resolved.topology.policies {
         let graph = Projection::select_by_provider(resolved, &policy.select.edge_types);
         let types = names(graph.edge_types(), ", ");
-        let mut found = |code: &'static str, message: String, nodes: Vec<String>| {
-            findings.push(Finding {
-                code,
-                policy: policy.id.clone(),
-                message,
-                severity: policy.severity,
-                mode: policy.mode,
-                nodes,
-            })
-        };
+        let mut found =
+            |code: &'static str, message: String, nodes: Vec<String>, omitted: usize| {
+                findings.push(Finding {
+                    code,
+                    policy: policy.id.clone(),
+                    message,
+                    severity: policy.severity,
+                    mode: policy.mode,
+                    nodes,
+                    omitted,
+                })
+            };
         match &policy.predicate {
             Predicate::Graph(GraphProperty::Acyclic) => {
                 for members in predicates.cycles(&graph) {
@@ -247,6 +252,7 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                             members.join(", ")
                         ),
                         members,
+                        0,
                     );
                 }
             }
@@ -283,6 +289,7 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                             allowed(&rows[&from])
                         ),
                         vec![source, target],
+                        0,
                     );
                 }
             }
@@ -291,39 +298,94 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
                     .nodes()
                     .map(|node| layers.get(node).copied())
                     .collect();
+                let refused =
+                    |node: usize| node_layers[node].is_some_and(|l| !reachable.contains(&l));
                 let starts: Vec<usize> = layers
                     .iter()
                     .filter(|(_, layer)| policy.selects(**layer))
                     .map(|(id, _)| graph.position(id).expect("a system is a node"))
                     .collect();
+                // How many selected systems are each node or reach it.
+                let mut reached_from = vec![0usize; node_layers.len()];
                 for tree in predicates.reachable(&graph, &starts) {
-                    let start = graph.label(tree.start);
-                    let from = node_layers[tree.start].expect("a selected system has a layer");
+                    reached_from[tree.start] += 1;
                     for &(node, _) in &tree.reached {
-                        let Some(to) = node_layers[node] else {
-                            continue;
-                        };
-                        if reachable.contains(&to) {
-                            continue;
+                        if node != tree.start {
+                            reached_from[node] += 1;
                         }
-                        let path = tree.path(&graph, node).expect("the node is reached");
-                        found(
-                            TS005,
-                            format!(
-                                "{start} ({from}) reaches {} ({to}) in the projection of {types} through {}; {from} may reach {}",
-                                graph.label(node),
-                                path.join(" -> "),
-                                allowed(reachable)
-                            ),
-                            path,
-                        );
                     }
+                }
+                let forest = predicates.nearest(&graph, &starts);
+                for (source, target) in graph.edges() {
+                    let s = graph.position(source).expect("an edge joins two nodes");
+                    let t = graph.position(target).expect("an edge joins two nodes");
+                    let leaves = reached_from[s] > 0
+                        && refused(t)
+                        && (!refused(s) || forest.parent[s] == Some(s));
+                    if !leaves {
+                        continue;
+                    }
+                    let mut path = forest.path(s).expect("a reached node has a path");
+                    path.push(t);
+                    let (nodes, omitted) = witness(&graph, &path);
+                    let start = path[0];
+                    let from = node_layers[start].expect("a selected system has a layer");
+                    let to = node_layers[t].expect("a refused node has a layer");
+                    let count = reached_from[s];
+                    found(
+                        TS005,
+                        format!(
+                            "{source} -> {target} ({to}) in the projection of {types} is reached from {count} selected system{}; the nearest, {} ({from}), reaches {target} through {}; {from} may reach {}",
+                            if count == 1 { "" } else { "s" },
+                            graph.label(start),
+                            witness_text(&nodes, omitted),
+                            allowed(reachable)
+                        ),
+                        nodes,
+                        omitted,
+                    );
                 }
             }
         }
     }
     findings.sort();
     findings
+}
+
+/// The most nodes of a TS005 witness path a finding names: a longer path names its first and
+/// last [`WITNESS_ENDS`] nodes and the number left out between them, so that the output of a
+/// finding is bounded (design § 22 R15 (8)).
+pub const WITNESS_NODES: usize = 2 * WITNESS_ENDS;
+
+/// The nodes a long TS005 witness path names at each end ([`WITNESS_NODES`]).
+pub const WITNESS_ENDS: usize = 4;
+
+/// The labels of the witness path `path` that a finding names, and the number left out.
+fn witness(graph: &Projection, path: &[usize]) -> (Vec<String>, usize) {
+    let label = |&node: &usize| graph.label(node).to_string();
+    if path.len() <= WITNESS_NODES {
+        return (path.iter().map(label).collect(), 0);
+    }
+    let nodes = path[..WITNESS_ENDS]
+        .iter()
+        .chain(&path[path.len() - WITNESS_ENDS..])
+        .map(label)
+        .collect();
+    (nodes, path.len() - WITNESS_NODES)
+}
+
+/// A witness path as a finding prints it: `a -> b`, with `(<n> more)` after the first
+/// [`WITNESS_ENDS`] nodes when `omitted` nodes are left out.
+pub fn witness_text(nodes: &[String], omitted: usize) -> String {
+    if omitted == 0 {
+        return nodes.join(" -> ");
+    }
+    let (head, tail) = nodes.split_at(WITNESS_ENDS.min(nodes.len()));
+    format!(
+        "{} -> ({omitted} more) -> {}",
+        head.join(" -> "),
+        tail.join(" -> ")
+    )
 }
 
 /// What `topospec validate` checks on a topology that resolves, and what `topospec change

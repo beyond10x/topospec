@@ -31,6 +31,174 @@ use crate::resolve::{Resolved, is_id, resolve};
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 
+/// The deepest nesting of flow collections (`[...]`, `{...}`) a file may hold (design § 22 R28
+/// (6)). Both parsers take time that grows with the square of that nesting; the deepest YAML
+/// file of the repository nests 3 as [`flow_depth`] counts it, and the bound is over eight times
+/// that and at least 32. A file nested deeper is TS-INPUT-SIZE and is not parsed.
+pub const MAX_FLOW_DEPTH: usize = 32;
+
+/// The deepest nesting of flow collections in `text`, as the scan before parsing counts it
+/// ([`MAX_FLOW_DEPTH`]).
+pub fn flow_depth(text: &str) -> usize {
+    scan_flow(text, usize::MAX).unwrap_or(usize::MAX)
+}
+
+/// Whether `b` ends a token: a space, a tab, a line break or the end of the text.
+fn blank(b: Option<&u8>) -> bool {
+    b.is_none_or(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+}
+
+/// One pass over `text`, linear in its length, that counts the nesting of flow collections: each
+/// `[` and `{` opens one and each `]` and `}` closes one, except in a comment and in the lines of
+/// a block scalar (`|`, `>`), which are skipped, and in a quoted scalar, where a bracket that
+/// closes only closes one opened in the same quoted scalar. A bracket within a plain scalar is
+/// counted too. Every rule counts at least as deep as the parsers nest, never less, so text that
+/// is not what it looks like (a quote that is part of a plain scalar) can only make the count
+/// deeper. Returns the deepest nesting, or the line where it first goes over `limit`.
+fn scan_flow(text: &str, limit: usize) -> Result<usize, usize> {
+    let bytes = text.as_bytes();
+    let mut depth = 0usize;
+    let mut deepest = 0usize;
+    let mut line = 1usize;
+    let mut line_start = 0usize;
+    let mut i = 0usize;
+    // Whether the next character that is not a space may start a node (a quoted or block
+    // scalar), and the column of the last character on this line that started one.
+    let mut node_start = true;
+    let mut node_column: Option<usize> = None;
+    // While the lines of a block scalar are skipped: the indentation they are deeper than.
+    let mut block_scalar: Option<usize> = None;
+    let indent = |from: usize| bytes[from..].iter().take_while(|&&b| b == b' ').count();
+    let line_end = |from: usize| {
+        bytes[from..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(bytes.len(), |p| from + p)
+    };
+    let mut open = |depth: &mut usize, line: usize| -> Result<(), usize> {
+        *depth += 1;
+        deepest = deepest.max(*depth);
+        if *depth > limit { Err(line) } else { Ok(()) }
+    };
+    while i < bytes.len() {
+        if i == line_start {
+            node_start = true;
+            node_column = None;
+            if let Some(parent) = block_scalar {
+                let width = indent(i);
+                let end = line_end(i);
+                let empty = bytes[i + width..end]
+                    .iter()
+                    .all(|&b| matches!(b, b'\r' | b'\t'));
+                if empty || width > parent {
+                    i = end + 1;
+                    line += 1;
+                    line_start = i;
+                    continue;
+                }
+                block_scalar = None;
+            }
+        }
+        let b = bytes[i];
+        let column = i - line_start;
+        match b {
+            b'\n' => {
+                line += 1;
+                line_start = i + 1;
+            }
+            b' ' | b'\t' | b'\r' => {}
+            b'#' if i == line_start || matches!(bytes[i - 1], b' ' | b'\t') => {
+                i = line_end(i);
+                continue;
+            }
+            b'"' | b'\'' if node_start => {
+                // A quoted scalar, to its closing quote: a bracket opens as anywhere else and
+                // closes only what it opened.
+                let floor = depth;
+                i += 1;
+                while i < bytes.len() {
+                    match bytes[i] {
+                        b'\\' if b == b'"' && matches!(bytes.get(i + 1), Some(b'"' | b'\\')) => {
+                            i += 1;
+                        }
+                        b'\'' if b == b'\'' && bytes.get(i + 1) == Some(&b'\'') => i += 1,
+                        c if c == b => break,
+                        b'\n' => {
+                            line += 1;
+                            line_start = i + 1;
+                        }
+                        b'[' | b'{' => open(&mut depth, line)?,
+                        b']' | b'}' if depth > floor => depth -= 1,
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                node_start = false;
+            }
+            b'[' | b'{' => {
+                open(&mut depth, line)?;
+                node_start = true;
+                node_column = Some(column);
+            }
+            b']' | b'}' => {
+                depth = depth.saturating_sub(1);
+                node_start = false;
+            }
+            b',' => node_start = true,
+            b'-' | b'?' | b':' if blank(bytes.get(i + 1)) => {
+                if node_start {
+                    node_column = Some(column);
+                }
+                node_start = true;
+            }
+            b':' if depth > 0 => node_start = true,
+            b'&' | b'!' if node_start => {
+                // An anchor or a tag: the node starts after it.
+                node_column = Some(column);
+                while i < bytes.len()
+                    && !matches!(
+                        bytes[i],
+                        b' ' | b'\t' | b'\r' | b'\n' | b'[' | b']' | b'{' | b'}' | b','
+                    )
+                {
+                    i += 1;
+                }
+                continue;
+            }
+            b'|' | b'>' if node_start && depth == 0 => {
+                // A block scalar when only indicators and a comment follow on its line: its
+                // lines are those indented deeper than the node that holds it.
+                let end = line_end(i);
+                let rest = &bytes[i + 1..end];
+                let indicators = rest
+                    .iter()
+                    .take_while(|&&c| matches!(c, b'0'..=b'9' | b'+' | b'-'))
+                    .count();
+                let after = &rest[indicators..];
+                let spaces = after
+                    .iter()
+                    .take_while(|&&c| matches!(c, b' ' | b'\t' | b'\r'))
+                    .count();
+                let tail = &after[spaces..];
+                if tail.is_empty() || (spaces > 0 && tail[0] == b'#') {
+                    block_scalar = Some(node_column.unwrap_or(column));
+                    i = end;
+                    continue;
+                }
+                node_start = false;
+            }
+            _ => {
+                if node_start {
+                    node_column = Some(column);
+                }
+                node_start = false;
+            }
+        }
+        i += 1;
+    }
+    Ok(deepest)
+}
+
 /// The most system files one ecosystem file names (design § 22 R12), and the most policy files.
 pub const MAX_SYSTEM_FILES: usize = 1024;
 
@@ -423,15 +591,30 @@ fn parse_str(text: &str) -> Result<Node, Vec<Diagnostic>> {
         return Err(too_large());
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    if let Err(line) = scan_flow(text, MAX_FLOW_DEPTH) {
+        return Err(vec![Diagnostic::new(
+            Code::InputSize,
+            "$",
+            format!("flow collections nest deeper than {MAX_FLOW_DEPTH} at line {line}"),
+        )]);
+    }
     // The tag pass reads the text on its own thread while the first parser reads it here: the
     // two passes share nothing, each costs about as much as the other, and the first parser's
-    // finding still comes first (design § 16, § 22 R28).
+    // finding still comes first (design § 16, § 22 R28). When the thread cannot be started, the
+    // tag pass runs here after the first parser, and only on text the first parser accepts
+    // (R28 (7)).
     let (node, tag) = std::thread::scope(|scope| {
-        let tag = scope.spawn(|| crate::yaml_tag::first_tag(text));
+        let thread = std::thread::Builder::new()
+            .name("topospec-yaml-tags".to_string())
+            .spawn_scoped(scope, || crate::yaml_tag::first_tag(text));
         let node = serde_yaml_ng::from_str::<Node>(text);
-        let tag = tag
-            .join()
-            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        let tag = match thread {
+            Ok(thread) => thread
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            Err(_) if node.is_ok() => crate::yaml_tag::first_tag(text),
+            Err(_) => Ok(None),
+        };
         (node, tag)
     });
     let node = node.map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
