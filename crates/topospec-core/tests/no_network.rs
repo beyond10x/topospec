@@ -169,7 +169,7 @@ fn topospec_core_reaches_no_network_crate() {
     let metadata: Value = serde_json::from_slice(&output.stdout).expect("cargo metadata is JSON");
 
     let reached = reached(&metadata, "topospec-core");
-    for shipped in ["serde", "serde_json", "serde_yaml", "sha2"] {
+    for shipped in ["serde", "serde_json", "serde_yaml_ng", "sha2"] {
         assert!(
             reached.contains(shipped),
             "the walk does not reach {shipped}: {reached:?}"
