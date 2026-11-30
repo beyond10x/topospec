@@ -4,14 +4,14 @@
   "pack": "topospec",
   "title": "topospec",
   "visibility": "public",
-  "level": "L2",
+  "level": "L3",
   "counts": {
     "blocks": 9,
     "layers": 7,
     "kpis": 19,
     "planned_blocks": 0,
-    "document_classes": 1,
-    "documents": 1
+    "document_classes": 2,
+    "documents": 2
   },
   "layers": [
     {
@@ -71,10 +71,21 @@
       "class": "ecosystem",
       "shape": "parts-links/1",
       "documents": 1
+    },
+    {
+      "class": "example",
+      "shape": "parts-links/1",
+      "documents": 1
     }
   ],
   "tool": {
-    "state": "none"
+    "run": [
+      "target/debug/topospec"
+    ],
+    "verbs": [
+      "check"
+    ],
+    "state": "found"
   },
   "errors": [],
   "warnings": []

@@ -38,16 +38,18 @@ fn texts(value: &Yaml) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// The one document class of the manifest.
+/// The document class `ecosystem` of the manifest, its first; the second, `example`, is held by
+/// `pack_tool.rs` (R24).
 fn class() -> Yaml {
     let manifest = yaml("ci/pack-manifest.yaml");
     let classes = manifest["documents"]
         .as_sequence()
         .expect("ci/pack-manifest.yaml holds a list `documents`");
+    let names: Vec<&str> = classes.iter().filter_map(|c| c["class"].as_str()).collect();
     assert_eq!(
-        classes.len(),
-        1,
-        "ci/pack-manifest.yaml: one document class"
+        names,
+        ["ecosystem", "example"],
+        "ci/pack-manifest.yaml: the document classes"
     );
     classes[0].clone()
 }
@@ -399,7 +401,11 @@ fn the_recorded_pack_check_is_valid_and_holds_no_local_path() {
         .iter()
         .filter_map(|d| d["class"].as_str())
         .collect();
-    assert_eq!(classes, ["ecosystem"], "the recorded check read the class");
+    assert_eq!(
+        classes,
+        ["ecosystem", "example"],
+        "the recorded check read the classes"
+    );
 
     let root = repo()
         .canonicalize()
