@@ -113,3 +113,37 @@ fn the_getting_started_transcripts_are_what_the_commands_print() {
         );
     }
 }
+
+/// Adversarial case of story `docs-site`: the first line of a transcript is the command the page
+/// shows, and `arguments` passes its words to `topospec` "as a shell passes them". A shell drops a
+/// `#` comment and an empty word, splits at a tab and refuses a `(`; the test would run another
+/// command than the page shows, so each of these lines must be refused like a quote or a `$` is.
+#[test]
+fn a_command_line_a_shell_reads_differently_is_refused() {
+    let lines = [
+        "$ topospec validate --spec fixtures/b10x/ecosystem.yaml # the example",
+        "$ topospec validate  --spec fixtures/b10x/ecosystem.yaml",
+        "$ topospec validate --spec fixtures/b10x/ecosystem.yaml ",
+        "$ topospec validate\t--spec fixtures/b10x/ecosystem.yaml",
+        "$ topospec validate --spec fixtures/b10x/ecosystem.yaml (strict)",
+    ];
+    let accepted: Vec<(&str, Vec<String>)> = lines
+        .iter()
+        .filter_map(|line| {
+            let text = format!("{line}\n");
+            std::panic::catch_unwind(|| {
+                arguments("planted.txt", &text)
+                    .into_iter()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            })
+            .ok()
+            .map(|args| (*line, args))
+        })
+        .collect();
+    assert_eq!(
+        accepted,
+        Vec::<(&str, Vec<String>)>::new(),
+        "command lines a shell runs as another command were accepted, with these arguments"
+    );
+}

@@ -165,6 +165,14 @@ const FIXTURES: Fixture[] = [
     },
     expect: /^site-check: the landing page does not open with the first paragraph of README\.md$/,
   },
+  {
+    // Adversarial fixture of story docs-site: an anchor its target does not have, where the target
+    // is a repository Markdown file that is not a page (a record beside the design document). The
+    // link is rewritten to GitHub, where the anchor leads nowhere.
+    name: 'broken-link-anchor-repository-file',
+    plant: (root) => append(path.join(root, 'docs/format.md'), '\nSee [a heading that does not exist](design/m0-foundation-review.md#no-such-heading).\n'),
+    expect: /broken link design\/m0-foundation-review\.md#no-such-heading/,
+  },
 ];
 
 /** The paths a copy of the repository leaves out: version control, build outputs and dependencies. */
