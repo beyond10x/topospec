@@ -140,3 +140,18 @@ policies of the vertical slice (§ 18.1), each `mode: report` with its explanati
 `b10x:foundation-independence` (TS005, semantics and primitives reach no higher layer). Each
 selects `build_depends_on` and `generated_from`: a system that compiles generated code builds on
 the generator's output. The b10x fixture meets all three.
+
+## In CI
+
+The `check` job of `.github/workflows/check.yml` runs `task topology:validate`, that is `topospec
+validate --strict --spec fixtures/b10x/ecosystem.yaml`, as its own step before the gate: an `error`
+finding of any b10x policy fails the job there (design § 22 R25). `task check` runs the same task,
+so the local gate refuses what the forge refuses.
+
+[`../fixtures/negative/upward-build-edge/`](../fixtures/negative/upward-build-edge/) is the b10x
+fixture, byte for byte, with one relationship appended: `b10x:ess` (semantics) `build_depends_on`
+`b10x:slot` (execution). `topospec validate --strict` and `topospec check --strict` each exit 1
+on it with a TS004 finding of `b10x:layer-matrix`, and with the TS005 finding of
+`b10x:foundation-independence` that any edge from a foundation to a higher layer also gives
+(`crates/topospec-cli/tests/negative.rs`, which also holds that the fixture stays b10x plus that
+one edge).

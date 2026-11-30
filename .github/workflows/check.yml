@@ -139,6 +139,22 @@ jobs:
           if [ "$(git rev-parse --is-shallow-repository)" = true ]; then unshallow=--unshallow; fi
           git fetch --quiet $unshallow --tags origin '+refs/heads/*:refs/remotes/origin/*'
 
+      - name: topospec validate --strict on the b10x fixture, an error finding of its intended graph fails the job (design § 22 R25)
+        if: steps.paths.outputs.prose_only != 'true'
+        run: task topology:validate
+
+      - name: topospec check of the b10x fixture against its observations, report-only, PASS, FAIL and UNKNOWN pass and invalid input (exit 2), unwritten output (exit 4) or a failed build fail the job (design § 22 R25)
+        id: topology_check
+        if: steps.paths.outputs.prose_only != 'true'
+        run: task topology:check
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: steps.paths.outputs.prose_only != 'true' && !cancelled() && steps.topology_check.outcome != 'skipped'
+        with:
+          name: topospec-check
+          path: target/topology/check.json
+          if-no-files-found: error
+
       - name: Run the gate
         if: steps.paths.outputs.prose_only != 'true'
         env:

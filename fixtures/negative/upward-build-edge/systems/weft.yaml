@@ -1,0 +1,17 @@
+# Weft (design § 8, § 18.1). No package binding: every workspace member of beyond10x/weft at
+# dc774309d2f3d801c3f8e8d59e968734238ffe3c (product/*/crates/*) sets publish.workspace = true, and
+# the workspace sets publish = false (Cargo.toml line 9).
+schema: topospec/0.1
+systems:
+  - id: b10x:weft
+    name: Weft
+    kind: runtime
+    domain: infrastructure
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Realize specification-defined infrastructure
+    bindings:
+      - id: b10x:weft/repository
+        kind: repository
+        locator: https://github.com/beyond10x/weft

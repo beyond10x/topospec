@@ -1,0 +1,18 @@
+# Slot (design § 15 "Engineering tools", § 18.1). Layer and lifecycle are placeholders
+# (README.md). No package binding: the three workspace members of beyond10x/slot at
+# f039ee478d33dc2dfa9c5b9ad9ee8d9746d0c3d2 set publish.workspace = true, and the workspace sets
+# publish = false (Cargo.toml line 12).
+schema: topospec/0.1
+systems:
+  - id: b10x:slot
+    name: Slot
+    kind: tool
+    domain: engineering
+    layer: execution
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Developer utility and engineering quality
+    bindings:
+      - id: b10x:slot/repository
+        kind: repository
+        locator: https://github.com/beyond10x/slot

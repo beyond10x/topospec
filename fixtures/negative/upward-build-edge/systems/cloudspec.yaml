@@ -1,0 +1,17 @@
+# CloudSpec (design § 8, § 18.1). No package binding: both workspace members of
+# beyond10x/cloudspec at 20b542bb48f0663dac769fb016b6976b4aa0bd6f set publish = false
+# (crates/cloudspec/Cargo.toml line 5, crates/cloudspec-sim/Cargo.toml line 5).
+schema: topospec/0.1
+systems:
+  - id: b10x:cloudspec
+    name: CloudSpec
+    kind: specification
+    domain: infrastructure
+    layer: semantics
+    lifecycle: incubating
+    owner: b10x:maintainers
+    purpose: Define infrastructure architectures
+    bindings:
+      - id: b10x:cloudspec/repository
+        kind: repository
+        locator: https://github.com/beyond10x/cloudspec

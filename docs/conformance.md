@@ -145,3 +145,12 @@ the same two inputs with lists and keys in another order, which give the same by
 `error-stale-projection/` holds `ecosystem.yaml`, a `projection.yaml` made before the system's
 purpose changed, and `expected.json`, the error of `topospec check --format json --projection`.
 The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`.
+
+## In CI
+
+The `check` job of `.github/workflows/check.yml` runs `task topology:check`, report-only (design
+§ 22 R25): `topospec check --spec fixtures/b10x/ecosystem.yaml --observations
+fixtures/b10x/observations/*.json --format json`, without `--strict`, its answer written to
+`target/topology/check.json` and uploaded as the artifact `topospec-check`. PASS, FAIL and UNKNOWN
+(exit 0, 1, 3) pass the step; exit 2 or 4, or a failed build, fail it. Today the answer is
+UNKNOWN. `task check` runs the same task.
