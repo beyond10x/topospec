@@ -3,17 +3,21 @@
 //!
 //! A change names the digest of the topology it was written against; another digest is stale
 //! (`TS-STALE-BASE`) and nothing is applied. Its operations apply in order, the post-state is
-//! resolved again, and the diff names the bindings, systems and edges that changed. The one
-//! operation of this release is `relocate` (§ 11.2 Relocate): it moves the bindings of a system
-//! from one locator to another and changes nothing else, so the system IDs and the edges are the
-//! same before and after (§ 17). A relationship that names the artifact at a relocated locator is
-//! a consumer reference (`TS-CONSUMER-REFERENCE`, § 11.2 Relocate).
+//! resolved again, and the diff names the bindings, systems and edges that changed. The
+//! operations of this release are `relocate` (§ 11.2 Relocate) and `transition` (§ 11.1, design
+//! § 22 R30). A relocation moves the bindings of a system from one locator to another and changes
+//! nothing else, so the system IDs and the edges are the same before and after (§ 17). A
+//! relationship that names the artifact at a relocated locator is a consumer reference
+//! (`TS-CONSUMER-REFERENCE`, § 11.2 Relocate). A transition moves a system to another lifecycle
+//! state; one its ecosystem's lifecycle does not list is `TS-LIFECYCLE-TRANSITION`
+//! (`crate::lifecycle`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
 use crate::graph::{GraphPredicates, Projection};
+use crate::lifecycle;
 use crate::model::{
     Binding, Code, Diagnostic, EdgeType, EndpointKind, System, Topology, canonical_order,
     write_escaped,
@@ -37,6 +41,16 @@ pub struct Change {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
     Relocate(Relocation),
+    Transition(Transition),
+}
+
+/// A lifecycle transition (§ 11.1, design § 22 R30): `system` moves from the state it is in to
+/// `to`. A transition its ecosystem's lifecycle does not list is TS-LIFECYCLE-TRANSITION.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Transition {
+    /// The system's ID, or an alias of it.
+    pub system: String,
+    pub to: String,
 }
 
 /// § 11.2 Relocate: every binding of `system` at the locator `from` moves to `to`.
@@ -150,13 +164,15 @@ impl fmt::Display for ConsumerReference {
     }
 }
 
-/// A change applied: the post-state, its diff from the pre-state, and the consumer references
-/// of the locators it relocated, in order of relationship, side and locator.
+/// A change applied: the post-state, its diff from the pre-state, the consumer references of the
+/// locators it relocated, in order of relationship, side and locator, and each transition the
+/// ecosystem's lifecycle does not list (TS-LIFECYCLE-TRANSITION), in order of operation.
 #[derive(Debug, Clone)]
 pub struct Applied {
     pub resolved: Resolved,
     pub diff: Diff,
     pub references: Vec<ConsumerReference>,
+    pub transitions: Vec<lifecycle::Finding>,
 }
 
 /// The bindings, systems and edges that differ between two topologies, each list sorted.
@@ -283,14 +299,19 @@ pub fn apply(
     }
     let mut topology = resolved.topology.clone();
     let mut diagnostics = Vec::new();
+    let mut transitions = Vec::new();
     for (index, operation) in change.operations.iter().enumerate() {
         let path = format!("$.change.operations[{index}]");
-        match operation {
-            Operation::Relocate(relocation) => {
-                if let Err(diagnostic) = relocate(&mut topology, resolved, relocation, &path) {
-                    diagnostics.push(diagnostic);
-                }
+        let applied = match operation {
+            Operation::Relocate(relocation) => relocate(&mut topology, resolved, relocation, &path),
+            Operation::Transition(transition) => {
+                move_state(&mut topology, resolved, transition, &path).map(|finding| {
+                    transitions.extend(finding);
+                })
             }
+        };
+        if let Err(diagnostic) = applied {
+            diagnostics.push(diagnostic);
         }
     }
     let refused = |diagnostics: Vec<Diagnostic>| -> Vec<Refusal> {
@@ -302,14 +323,45 @@ pub fn apply(
     if !diagnostics.is_empty() {
         return Err(refused(diagnostics));
     }
-    let after = resolve(&topology).map_err(refused)?;
+    let mut after = resolve(&topology).map_err(refused)?;
+    after.system_files = resolved.system_files.clone();
     let diff = diff(resolved, &after, predicates);
     let references = consumer_references(&after.topology, change);
     Ok(Applied {
         resolved: after,
         diff,
         references,
+        transitions,
     })
+}
+
+/// Moves the system `transition` names to the state `to`: the finding when its ecosystem's
+/// lifecycle lists no transition from the state it was in, none when it does.
+fn move_state(
+    topology: &mut Topology,
+    resolved: &Resolved,
+    transition: &Transition,
+    path: &str,
+) -> Result<Option<lifecycle::Finding>, Diagnostic> {
+    let id = resolved
+        .aliases
+        .get(&transition.system)
+        .unwrap_or(&transition.system);
+    let Some(system) = topology.systems.iter_mut().find(|s| &s.id == id) else {
+        return Err(Diagnostic::new(
+            Code::Unresolved,
+            format!("{path}.system"),
+            format!("system `{}` is not declared", transition.system),
+        ));
+    };
+    let from = std::mem::replace(&mut system.lifecycle, transition.to.clone());
+    Ok(lifecycle::undeclared_transition(
+        &topology.ecosystem,
+        path,
+        id,
+        &from,
+        &transition.to,
+    ))
 }
 
 /// Every end of a relationship of `topology` that names the artifact at a locator an operation
@@ -317,7 +369,9 @@ pub fn apply(
 fn consumer_references(topology: &Topology, change: &Change) -> Vec<ConsumerReference> {
     let mut references = BTreeSet::new();
     for operation in &change.operations {
-        let Operation::Relocate(relocation) = operation;
+        let Operation::Relocate(relocation) = operation else {
+            continue;
+        };
         for r in &topology.relationships {
             for (end, side) in [(&r.source, Side::Source), (&r.target, Side::Target)] {
                 if end.kind == EndpointKind::Artifact && end.id == relocation.from {

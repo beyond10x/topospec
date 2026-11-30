@@ -1,0 +1,17 @@
+# The systems in the states of the organization `steward`.
+schema: topospec/0.1
+systems:
+  - id: demo:epsilon
+    kind: service
+    domain: systems
+    lifecycle: graduated
+    owner: demo:stewards
+    purpose: Serve the graduated parts
+    assessments:
+      - {name: graduation, reading: true, reason: Graduated with its migration plan executed}
+  - id: demo:zeta
+    kind: library
+    domain: systems
+    lifecycle: maintained
+    owner: demo:stewards
+    purpose: Keep a library working

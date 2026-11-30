@@ -1,0 +1,94 @@
+# An authored scenario (design § 22 R30): a system records an assessment its ecosystem declares
+# with one of its declared readings, and is refused an assessment the ecosystem does not declare
+# (TS-ASSESSMENT-NAME) and a reading it does not declare for a declared assessment
+# (TS-ASSESSMENT-READING), in the CLI's order; refused requests record nothing.
+type: ess-scenario/7
+covers:
+  - topospec.ecosystem.AssessSystem/outcome/assessed
+  - topospec.ecosystem.AssessSystem/outcome/undeclared-assessment
+  - topospec.ecosystem.AssessSystem/outcome/undeclared-reading
+  - topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id
+  - topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id
+domain: topospec.ecosystem
+scenario: a-system-records-only-a-declared-assessment
+summary: >-
+  A system records the graduation reading `later`, then is refused an undeclared assessment and
+  an undeclared reading.
+
+arrange:
+  - instance: beta
+    entity: topospec.system.System
+  - instance: assessed
+    entity: topospec.ecosystem.Assessment
+
+timeline:
+  - at: 2026-11-30T15:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments:
+        - {name: graduation, readings: ["true", "false", later]}
+    outcome: declared
+
+  - at: 2026-11-30T15:00:01Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:beta
+      kind: tool
+      purpose: Grow a tool
+      owner: demo:maintainers
+      domain: engineering
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: []
+    outcome: introduced
+    capture: {instance: beta, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T15:00:02Z
+    command: topospec.ecosystem.AssessSystem
+    input:
+      assessment_id: demo:beta/assessment/graduation
+      ecosystem_id: demo
+      system_id: {$instance: beta}
+      name: graduation
+      reading: later
+      reason: No second consumer yet
+    outcome: assessed
+    capture: {instance: assessed, event: topospec.ecosystem.SystemAssessed, field: assessment_id}
+
+  - at: 2026-11-30T15:00:03Z
+    command: topospec.ecosystem.AssessSystem
+    input:
+      assessment_id: demo:beta/assessment/readiness
+      ecosystem_id: demo
+      system_id: {$instance: beta}
+      name: readiness
+      reading: later
+      reason: No second consumer yet
+    outcome: undeclared-assessment
+    error: {name: topospec.ecosystem.UndeclaredAssessment}
+
+  - at: 2026-11-30T15:00:04Z
+    command: topospec.ecosystem.AssessSystem
+    input:
+      assessment_id: demo:beta/assessment/soon
+      ecosystem_id: demo
+      system_id: {$instance: beta}
+      name: graduation
+      reading: soon
+      reason: Soon
+    outcome: undeclared-reading
+    error: {name: topospec.ecosystem.UndeclaredReading}
+
+assert:
+  - view: topospec.ecosystem.AssessmentById
+    contains:
+      assessment_id: {$instance: assessed}
+      system_id: {$instance: beta}
+      name: graduation
+      reading: later
+      reason: No second consumer yet

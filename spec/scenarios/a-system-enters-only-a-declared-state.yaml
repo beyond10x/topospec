@@ -1,0 +1,98 @@
+# An authored scenario (design § 22 R30): an ecosystem declares its own system lifecycle, eight
+# states of which `graduation-candidate` and `maintained` are not among the six of § 6.3. A
+# system takes a state the declaration names, and is refused one it does not name, as
+# `topospec validate` refuses a system in such a state (TS-LIFECYCLE-STATE); the refused
+# request changes nothing.
+type: ess-scenario/1
+domain: topospec.ecosystem
+scenario: a-system-enters-only-a-declared-state
+summary: >-
+  A system enters the declared state `maintained`, then is refused the state `archived`, which
+  the ecosystem does not declare, and stays maintained.
+
+arrange:
+  - instance: zeta
+    entity: topospec.system.System
+  - instance: declared
+    entity: topospec.ecosystem.SystemLifecycle
+
+timeline:
+  - at: 2026-11-30T13:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      name: Demo
+      purpose: Incubate systems and graduate them to a steward
+      schema_version: topospec/0.1
+      aliases: []
+      assessments: []
+    outcome: declared
+
+  - at: 2026-11-30T13:00:01Z
+    command: topospec.ecosystem.DeclareSystemLifecycle
+    input:
+      lifecycle_id: demo
+      ecosystem_id: demo
+      states:
+        - {name: experimental, requirements: [], organization: incubator, terminal: false}
+        - {name: incubating, requirements: [], organization: incubator, terminal: false}
+        - {name: validated, requirements: [], organization: incubator, terminal: false}
+        - name: graduation-candidate
+          requirements: [approved graduation proposal under review]
+          organization: incubator
+          terminal: false
+        - {name: graduated, requirements: [], organization: steward, terminal: false}
+        - {name: maintained, requirements: [], organization: steward, terminal: false}
+        - {name: deprecated, requirements: [], terminal: false}
+        - {name: retired, requirements: [], terminal: true}
+      transitions:
+        - {from: graduated, to: maintained, requirements: []}
+        - {from: maintained, to: deprecated, requirements: [replacement or end-of-support plan]}
+    outcome: declared
+    capture: {instance: declared, event: topospec.ecosystem.SystemLifecycleDeclared, field: lifecycle_id}
+
+  - at: 2026-11-30T13:00:02Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:zeta
+      kind: library
+      purpose: Keep a library working
+      owner: demo:stewards
+      domain: systems
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: []
+    outcome: introduced
+    capture: {instance: zeta, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T13:00:03Z
+    command: topospec.ecosystem.EnterDeclaredState
+    input:
+      lifecycle_id: {$instance: declared}
+      system_id: {$instance: zeta}
+      state: maintained
+    outcome: entered
+
+  - at: 2026-11-30T13:00:04Z
+    command: topospec.ecosystem.EnterDeclaredState
+    input:
+      lifecycle_id: {$instance: declared}
+      system_id: {$instance: zeta}
+      state: archived
+    outcome: undeclared-state
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: zeta}
+      state: Experimental
+      declared_lifecycle: maintained
+  - view: topospec.ecosystem.SystemLifecycleById
+    contains:
+      lifecycle_id: {$instance: declared}
+      ecosystem_id: demo
+      transitions:
+        - {from: graduated, to: maintained, requirements: []}
+        - {from: maintained, to: deprecated, requirements: [replacement or end-of-support plan]}

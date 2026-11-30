@@ -1,0 +1,12 @@
+# A transition the declared lifecycle lists (docs/change.md "Transition"): `demo:delta` moves
+# from `graduation-candidate` to `graduated`, at the base revision of ../ecosystem.yaml (its
+# digest, `topospec validate --spec fixtures/declared-lifecycle/ecosystem.yaml --digest`).
+schema: topospec/0.1
+change:
+  id: demo:graduate-delta
+  base_revision: sha256:b2b39240b945c306f650099acc32c1271b1d415babbf8900fb867f2a9850e120
+  actor: demo:maintainers
+  operations:
+    - op: transition
+      system: demo:delta
+      to: graduated

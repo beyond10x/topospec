@@ -17,11 +17,12 @@ use std::path::Path;
 
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
-use crate::change::{Change, Operation, Relocation};
+use crate::change::{Change, Operation, Relocation, Transition};
 use crate::model::{
-    Alias, Binding, BindingKind, Capability, Code, Contract, ContractKind, Diagnostic, Ecosystem,
-    EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
-    SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
+    Alias, Assessment, AssessmentKind, Binding, BindingKind, Capability, Code, Contract,
+    ContractKind, DeclaredState, DeclaredTransition, Diagnostic, Ecosystem, EdgeType, EndpointKind,
+    EndpointRef, Layer, Relationship, RelationshipStatus, SCHEMA, Stability, System, SystemKind,
+    SystemLifecycle, Topology, canonical_order,
 };
 use crate::policy::{
     GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
@@ -268,7 +269,9 @@ pub fn load_file(path: &Path) -> Result<Topology, Vec<Diagnostic>> {
 /// place of `$`, as a loader finding there has.
 pub fn load_and_resolve_file(path: &Path) -> Result<Resolved, Vec<Diagnostic>> {
     let (topology, origins) = load_file_with_origins(path)?;
-    resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))
+    let mut resolved = resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))?;
+    resolved.system_files = origins.systems;
+    Ok(resolved)
 }
 
 /// The file each system and each policy came from, by ID, as its path in findings
@@ -1286,14 +1289,244 @@ impl Reader {
     }
 
     fn ecosystem(&mut self, node: &Node, path: &str) -> Option<Ecosystem> {
-        let f = self.fields(node, path, &["id", "name", "purpose"])?;
+        let f = self.fields(
+            node,
+            path,
+            &["id", "name", "purpose", "system_lifecycle", "assessments"],
+        )?;
         let id = self.required(&f, "id");
         let name = self.optional(&f, "name");
         let purpose = self.optional(&f, "purpose");
+        let system_lifecycle = match f.get("system_lifecycle") {
+            Some(node) => self
+                .system_lifecycle(node, &f.at("system_lifecycle"))
+                .map(Some)
+                .ok_or(()),
+            None => Ok(None),
+        };
+        let kinds: Vec<Option<AssessmentKind>> = self
+            .list(&f, "assessments", false)
+            .into_iter()
+            .map(|(path, item)| self.assessment_kind(item, &path))
+            .collect();
+        let kinds: Option<Vec<AssessmentKind>> = kinds.into_iter().collect();
+        if let Some(kinds) = &kinds {
+            self.unique(
+                kinds.iter().map(|k| k.name.as_str()),
+                &f.at("assessments"),
+                "assessment",
+            );
+        }
         Some(Ecosystem {
             id: id?,
             name: name.ok()?,
             purpose: purpose.ok()?,
+            system_lifecycle: system_lifecycle.ok()?,
+            assessments: kinds?,
+        })
+    }
+
+    /// Reports each name `names` holds more than once, at `<path>[<name>]`: "<what> `<name>` is
+    /// declared <n> times". Returns whether every name is unique.
+    fn unique<'a>(&mut self, names: impl Iterator<Item = &'a str>, path: &str, what: &str) -> bool {
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        for name in names {
+            *counts.entry(name).or_default() += 1;
+        }
+        let mut unique = true;
+        for (name, count) in counts {
+            if count > 1 {
+                self.report(
+                    format!("{path}[{name}]"),
+                    format!("{what} `{name}` is declared {count} times"),
+                );
+                unique = false;
+            }
+        }
+        unique
+    }
+
+    /// A list of non-empty strings at `key`; absent is an empty list.
+    fn strings(&mut self, fields: &Fields<'_>, key: &str) -> Option<Vec<String>> {
+        let items = self.list(fields, key, false);
+        if fields.get(key).is_some_and(|n| !matches!(n, Node::Seq(_))) {
+            return None;
+        }
+        let values: Vec<Option<String>> = items
+            .iter()
+            .enumerate()
+            .map(|(index, (_, item))| {
+                self.string_value(item, &format!("{}[{index}]", fields.at(key)))
+            })
+            .collect();
+        values.into_iter().collect()
+    }
+
+    /// A reading: a non-empty string, or a YAML boolean read as `true` or `false`, so that the
+    /// readings `[true, false, later]` need no quotes (design § 22 R30).
+    fn reading(&mut self, node: &Node, path: &str) -> Option<String> {
+        match node {
+            Node::Bool(b) => Some(b.to_string()),
+            other => self.string_value(other, path),
+        }
+    }
+
+    /// The lifecycle an ecosystem declares (`docs/format.md` "Declared lifecycle"): at least one
+    /// state, each named once; transitions between declared states, each listed once, none
+    /// leaving a terminal state.
+    fn system_lifecycle(&mut self, node: &Node, path: &str) -> Option<SystemLifecycle> {
+        let f = self.fields(node, path, &["states", "transitions"])?;
+        let items = self.list(&f, "states", true);
+        if items.is_empty() && matches!(f.get("states"), Some(Node::Seq(_))) {
+            self.report(f.at("states"), "must not be empty");
+        }
+        let states: Vec<Option<DeclaredState>> = items
+            .into_iter()
+            .map(|(path, item)| self.declared_state(item, &path))
+            .collect();
+        let transitions: Vec<Option<DeclaredTransition>> = self
+            .list(&f, "transitions", false)
+            .into_iter()
+            .map(|(path, item)| self.declared_transition(item, &path))
+            .collect();
+        let states: Vec<DeclaredState> = states.into_iter().collect::<Option<_>>()?;
+        if states.is_empty() {
+            return None;
+        }
+        let unique = self.unique(
+            states.iter().map(|s| s.name.as_str()),
+            &f.at("states"),
+            "state",
+        );
+        let transitions: Vec<DeclaredTransition> =
+            transitions.into_iter().collect::<Option<_>>()?;
+        let mut sound = unique;
+        let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+        for (index, t) in transitions.iter().enumerate() {
+            let at = format!("{}[{index}]", f.at("transitions"));
+            for (key, name) in [("from", &t.from), ("to", &t.to)] {
+                if !states.iter().any(|s| &s.name == name) {
+                    self.report(
+                        format!("{at}.{key}"),
+                        format!("`{name}` is not a declared state"),
+                    );
+                    sound = false;
+                }
+            }
+            if states.iter().any(|s| s.name == t.from && s.terminal) {
+                self.report(
+                    format!("{at}.from"),
+                    format!("`{}` is terminal; no transition leaves it", t.from),
+                );
+                sound = false;
+            }
+            *seen.entry((&t.from, &t.to)).or_default() += 1;
+        }
+        for ((from, to), count) in seen {
+            if count > 1 {
+                self.report(
+                    f.at("transitions"),
+                    format!("the transition from `{from}` to `{to}` is declared {count} times"),
+                );
+                sound = false;
+            }
+        }
+        sound.then_some(SystemLifecycle {
+            states,
+            transitions,
+        })
+    }
+
+    fn declared_state(&mut self, node: &Node, path: &str) -> Option<DeclaredState> {
+        let f = self.fields(
+            node,
+            path,
+            &["name", "requirements", "organization", "terminal"],
+        )?;
+        let name = self.required(&f, "name");
+        let requirements = self.strings(&f, "requirements");
+        let organization = self.optional(&f, "organization");
+        let terminal = match f.get("terminal") {
+            None => Some(false),
+            Some(Node::Bool(b)) => Some(*b),
+            Some(_) => {
+                self.report(f.at("terminal"), "expected true or false");
+                None
+            }
+        };
+        Some(DeclaredState {
+            name: name?,
+            requirements: requirements?,
+            organization: organization.ok()?,
+            terminal: terminal?,
+        })
+    }
+
+    fn declared_transition(&mut self, node: &Node, path: &str) -> Option<DeclaredTransition> {
+        let f = self.fields(node, path, &["from", "to", "requirements", "note"])?;
+        let from = self.required(&f, "from");
+        let to = self.required(&f, "to");
+        let requirements = self.strings(&f, "requirements");
+        let note = self.optional(&f, "note");
+        Some(DeclaredTransition {
+            from: from?,
+            to: to?,
+            requirements: requirements?,
+            note: note.ok()?,
+        })
+    }
+
+    /// An assessment an ecosystem declares: its name and at least one reading, each once.
+    fn assessment_kind(&mut self, node: &Node, path: &str) -> Option<AssessmentKind> {
+        let f = self.fields(node, path, &["name", "readings"])?;
+        let name = self.required(&f, "name");
+        let at = f.at("readings");
+        let readings = match f.get("readings") {
+            Some(Node::Seq(items)) if items.is_empty() => {
+                self.report(&at, "must not be empty");
+                None
+            }
+            Some(Node::Seq(items)) => {
+                let values: Vec<Option<String>> = items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| self.reading(item, &format!("{at}[{index}]")))
+                    .collect();
+                let values: Option<Vec<String>> = values.into_iter().collect();
+                values
+                    .filter(|values| self.unique(values.iter().map(String::as_str), &at, "reading"))
+            }
+            Some(_) => {
+                self.report(&at, "expected a list");
+                None
+            }
+            None => {
+                self.report(&at, "required field is missing");
+                None
+            }
+        };
+        Some(AssessmentKind {
+            name: name?,
+            readings: readings?,
+        })
+    }
+
+    /// An assessment a system records: the name, the reading and the reason, all required.
+    fn assessment(&mut self, node: &Node, path: &str) -> Option<Assessment> {
+        let f = self.fields(node, path, &["name", "reading", "reason"])?;
+        let name = self.required(&f, "name");
+        let reading = match f.get("reading") {
+            Some(node) => self.reading(node, &f.at("reading")),
+            None => {
+                self.report(f.at("reading"), "required field is missing");
+                None
+            }
+        };
+        let reason = self.required(&f, "reason");
+        Some(Assessment {
+            name: name?,
+            reading: reading?,
+            reason: reason?,
         })
     }
 
@@ -1313,6 +1546,7 @@ impl Reader {
                 "bindings",
                 "capabilities",
                 "contracts",
+                "assessments",
             ],
         )?;
         let id = self.required(&f, "id");
@@ -1326,7 +1560,9 @@ impl Reader {
                 .ok_or(()),
             other => other.map(|_| None),
         };
-        let lifecycle = self.required_enum(&f, "lifecycle", Lifecycle::ALL, Lifecycle::as_str);
+        // A state of the lifecycle the ecosystem declares, or of the six default ones: checked
+        // against the ecosystem after the whole topology is read (`crate::lifecycle`).
+        let lifecycle = self.required(&f, "lifecycle");
         let owner = self.required(&f, "owner");
         let purpose = self.required(&f, "purpose");
         let bindings: Vec<Option<Binding>> = self
@@ -1344,6 +1580,19 @@ impl Reader {
             .into_iter()
             .map(|(path, item)| self.contract(item, &path))
             .collect();
+        let assessments: Vec<Option<Assessment>> = self
+            .list(&f, "assessments", false)
+            .into_iter()
+            .map(|(path, item)| self.assessment(item, &path))
+            .collect();
+        let assessments: Option<Vec<Assessment>> = assessments.into_iter().collect();
+        let assessments = assessments.filter(|list| {
+            self.unique(
+                list.iter().map(|a| a.name.as_str()),
+                &f.at("assessments"),
+                "assessment",
+            )
+        });
         Some(System {
             id: id?,
             name: name.ok()?,
@@ -1356,6 +1605,7 @@ impl Reader {
             bindings: bindings.into_iter().collect::<Option<_>>()?,
             capabilities: capabilities.into_iter().collect::<Option<_>>()?,
             contracts: contracts.into_iter().collect::<Option<_>>()?,
+            assessments: assessments?,
         })
     }
 
@@ -1502,14 +1752,34 @@ impl Reader {
         })
     }
 
-    /// One operation of a change; `relocate` is the one this release reads.
+    /// One operation of a change: `relocate` and `transition` are the ones this release reads.
     fn operation(&mut self, node: &Node, path: &str) -> Option<Operation> {
-        let f = self.fields(node, path, &["op", "system", "from", "to"])?;
+        let op = match node {
+            Node::Map(entries) => entries.iter().find_map(|(k, v)| match (k, v) {
+                (Node::Str(k), Node::Str(v)) if k == "op" => Some(v.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let keys: &[&str] = if op == Some("transition") {
+            &["op", "system", "to"]
+        } else {
+            &["op", "system", "from", "to"]
+        };
+        let f = self.fields(node, path, keys)?;
         let op = self.required(&f, "op")?;
+        if op == "transition" {
+            let system = self.required_id(&f, "system");
+            let to = self.required(&f, "to");
+            return Some(Operation::Transition(Transition {
+                system: system?,
+                to: to?,
+            }));
+        }
         if op != "relocate" {
             self.report(
                 f.at("op"),
-                format!("`{op}` is not one of: relocate (the other operations of § 11.2 are not read yet)"),
+                format!("`{op}` is not one of: relocate, transition (the other operations of § 11.2 are not read yet)"),
             );
             return None;
         }
@@ -1568,7 +1838,25 @@ fn canonicalize(topology: &mut Topology) {
         sort(&mut system.bindings, |b| &b.id);
         sort(&mut system.capabilities, |c| &c.id);
         sort(&mut system.contracts, |c| &c.id);
+        sort(&mut system.assessments, |a| &a.name);
     }
+    let ecosystem = &mut topology.ecosystem;
+    if let Some(lifecycle) = &mut ecosystem.system_lifecycle {
+        for state in &mut lifecycle.states {
+            state.requirements.sort();
+        }
+        sort(&mut lifecycle.states, |s| &s.name);
+        for transition in &mut lifecycle.transitions {
+            transition.requirements.sort();
+        }
+        lifecycle
+            .transitions
+            .sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    }
+    for kind in &mut ecosystem.assessments {
+        kind.readings.sort();
+    }
+    sort(&mut ecosystem.assessments, |k| &k.name);
     sort(&mut topology.systems, |s| &s.id);
     sort(&mut topology.aliases, |a| &a.name);
     sort(&mut topology.relationships, |r| &r.id);

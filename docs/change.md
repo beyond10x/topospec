@@ -30,18 +30,42 @@ change:
 | `change.actor` | who proposes the change (an OrgSpec actor reference, text; the § 6.1 minimum) |
 | `change.operations` | the operations, applied in order, each to the result of the one before; at least one |
 
-One operation exists in this release, `relocate` (§ 11.2 Relocate: change a binding without
-changing logical identity):
+Two operations exist in this release; any other operation of § 11.2 is a `TS-SCHEMA` finding
+until its story lands. `relocate` (§ 11.2 Relocate: change a binding without changing logical
+identity):
 
 | field | meaning |
 |---|---|
-| `op` | `relocate`; any other operation of § 11.2 is a `TS-SCHEMA` finding until its story lands |
+| `op` | `relocate` |
 | `system` | the system whose binding moves: its ID, or an alias of it (§ 6.2) |
 | `from` | the locator the binding holds now |
 | `to` | the locator it moves to; not `from` |
 
 Every binding of the system whose locator is exactly `from` moves to `to`. Its ID, its kind, the
 system's ID and every other field, every other binding and every relationship stay as they are.
+
+### Transition
+
+`transition` (§ 11.1, design § 22 R30) moves a system to another lifecycle state:
+
+| field | meaning |
+|---|---|
+| `op` | `transition` |
+| `system` | the system that moves: its ID, or an alias of it (§ 6.2) |
+| `to` | the state it moves to; the state it leaves is the one it is in (no `from`: a `from` is an unknown field) |
+
+```yaml
+operations:
+  - op: transition
+    system: demo:delta
+    to: graduated
+```
+
+The system's `lifecycle` becomes `to`; nothing else changes. When the ecosystem's lifecycle
+([`format.md`](format.md) "Declared lifecycle"; without one, the transitions of § 11.1) lists no
+transition from the state the system was in to `to`, the move is `TS-LIFECYCLE-TRANSITION` (below).
+Operations apply in order, so a second transition of the same system leaves the state the first
+one entered.
 
 ## Checks
 
@@ -63,8 +87,17 @@ The post-state is then resolved again (its findings as in [`format.md`](format.m
 as `topospec validate` checks a topology, by the one function both commands call
 (`policy::check`): its lines are printed on stderr in the order `topospec validate` prints them,
 the TS003 lines of [`graph.md`](graph.md) first, then the policy findings in the order of
-[`policy.md`](policy.md), not sorted again as text. A build cycle (TS003) or an enforced policy
-finding exits 1; a `mode: report` finding is printed and does not fail the run.
+[`policy.md`](policy.md), not sorted again as text, then the lifecycle findings of the post-state
+([`format.md`](format.md) "Declared lifecycle": `TS-ASSESSMENT-NAME`, `TS-ASSESSMENT-READING`,
+`TS-LIFECYCLE-STATE`). A build cycle (TS003), an enforced policy finding or a lifecycle finding
+exits 1; a `mode: report` finding is printed and does not fail the run.
+
+Then each transition the lifecycle does not list, one line in order of operation, exit 1, an
+enforced violation (§ 12.2):
+
+```text
+TS-LIFECYCLE-TRANSITION $.change.operations[0].to: system `demo:delta` moves from `graduation-candidate` to `maintained`, a transition the ecosystem's system_lifecycle does not list
+```
 
 Then the change's consumer references (§ 11.2 Relocate: "verify redirects and consumer
 references"): each end of a relationship that names the artifact at a locator the change
@@ -78,6 +111,7 @@ TS-CONSUMER-REFERENCE $.relationships[demo:docs-link].target: relationship `demo
 
 | code | finding |
 |---|---|
+| `TS-LIFECYCLE-TRANSITION` | a `transition` moves a system from its state to `to`, and the ecosystem's lifecycle lists no such transition (§ 11.1 where it declares none); exit 1 |
 | `TS-CONSUMER-REFERENCE` | a relationship's `source` or `target` is `{kind: artifact, id: <from>}` for the `from` of a relocation; exit 1 |
 
 ## Output
@@ -123,3 +157,10 @@ CLI), a binding of another system (`BindingOfAnotherSystem`) and a binding not a
 (`BindingNotAtFrom`; both `TS002` in the CLI at a current base). Otherwise it sets the binding's
 locator and nothing else. The ESS model holds no topology digest, so `TS-STALE-BASE` has no ESS
 refusal. `BindSystem` in `spec/2-model/system.yaml` creates the binding it moves (§ 22 R18).
+
+`TakeDeclaredTransition` in `spec/4-composition/ecosystem.yaml` states a transition under a
+declared lifecycle: it refuses an ecosystem without one (`NoDeclaredLifecycle`) and a transition
+the declaration does not list (`UndeclaredTransition`, `TS-LIFECYCLE-TRANSITION` in the CLI). The
+state it leaves is input there, not the system's stored state (design § 22 R30). A transition of
+the six default states is one of the System lifecycle's own commands (`IncubateSystem` and the
+rest, `spec/2-model/system.yaml`).

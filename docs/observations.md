@@ -116,9 +116,13 @@ base URL. A URL with a user or a password in it is refused with exit 2, and the 
 not repeat it: every adapter message and every recording names URLs built on the base URL.
 
 Exit codes (design § 12.2): 0 the output is written; 2 invalid arguments, spec or recording;
-4 the adapter failed or the output could not be written. A recording is invalid when its
-`responses.json` does not parse, has an unknown or a missing key or a value of the wrong type,
-a `recorded_at` that is not a UTC time `YYYY-MM-DDTHH:MM:SSZ`, a body name that is not a plain
+4 the adapter failed or the output could not be written. A spec is invalid when it does not load
+or resolve, and when a system is in a state its lifecycle does not hold or records an assessment
+its ecosystem does not declare: those exit 2 with the lines `topospec validate` prints
+(`TS-LIFECYCLE-STATE`, `TS-ASSESSMENT-NAME`, `TS-ASSESSMENT-READING`; [`format.md`](format.md)
+"Declared lifecycle", design § 22 R30 (4)), before any recording or request. A recording is
+invalid when its `responses.json` does not parse, has an unknown or a missing key or a value of
+the wrong type, a `recorded_at` that is not a UTC time `YYYY-MM-DDTHH:MM:SSZ`, a body name that is not a plain
 file name or a URL recorded twice; the message names the file and the JSON path
 (`…/responses.json: $.recorded_at: …`). The adapter fails, naming itself
 (`topospec discover: github: …`), on a rate-limit response (403 with no requests remaining or a

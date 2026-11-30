@@ -320,3 +320,85 @@ types:
       summary: >-
         The ID of an ecosystem, such as `b10x`: the qualifier of the IDs of its systems
         (§ 6.2, § 22 R14).
+
+  # The lifecycle an ecosystem declares for its systems, and the assessments it declares
+  # (§ 6.3, § 11, § 22 R30). ESS fixes an entity's lifecycle states when the specification is
+  # written, so a lifecycle each ecosystem declares is data: these records, which the Rust
+  # checker reads a system's state, its transitions and its assessments against.
+  - name: topospec.shared.OrganizationRef
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        A reference to the organization a system in a declared lifecycle state belongs to, such
+        as `steward` (§ 22 R30). Organizations are OrgSpec's; TopoSpec references their
+        identities (§ 4).
+
+  - name: topospec.shared.DeclaredState
+    kind: struct
+    fields:
+      - name: name
+        type: String
+        summary: The state's name, the value of a system's `lifecycle`, such as `maintained`.
+      - name: requirements
+        type: List<String>
+        summary: What holds of a system in the state, text; empty when nothing is named.
+      - name: organization
+        type: Optional<topospec.shared.OrganizationRef>
+        summary: >-
+          The organization a system in the state belongs to; absent where the state keeps the
+          system's organization.
+      - name: terminal
+        type: Boolean
+        summary: Whether no transition leaves the state.
+    naming:
+      summary: A state of the lifecycle an ecosystem declares for its systems (§ 22 R30).
+
+  - name: topospec.shared.DeclaredTransition
+    kind: struct
+    fields:
+      - name: from
+        type: String
+        summary: The name of the declared state the transition leaves.
+      - name: to
+        type: String
+        summary: The name of the declared state the transition enters.
+      - name: requirements
+        type: List<String>
+        summary: What must hold for the transition, text; empty when nothing is named.
+      - name: note
+        type: Optional<String>
+        summary: Free text, such as `abandonment`.
+    naming:
+      summary: A transition of the lifecycle an ecosystem declares for its systems (§ 22 R30).
+
+  - name: topospec.shared.SystemLifecycleId
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        The ID of the lifecycle an ecosystem declares for its systems: the ecosystem's ID, such
+        as `demo`, since an ecosystem declares at most one, which DeclareSystemLifecycle holds
+        under any ID (§ 22 R30).
+
+  - name: topospec.shared.AssessmentKind
+    kind: struct
+    fields:
+      - name: name
+        type: String
+        summary: The assessment's name, such as `graduation`.
+      - name: readings
+        type: List<String>
+        summary: The readings a system's assessment of this name may give, such as `later`.
+    naming:
+      summary: An assessment an ecosystem declares for its systems (§ 22 R30).
+
+  - name: topospec.shared.AssessmentId
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        The ID of an assessment a system records: the system's ID, `/assessment/` and the
+        assessment's name, such as `demo:beta/assessment/graduation`. The format names no ID
+        for it: a system records at most one assessment of each name, which AssessSystem holds
+        under any ID (§ 22 R30).

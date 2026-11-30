@@ -74,9 +74,19 @@ fn the_specification_validates() {
     let output = validate(".");
     let text = text(&output);
     assert!(output.status.success(), "spec/ is refused:\n{text}");
+    // Every scenario `spec/ess-inputs.yaml` lists is read: its count follows the list.
+    let inputs = std::fs::read_to_string(spec_dir().join("ess-inputs.yaml"))
+        .expect("spec/ess-inputs.yaml reads");
+    let scenarios = inputs
+        .lines()
+        .filter(|line| line.starts_with("  - scenarios/"))
+        .count();
+    assert!(scenarios > 0, "spec/ess-inputs.yaml lists no scenario");
     assert!(
-        text.contains("topospec v1 — 10 file(s), 5 scenario(s), valid"),
-        "spec/ does not report itself valid:\n{text}"
+        text.contains(&format!(
+            "topospec v1 — 10 file(s), {scenarios} scenario(s), valid"
+        )),
+        "spec/ does not report itself valid with its {scenarios} scenarios:\n{text}"
     );
 }
 

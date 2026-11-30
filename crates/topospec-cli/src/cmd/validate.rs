@@ -1,13 +1,16 @@
 //! `topospec validate --spec <file> [--digest] [--strict]`: loads, normalizes and resolves one
 //! declaration file and the system and policy files it names (`docs/format.md`), then runs the
 //! built-in graph check TS003 (`docs/graph.md`) and the policies of the topology
-//! (`docs/policy.md`). Exit 2 with one `<code> <path>: <message>` line per loader or resolver
-//! finding on stderr, in the loader's typed order. Otherwise the lines of `policy::check` are
-//! printed on stderr: every TS003 line, then every policy finding in the order `evaluate` returns
-//! them (code, policy ID, message; `docs/policy.md`), not sorted again as text. The run exits 1 when
-//! there is a TS003 cycle or an enforced policy finding (an `error` finding of a `mode: enforce`
-//! policy, or of any policy with `--strict`), and else exits 0, so that a `mode: report` finding is
-//! printed and does not fail the run. With `--digest` the digest is printed either way: it
+//! (`docs/policy.md`), and the lifecycle states and assessments of its systems against what the
+//! ecosystem declares (`docs/format.md` "Declared lifecycle"). Exit 2 with one `<code> <path>:
+//! <message>` line per loader or resolver finding on stderr, in the loader's typed order.
+//! Otherwise the lines of `policy::check` are printed on stderr: every TS003 line, then every
+//! policy finding in the order `evaluate` returns them (code, policy ID, message;
+//! `docs/policy.md`), not sorted again as text; then the findings of `lifecycle::check`
+//! (TS-ASSESSMENT-NAME, TS-ASSESSMENT-READING, TS-LIFECYCLE-STATE, by code, path and message).
+//! The run exits 1 when there is a TS003 cycle, an enforced policy finding (an `error` finding of
+//! a `mode: enforce` policy, or of any policy with `--strict`) or a lifecycle finding, and else
+//! exits 0, so that a `mode: report` finding is printed and does not fail the run. With `--digest` the digest is printed either way: it
 //! identifies the input, not its verdict (design § 22 R18 (10)). Exit 4 when the output cannot be
 //! written (design § 12.2).
 
@@ -16,6 +19,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use topospec_core::graph::LocalPredicates;
+use topospec_core::lifecycle;
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::policy::check;
 
@@ -67,10 +71,16 @@ pub fn run(args: &[String]) -> ExitCode {
         }
     };
     let checked = check(&resolved, &LocalPredicates);
-    let code = if checked.failed(strict) { 1 } else { 0 };
+    let lifecycle = lifecycle::check(&resolved);
+    let code = if checked.failed(strict) || !lifecycle.is_empty() {
+        1
+    } else {
+        0
+    };
+    let lines: String = lifecycle.iter().map(|f| format!("{f}\n")).collect();
     let mut stderr = io::stderr().lock();
     if stderr
-        .write_all(checked.lines().as_bytes())
+        .write_all(format!("{}{lines}", checked.lines()).as_bytes())
         .and_then(|()| stderr.flush())
         .is_err()
     {

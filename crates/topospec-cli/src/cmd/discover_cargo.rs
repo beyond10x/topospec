@@ -15,6 +15,7 @@ use std::process::ExitCode;
 use topospec_adapters::cargo::{self, ADAPTER};
 use topospec_adapters::clock;
 use topospec_adapters::http::{Live, REQUEST_TIMEOUT, Replay};
+use topospec_core::lifecycle;
 use topospec_core::load::{MAX_INPUT_BYTES, load_and_resolve_file};
 use topospec_core::observe::ObservationSet;
 
@@ -87,7 +88,14 @@ pub fn run(args: &[String]) -> ExitCode {
     };
 
     let topology = match load_and_resolve_file(Path::new(spec)) {
-        Ok(resolved) => resolved.topology,
+        Ok(resolved) => {
+            let findings = lifecycle::check(&resolved);
+            if !findings.is_empty() {
+                let text: String = findings.iter().map(|f| format!("{f}\n")).collect();
+                return to_stderr(&text, 2);
+            }
+            resolved.topology
+        }
         Err(diagnostics) => {
             let text: String = diagnostics.iter().map(|d| format!("{d}\n")).collect();
             return to_stderr(&text, 2);

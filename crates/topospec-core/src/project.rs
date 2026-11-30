@@ -12,8 +12,8 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::model::{
-    Binding, ContractKind, EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle,
-    RelationshipStatus, Stability, SystemKind,
+    Binding, ContractKind, EdgeType, EndpointKind, EndpointRef, Layer, RelationshipStatus,
+    Stability, SystemKind,
 };
 use crate::resolve::Resolved;
 
@@ -73,7 +73,7 @@ pub struct SystemPart {
     pub domain: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layer: Option<Layer>,
-    pub lifecycle: Lifecycle,
+    pub lifecycle: String,
     pub owner: String,
     pub purpose: String,
     pub bindings: Vec<Binding>,
@@ -125,7 +125,7 @@ impl GraphDocument {
                     kind: system.kind,
                     domain: system.domain.clone(),
                     layer: system.layer,
-                    lifecycle: system.lifecycle,
+                    lifecycle: system.lifecycle.clone(),
                     owner: system.owner.clone(),
                     purpose: system.purpose.clone(),
                     bindings: system.bindings.clone(),

@@ -864,11 +864,34 @@ fn outcome(command: &Value, name: &str) -> Value {
         .unwrap_or_else(|| panic!("no outcome {name}: {command}"))
 }
 
+/// The field of a system that only the commands reading its ecosystem's declared lifecycle set
+/// (design § 22 R30): its state under that lifecycle.
+const DECLARED_STATE: &str = "declared_lifecycle";
+
 /// Design § 22 R14 (15): a system's authored attributes are reachable. IntroduceSystem takes
-/// and sets every field of a system, so no field is left without a value it was given.
+/// and sets every field of a system, so no field is left without a value it was given, but its
+/// state under a declared lifecycle: that is set only by EnterDeclaredState and
+/// TakeDeclaredTransition, which read the declaration (R30), and each of them sets it.
 #[test]
 fn introduce_system_sets_every_field_of_a_system() {
-    let fields = system_fields();
+    let mut fields = system_fields();
+    assert!(fields.remove(DECLARED_STATE), "{fields:?}");
+    for (command, accepted) in [
+        ("topospec.ecosystem.EnterDeclaredState", "entered"),
+        ("topospec.ecosystem.TakeDeclaredTransition", "taken"),
+    ] {
+        let ir = inspect(command);
+        let outcome = outcome(&ir, accepted);
+        assert_eq!(
+            outcome["subject"]["entity"], "topospec.system.System",
+            "{outcome}"
+        );
+        assert_eq!(
+            set_targets(&outcome),
+            BTreeSet::from([DECLARED_STATE.to_string()]),
+            "{command} sets the declared state and nothing else"
+        );
+    }
     let ir = inspect("topospec.system.IntroduceSystem");
     let mut input = names(&ir["commands"]["input"]);
     assert!(input.remove("system_id"), "{input:?}");
@@ -900,7 +923,8 @@ const MUTABLE: [&str; 8] = [
 
 /// Design § 22 R14 (21), R17: a system's `placeholders` names its fields whose value is a
 /// placeholder (§ 8: "Ownership and lifecycle values above are placeholders"), so it names each
-/// field of a system but itself, and its lifecycle, which is the state and no field.
+/// field of a system but itself, and its lifecycle, which is the state and no field. The state
+/// under a declared lifecycle (R30) is that same lifecycle value, so `lifecycle` names it too.
 #[test]
 fn placeholders_can_name_every_field_of_a_system_and_its_lifecycle() {
     let ir = inspect("topospec.shared.SystemField");
@@ -910,6 +934,7 @@ fn placeholders_can_name_every_field_of_a_system_and_its_lifecycle() {
         .collect();
     let mut expected = system_fields();
     assert!(expected.remove("placeholders"), "{expected:?}");
+    assert!(expected.remove(DECLARED_STATE), "{expected:?}");
     expected.insert("lifecycle".to_string());
     assert_eq!(variants, expected);
 }
@@ -1185,9 +1210,18 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
         suite.to_str().expect("a UTF-8 path"),
     ]);
     assert!(status.success(), "synthesize failed:\n{out}\n{err}");
-    assert!(
-        out.contains(" 0 refusal occurrence(s)"),
-        "synthesize refused an obligation:\n{out}\n{err}"
+    // Every obligation synthesis refuses is covered by an authored scenario that reaches it
+    // (`covers:`, design § 22 R30 (6)(e)); an uncovered one fails here. The summary line reads
+    // `<n> refusal occurrence(s)`, then `, <m> covered by authored` when m > 0.
+    let count = |after: &str| -> Option<u64> {
+        let at = out.find(after)?;
+        out[..at].rsplit(' ').next()?.parse().ok()
+    };
+    let refused = count(" refusal occurrence(s)").expect("synthesize prints its refusal count");
+    let covered = count(" covered by authored").unwrap_or(0);
+    assert_eq!(
+        refused, covered,
+        "synthesize refused an obligation no authored scenario covers:\n{out}\n{err}"
     );
     let (status, out, err) = ess(&[
         "verify",
@@ -1263,6 +1297,13 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
     );
     required
         .push("topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it".to_string());
+    // The authored scenarios that cover the refusals of `AssessSystem` (R30 (6)(e)).
+    for scenario in [
+        "a-system-records-only-a-declared-assessment",
+        "a-system-records-one-assessment-of-each-name",
+    ] {
+        required.push(format!("topospec.ecosystem/authored/{scenario}"));
+    }
     let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
     assert!(
         missing.is_empty(),
