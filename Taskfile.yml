@@ -80,7 +80,7 @@ tasks:
           echo "test: the ten slowest tests (seconds)"
           if [ -f "$junit" ]; then
             sed -n 's/.*<testcase name="\([^"]*\)" classname="\([^"]*\)".* time="\([0-9.]*\)".*/\3 \2 \1/p' "$junit" |
-              sort -rn | head -10
+              sort -rn | sed -n '1,10p'
           else
             echo "test: no $junit"
           fi
