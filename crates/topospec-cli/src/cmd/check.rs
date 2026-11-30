@@ -8,12 +8,14 @@
 //! named `<name>.topospec-graph.yaml`, the `ecosystem.yaml` in the projection's directory and the
 //! one above it (design § 22 R26). A projection whose `source.digest` is not its source's digest
 //! is refused: as the wrong source when the source is of another ecosystem than the projection's
-//! `ecosystem`, else as stale. Exit 2 on
+//! `ecosystem`, else as stale. Each refusal about the source names its file relative to the working
+//! directory and whether the lookup found it or `--spec` gave it; the diagnostics of a source the
+//! lookup took and that does not load follow a line naming it. Exit 2 on
 //! bad arguments or input, with `{"error": "<text>"}` on stdout in the JSON form and a message on
 //! stderr in the text form; exit 4 when the output cannot be written.
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use topospec_adapters::cargo::{self, SystemStatus};
@@ -248,6 +250,56 @@ fn candidates(projection: &str) -> Vec<PathBuf> {
     found
 }
 
+/// How the source of a run was taken; a refusal about the source says which.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Taken {
+    /// Found by the lookup of [`source_of`].
+    Lookup,
+    /// Named by `--spec`.
+    Spec,
+}
+
+impl Taken {
+    fn phrase(self) -> &'static str {
+        match self {
+            Taken::Lookup => "found by the lookup",
+            Taken::Spec => "given by --spec",
+        }
+    }
+}
+
+/// `path` as a refusal names it: relative to the working directory, `..` for each directory above
+/// it, without `.` components. A `..` in `path` stays as written, since a symbolic link may stand
+/// before it. Without a working directory, `path` as given.
+fn shown(path: &Path) -> String {
+    let Ok(cwd) = std::env::current_dir() else {
+        return path.display().to_string();
+    };
+    let absolute = cwd.join(path);
+    let parts: Vec<Component> = absolute
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .collect();
+    let base: Vec<Component> = cwd.components().collect();
+    let common = parts
+        .iter()
+        .zip(&base)
+        .take_while(|(part, base)| part == base)
+        .count();
+    let mut relative = PathBuf::new();
+    for _ in common..base.len() {
+        relative.push("..");
+    }
+    for part in &parts[common..] {
+        relative.push(part.as_os_str());
+    }
+    if relative.as_os_str().is_empty() {
+        ".".to_string()
+    } else {
+        relative.display().to_string()
+    }
+}
+
 /// The source of the projection at `projection`: the first of its candidates that exists, or the
 /// refusal naming them all.
 fn source_of(projection: &str) -> Result<PathBuf, String> {
@@ -255,10 +307,7 @@ fn source_of(projection: &str) -> Result<PathBuf, String> {
     if let Some(found) = candidates.iter().find(|path| path.is_file()) {
         return Ok(found.clone());
     }
-    let names: Vec<String> = candidates
-        .iter()
-        .map(|path| path.display().to_string())
-        .collect();
+    let names: Vec<String> = candidates.iter().map(|path| shown(path)).collect();
     let listed = match names.split_last() {
         Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
         Some((last, _)) => last.clone(),
@@ -281,10 +330,10 @@ pub fn run(args: &[String]) -> ExitCode {
         Err((format, message)) => return refuse(format, &message),
     };
     let format = args.format;
-    let spec = match (&args.spec, &args.projection) {
-        (Some(spec), _) => PathBuf::from(spec),
+    let (spec, taken) = match (&args.spec, &args.projection) {
+        (Some(spec), _) => (PathBuf::from(spec), Taken::Spec),
         (None, Some(projection)) => match source_of(projection) {
-            Ok(path) => path,
+            Ok(path) => (path, Taken::Lookup),
             Err(message) => return refuse(format, &message),
         },
         (None, None) => unreachable!("parse requires one"),
@@ -292,10 +341,18 @@ pub fn run(args: &[String]) -> ExitCode {
     let resolved = match load_and_resolve_file(&spec) {
         Ok(resolved) => resolved,
         Err(diagnostics) => {
-            let text: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+            let mut text = Vec::new();
+            if taken == Taken::Lookup {
+                text.push(format!(
+                    "the lookup took {} as the projection's source, and it does not load or resolve:",
+                    shown(&spec)
+                ));
+            }
+            text.extend(diagnostics.iter().map(ToString::to_string));
             return refuse(format, &text.join("\n"));
         }
     };
+    let file = format!("{}, {}", shown(&spec), taken.phrase());
     if let Some(projection) = &args.projection {
         let text = match read(projection) {
             Ok(text) => text,
@@ -312,15 +369,14 @@ pub fn run(args: &[String]) -> ExitCode {
                 return refuse(
                     format,
                     &format!(
-                        "the wrong source: the projection is of the ecosystem {projected:?}, and {} is of the ecosystem {source:?}",
-                        spec.display()
+                        "the wrong source: the projection is of the ecosystem {projected:?}, and {file}, is of the ecosystem {source:?}"
                     ),
                 );
             }
             return refuse(
                 format,
                 &format!(
-                    "the projection is stale: its source.digest {digest} is not the digest of its source, {current}"
+                    "the projection is stale: its source.digest {digest} is not the digest of its source, {current}; its source is {file}"
                 ),
             );
         }
