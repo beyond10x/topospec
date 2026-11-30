@@ -6,10 +6,10 @@
 //! implements the trait and [`LocalPredicates`] is removed. Callers use the trait only. The
 //! rendering and the checks of this module are documented in `docs/graph.md`.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::model::{EdgeType, EndpointKind};
+use crate::model::{EdgeType, EndpointKind, EndpointRef};
 use crate::resolve::Resolved;
 
 /// A named projection of `topospec graph --view` (design § 12.2).
@@ -43,10 +43,13 @@ impl View {
     }
 }
 
-/// The directed graph of the relationships of some edge types. Its nodes are every declared system
-/// and every endpoint of a selected relationship, by ID; a system endpoint named by an alias is the
-/// system the alias resolves to. Its edges run from source to target; two relationships between
-/// the same two nodes are one edge.
+/// The directed graph of the relationships of some edge types. A node is an endpoint kind and an
+/// ID: every declared system, and every endpoint of a selected relationship. A system endpoint
+/// named by an alias is the system the alias resolves to. Two endpoints of different kinds are two
+/// nodes even when they share an ID (only the IDs a topology declares share one namespace,
+/// TS001). A node is named by its label: a system by its ID, any other node by `<kind> <id>`,
+/// which no ID can spell, since an ID holds no space. Its edges run from source to target; two
+/// relationships between the same two nodes are one edge.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Projection {
     edge_types: Vec<EdgeType>,
@@ -55,11 +58,48 @@ pub struct Projection {
 }
 
 impl Projection {
-    /// The projection of `resolved` onto the relationships whose type is one of `edge_types`.
+    /// The projection of `resolved` onto the relationships whose type is one of `edge_types`. A
+    /// capability or contract endpoint is its own node.
     pub fn select(resolved: &Resolved, edge_types: &[EdgeType]) -> Self {
+        Self::project(resolved, edge_types, false)
+    }
+
+    /// The projection of `resolved` that `view` names. In the build view a capability or contract
+    /// endpoint stands for the system that provides it (design § 22 R7 (2)); one whose provider
+    /// does not resolve is its own node.
+    pub fn view(resolved: &Resolved, view: View) -> Self {
+        let by_provider = match view {
+            View::Build => true,
+        };
+        Self::project(resolved, view.edge_types(), by_provider)
+    }
+
+    fn project(resolved: &Resolved, edge_types: &[EdgeType], by_provider: bool) -> Self {
         let mut edge_types = edge_types.to_vec();
         edge_types.sort();
         edge_types.dedup();
+        let mut providers: BTreeMap<(EndpointKind, &str), &str> = BTreeMap::new();
+        if by_provider {
+            for system in &resolved.topology.systems {
+                for c in &system.capabilities {
+                    providers.insert((EndpointKind::Capability, &c.id), &system.id);
+                }
+                for c in &system.contracts {
+                    providers.insert((EndpointKind::Contract, &c.id), &system.id);
+                }
+            }
+        }
+        let node = |end: &EndpointRef| -> String {
+            match end.kind {
+                EndpointKind::System => {
+                    resolved.aliases.get(&end.id).unwrap_or(&end.id).to_string()
+                }
+                kind => match providers.get(&(kind, end.id.as_str())) {
+                    Some(system) => system.to_string(),
+                    None => format!("{kind} {}", end.id),
+                },
+            }
+        };
         let mut nodes: BTreeSet<String> = resolved
             .topology
             .systems
@@ -67,18 +107,12 @@ impl Projection {
             .map(|s| s.id.clone())
             .collect();
         let mut edges = BTreeSet::new();
-        let node = |kind: EndpointKind, id: &str| -> String {
-            match (kind, resolved.aliases.get(id)) {
-                (EndpointKind::System, Some(system)) => system.clone(),
-                _ => id.to_string(),
-            }
-        };
         for r in &resolved.topology.relationships {
             if !edge_types.contains(&r.edge_type) {
                 continue;
             }
-            let source = node(r.source.kind, &r.source.id);
-            let target = node(r.target.kind, &r.target.id);
+            let source = node(&r.source);
+            let target = node(&r.target);
             nodes.insert(source.clone());
             nodes.insert(target.clone());
             edges.insert((source, target));
@@ -90,28 +124,23 @@ impl Projection {
         }
     }
 
-    /// The projection of `resolved` that `view` names.
-    pub fn view(resolved: &Resolved, view: View) -> Self {
-        Self::select(resolved, view.edge_types())
-    }
-
     /// The edge types the projection selects, sorted.
     pub fn edge_types(&self) -> &[EdgeType] {
         &self.edge_types
     }
 
-    /// The node IDs, in byte order.
+    /// The node labels, in byte order.
     pub fn nodes(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().map(String::as_str)
     }
 
-    /// The edges as `(source, target)`, in byte order of source, then target.
+    /// The edges as `(source, target)` labels, in byte order of source, then target.
     pub fn edges(&self) -> impl Iterator<Item = (&str, &str)> {
         self.edges.iter().map(|(s, t)| (s.as_str(), t.as_str()))
     }
 
-    /// The projection as a mermaid flowchart: one node `n<i>` per node in ID order, labelled with
-    /// its ID, then one `-->` line per edge in the order of [`Projection::edges`].
+    /// The projection as a mermaid flowchart: one node `n<i>` per node in label order, labelled
+    /// with its label, then one `-->` line per edge in the order of [`Projection::edges`].
     pub fn mermaid(&self) -> String {
         let index: Vec<&str> = self.nodes().collect();
         let at = |id: &str| index.binary_search(&id).expect("an edge joins two nodes");
@@ -133,7 +162,7 @@ impl Projection {
 /// with the first check that needs each, and with nothing else.
 pub trait GraphPredicates {
     /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
-    /// node with an edge to itself (a cycle of one). Each cycle is its member IDs in byte order,
+    /// node with an edge to itself (a cycle of one). Each cycle is its member labels in byte order,
     /// and the cycles come in byte order of their member lists; each cycle comes once.
     fn cycles(&self, graph: &Projection) -> Vec<Vec<String>>;
 }
@@ -223,8 +252,9 @@ fn strongly_connected(adjacency: &[Vec<usize>]) -> Vec<Vec<usize>> {
     components
 }
 
-/// One TS003 finding (design § 9.2): a cycle of the build projection, as its sorted member IDs.
-/// It prints as one line, `TS003 $.relationships: a cycle in the build projection: <a>, <b>`.
+/// One TS003 finding (design § 9.2): a cycle of the build projection, as its sorted member labels
+/// (a system's ID, `<kind> <id>` for any other node). It prints as one line,
+/// `TS003 $.relationships: a cycle in the build projection: <a>, <b>`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BuildCycle {
     pub members: Vec<String>,

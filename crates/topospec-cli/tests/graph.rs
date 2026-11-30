@@ -86,6 +86,21 @@ fn validate_reports_a_self_loop_as_a_cycle_of_one() {
 }
 
 #[test]
+fn validate_reports_a_build_cycle_through_a_providers_contract() {
+    let output = topospec(&[
+        "validate",
+        "--spec",
+        &fixture("graph/fail-TS003-contract.yaml"),
+    ]);
+    assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
+    assert!(output.stdout.is_empty());
+    assert_eq!(
+        stderr(&output),
+        "TS003 $.relationships: a cycle in the build projection: demo:alpha, demo:beta\n"
+    );
+}
+
+#[test]
 fn validate_prints_no_digest_for_a_build_cycle() {
     let output = topospec(&[
         "validate",
