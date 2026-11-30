@@ -96,8 +96,21 @@ const FOUNDATION: &str = "  - id: demo:foundation
     explanation: Foundations reach no consumer.
 ";
 
+/// The code of the fixture `fail-<code>-<case>.yaml`: the parts of `<code>-<case>` up to the
+/// first one with a lower-case letter, so `TS004` and `TS-SCHEMA`.
+fn fixture_code(name: &str) -> String {
+    name.strip_prefix("fail-")
+        .expect("a fail- fixture")
+        .split('-')
+        .take_while(|part| !part.chars().any(|c| c.is_ascii_lowercase()))
+        .collect::<Vec<_>>()
+        .join("-")
+}
+
 /// The acceptance of story `boundary-policies`, in the core: each `fixtures/policy/pass-*.yaml`
-/// has no finding and each `fail-<code>-*.yaml` has findings of `<code>` only.
+/// has no finding, each `fail-<code>-*.yaml` of a policy code has findings of `<code>` only, and
+/// each `fail-TS-SCHEMA-*.yaml`, a policy that can never report, is refused at load with
+/// `TS-SCHEMA` findings only.
 #[test]
 fn every_policy_fixture_passes_or_fails_with_its_code() {
     let dir = fixtures().join("policy");
@@ -109,6 +122,11 @@ fn every_policy_fixture_passes_or_fails_with_its_code() {
     assert_eq!(
         names,
         [
+            "fail-TS-SCHEMA-empty-matrix.yaml",
+            "fail-TS-SCHEMA-empty-source-layers.yaml",
+            "fail-TS-SCHEMA-every-reachable-layer.yaml",
+            "fail-TS-SCHEMA-every-target-layer.yaml",
+            "fail-TS-SCHEMA-no-selected-row.yaml",
             "fail-TS004-upward.yaml",
             "fail-TS005-foundation.yaml",
             "pass-layers.yaml",
@@ -116,7 +134,21 @@ fn every_policy_fixture_passes_or_fails_with_its_code() {
         ]
     );
     for name in names {
-        let resolved = resolved_file(&dir.join(&name));
+        let path = dir.join(&name);
+        if name.starts_with("fail-TS-") {
+            let code = fixture_code(&name);
+            let lines: Vec<String> = match load_and_resolve_file(&path) {
+                Ok(_) => panic!("{name} is accepted"),
+                Err(found) => found.iter().map(Diagnostic::to_string).collect(),
+            };
+            assert_eq!(lines.len(), 1, "{name}: {lines:?}");
+            assert!(
+                lines[0].starts_with(&format!("{code} ")),
+                "{name}: {lines:?}"
+            );
+            continue;
+        }
+        let resolved = resolved_file(&path);
         assert!(
             !resolved.topology.policies.is_empty(),
             "{name} holds no policy"
@@ -125,12 +157,7 @@ fn every_policy_fixture_passes_or_fails_with_its_code() {
         if name.starts_with("pass-") {
             assert!(lines.is_empty(), "{name}: {lines:?}");
         } else {
-            let code = name
-                .strip_prefix("fail-")
-                .unwrap()
-                .split('-')
-                .next()
-                .unwrap();
+            let code = fixture_code(&name);
             assert!(!lines.is_empty(), "{name} has no finding");
             for line in &lines {
                 assert!(line.starts_with(&format!("{code} ")), "{name}: {line}");
@@ -437,6 +464,87 @@ fn a_malformed_policy_is_ts_schema() {
     }
 }
 
+/// A policy that its declaration alone keeps from ever reporting is refused at load, `TS-SCHEMA`
+/// (`docs/policy.md` § A policy that can never report): it selects no system, judges no selected
+/// layer, or allows every layer to every system it judges.
+#[test]
+fn a_policy_that_can_never_report_is_ts_schema() {
+    let all = "[semantics, primitives, execution, composition, experience]";
+    let policy = |select: &str, assert: &str| {
+        format!(
+            "  - {{id: demo:p, select: {{{select}edge_types: [build_depends_on]}}, assert: {{{assert}}}, severity: error, mode: report, explanation: E}}\n"
+        )
+    };
+    let never = "so the policy can never report";
+    let cases: Vec<(String, String)> = vec![
+        (
+            policy("source_layers: [], ", "reachable_layers: [semantics]"),
+            "TS-SCHEMA $.policies[demo:p].select.source_layers: must not be empty".into(),
+        ),
+        (
+            policy("source_layers: [], ", "target_layers: [semantics]"),
+            "TS-SCHEMA $.policies[demo:p].select.source_layers: must not be empty".into(),
+        ),
+        (
+            policy("", "target_layers: {}"),
+            "TS-SCHEMA $.policies[demo:p].assert.target_layers: must not be empty".into(),
+        ),
+        (
+            policy("source_layers: [primitives], ", "target_layers: {}"),
+            "TS-SCHEMA $.policies[demo:p].assert.target_layers: must not be empty".into(),
+        ),
+        (
+            policy(
+                "source_layers: [semantics, primitives], ",
+                "target_layers: {execution: [semantics], experience: [semantics]}",
+            ),
+            format!(
+                "TS-SCHEMA $.policies[demo:p].assert.target_layers: has no row for a selected layer (semantics, primitives), {never}"
+            ),
+        ),
+        (
+            policy("", &format!("target_layers: {all}")),
+            format!(
+                "TS-SCHEMA $.policies[demo:p].assert.target_layers: allows every layer to each selected layer, {never}"
+            ),
+        ),
+        (
+            policy(
+                "source_layer: execution, ",
+                &format!("target_layers: {{execution: {all}, semantics: [semantics]}}"),
+            ),
+            format!(
+                "TS-SCHEMA $.policies[demo:p].assert.target_layers: allows every layer to each selected layer, {never}"
+            ),
+        ),
+        (
+            policy("", &format!("reachable_layers: {all}")),
+            format!(
+                "TS-SCHEMA $.policies[demo:p].assert.reachable_layers: allows every layer to each selected layer, {never}"
+            ),
+        ),
+    ];
+    for (policy, expected) in cases {
+        assert_eq!(refused(&document(&[], &policy)), [expected], "{policy}");
+    }
+    let reports = [
+        policy("", "target_layers: []"),
+        policy("", "reachable_layers: []"),
+        policy(
+            "source_layers: [semantics, execution], ",
+            &format!("target_layers: {{semantics: {all}, execution: [semantics]}}"),
+        ),
+        policy(
+            "",
+            "target_layers: [semantics, primitives, execution, composition]",
+        ),
+        policy("", "graph: acyclic"),
+    ];
+    for policy in reports {
+        load_str(&document(&[], &policy)).unwrap_or_else(|d| panic!("{policy}: {d:?}"));
+    }
+}
+
 #[test]
 fn a_policy_id_is_an_id_of_the_one_namespace() {
     let policy = |id: &str| {
@@ -583,7 +691,26 @@ fn reachable_gives_each_reached_node_once_with_a_shortest_witness_path_in_byte_o
         ("tool", "portal"),
         ("portal", "kernel"),
     ]);
-    let paths = LocalPredicates.reachable(&graph, "demo:kernel");
+    let at = |label: &str| graph.position(label).expect("a node");
+    let (kernel, nouns, portal) = (at("demo:kernel"), at("demo:nouns"), at("demo:portal"));
+    let trees = LocalPredicates.reachable(&graph, &[kernel, nouns, kernel]);
+    assert_eq!(trees.len(), 3, "one tree per start, in the order given");
+    assert_eq!(trees[0], trees[2]);
+    assert_eq!(trees[0].start, kernel);
+    let reached: Vec<&str> = trees[0]
+        .reached
+        .iter()
+        .map(|&(node, _)| graph.label(node))
+        .collect();
+    assert_eq!(
+        reached,
+        ["demo:engine", "demo:kernel", "demo:portal", "demo:tool"]
+    );
+    let paths: Vec<Vec<String>> = trees[0]
+        .reached
+        .iter()
+        .map(|&(node, _)| trees[0].path(&graph, node).expect("reached"))
+        .collect();
     assert_eq!(
         paths,
         [
@@ -593,8 +720,65 @@ fn reachable_gives_each_reached_node_once_with_a_shortest_witness_path_in_byte_o
             vec!["demo:kernel", "demo:tool"],
         ]
     );
-    assert!(LocalPredicates.reachable(&graph, "demo:nouns").is_empty());
-    assert!(LocalPredicates.reachable(&graph, "demo:absent").is_empty());
+    assert_eq!(trees[1].start, nouns);
+    assert!(trees[1].reached.is_empty());
+    assert_eq!(trees[1].path(&graph, portal), None);
+    assert_eq!(graph.position("demo:absent"), None);
+    assert!(LocalPredicates.reachable(&graph, &[]).is_empty());
+}
+
+/// 1,000 primitives systems and 20,000 distinct edges, each from a system to one declared after
+/// it (no cycle), and one TS005 policy they all meet: the dense case of design § 16 ("1,000
+/// systems and 20,000 edges in under five seconds"). Each selected system reaches most of the
+/// systems after it, so a witness path per reached node, not per finding, costs about n^3 / 6
+/// labels. `evaluate` is bounded at the five seconds of § 16 in the test profile.
+#[test]
+fn ts005_over_1000_systems_and_20000_downward_edges_with_no_finding_ends_within_the_design_bound() {
+    const SYSTEMS: usize = 1000;
+    const EDGES: usize = 20_000;
+    let mut text = String::from("schema: topospec/0.1\necosystem:\n  id: demo\nsystems:\n");
+    for i in 0..SYSTEMS {
+        text.push_str(&format!(
+            "  - {{id: demo:s{i:04}, kind: library, domain: systems, layer: primitives, lifecycle: experimental, owner: demo:o, purpose: Link}}\n"
+        ));
+    }
+    text.push_str("relationships:\n");
+    let mut edges = BTreeSet::new();
+    let mut seed: u64 = 0x2545_f491_4f6c_dd1d;
+    while edges.len() < EDGES {
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % SYSTEMS as u64) as usize
+        };
+        let (a, b) = (next(), next());
+        if a != b {
+            edges.insert((a.min(b), a.max(b)));
+        }
+    }
+    for (i, (source, target)) in edges.iter().enumerate() {
+        text.push_str(&format!(
+            "  - {{id: demo:e{i:05}, type: build_depends_on, source: {{kind: system, id: demo:s{source:04}}}, target: {{kind: system, id: demo:s{target:04}}}}}\n"
+        ));
+    }
+    text.push_str("policies:\n");
+    text.push_str(FOUNDATION);
+    let resolved = resolved(&text);
+    let (send, receive) = std::sync::mpsc::channel();
+    let started = std::time::Instant::now();
+    std::thread::spawn(move || {
+        let _ = send.send(evaluate(&resolved, &LocalPredicates).len());
+    });
+    match receive.recv_timeout(std::time::Duration::from_secs(5)) {
+        Ok(found) => {
+            assert_eq!(found, 0, "every system is primitives");
+            eprintln!("evaluate: {:?}", started.elapsed());
+        }
+        Err(_) => panic!(
+            "evaluate of one TS005 policy over 1,000 systems and 20,000 edges ran over 5 s (design § 16)"
+        ),
+    }
 }
 
 #[test]

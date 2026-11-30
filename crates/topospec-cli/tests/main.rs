@@ -13,6 +13,7 @@ mod model;
 mod negative;
 mod observe;
 mod policy;
+mod policy_adversary;
 mod project;
 mod prose_paths;
 mod resolve;

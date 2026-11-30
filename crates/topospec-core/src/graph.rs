@@ -53,7 +53,8 @@ impl View {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Projection {
     edge_types: Vec<EdgeType>,
-    nodes: BTreeSet<String>,
+    /// The node labels in byte order, each once; a node's index is its position.
+    nodes: Vec<String>,
     edges: BTreeSet<(String, String)>,
 }
 
@@ -127,7 +128,7 @@ impl Projection {
         }
         Self {
             edge_types,
-            nodes,
+            nodes: nodes.into_iter().collect(),
             edges,
         }
     }
@@ -140,6 +141,16 @@ impl Projection {
     /// The node labels, in byte order.
     pub fn nodes(&self) -> impl Iterator<Item = &str> {
         self.nodes.iter().map(String::as_str)
+    }
+
+    /// The position of the node `label`: its index in the order of [`Projection::nodes`].
+    pub fn position(&self, label: &str) -> Option<usize> {
+        self.nodes.binary_search_by(|n| n.as_str().cmp(label)).ok()
+    }
+
+    /// The label of the node at `position`. A position that is no node's panics.
+    pub fn label(&self, position: usize) -> &str {
+        &self.nodes[position]
     }
 
     /// The edges as `(source, target)` labels, in byte order of source, then target.
@@ -166,21 +177,21 @@ impl Projection {
 /// The graph predicates of design § 9.2 and § 12.1 over a [`Projection`] (design § 22 R7).
 ///
 /// The trait holds what the checks built so far use: cycles (TS003), the layer matrix (TS004),
-/// reachability with a witness path (TS005) and the graph diff (`topospec change validate`).
-/// Reverse reachability and the containment tree join it with the first check that needs each,
-/// and with nothing else.
+/// reachability from many starts, each a tree that gives a witness path (TS005), and the graph
+/// diff (`topospec change validate`). Reverse reachability and the containment tree join it with
+/// the first check that needs each, and with nothing else.
 pub trait GraphPredicates {
     /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
     /// node with an edge to itself (a cycle of one). Each cycle is its member labels in byte order,
     /// and the cycles come in byte order of their member lists; each cycle comes once.
     fn cycles(&self, graph: &Projection) -> Vec<Vec<String>>;
 
-    /// Every node reachable from the node `from` by a path of one or more edges of `graph`, each
-    /// as a witness path from `from` to it, both ends included: a shortest path, found breadth
-    /// first with the targets of each node taken in byte order. The paths come in byte order of
-    /// the node they reach; `from` reaches itself only through a cycle, and a label that is no
-    /// node of `graph` reaches nothing.
-    fn reachable(&self, graph: &Projection, from: &str) -> Vec<Vec<String>>;
+    /// For each node position of `starts`, in the order given, the nodes reachable from it by a
+    /// path of one or more edges of `graph`, as a [`Reach`]: a breadth-first tree, the targets of
+    /// each node taken in byte order, so that each parent lies on a shortest path. A start reaches
+    /// itself only through a cycle. The adjacency of `graph` is built once for all starts. Each
+    /// start is a position of [`Projection::position`]; another one panics.
+    fn reachable(&self, graph: &Projection, starts: &[usize]) -> Vec<Reach>;
 
     /// Every edge of `graph` that the layer matrix `matrix` refuses, as `(source, target)` in the
     /// order of [`Projection::edges`]: both ends have a layer in `layers`, the source's layer has
@@ -204,6 +215,45 @@ pub trait GraphPredicates {
 pub struct GraphDiff {
     pub added: Vec<(String, String)>,
     pub removed: Vec<(String, String)>,
+}
+
+/// The breadth-first tree of the nodes one start reaches in a [`Projection`]
+/// ([`GraphPredicates::reachable`]), every node named by its position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reach {
+    /// The position of the start node.
+    pub start: usize,
+    /// Each node reached by one or more edges, in position order, with its parent: the node
+    /// before it on a shortest path from the start.
+    pub reached: Vec<(usize, usize)>,
+}
+
+impl Reach {
+    /// The parent of the node at `position`, if it is reached.
+    fn parent(&self, position: usize) -> Option<usize> {
+        self.reached
+            .binary_search_by_key(&position, |&(node, _)| node)
+            .ok()
+            .map(|i| self.reached[i].1)
+    }
+
+    /// The witness path from the start to the reached node at `to`, as labels of `graph`, both
+    /// ends included: a shortest one. `None` when `to` is not reached.
+    pub fn path(&self, graph: &Projection, to: usize) -> Option<Vec<String>> {
+        let mut at = self.parent(to)?;
+        let mut path = vec![graph.label(to).to_string()];
+        loop {
+            path.push(graph.label(at).to_string());
+            if at == self.start {
+                break;
+            }
+            at = self
+                .parent(at)
+                .expect("a node on a witness path is reached");
+        }
+        path.reverse();
+        Some(path)
+    }
 }
 
 /// The node labels of `graph` in byte order and, for each, the positions of its edges' targets
@@ -239,36 +289,35 @@ impl GraphPredicates for LocalPredicates {
         cycles
     }
 
-    fn reachable(&self, graph: &Projection, from: &str) -> Vec<Vec<String>> {
-        let (ids, adjacency) = adjacency(graph);
-        let Ok(start) = ids.binary_search(&from) else {
+    fn reachable(&self, graph: &Projection, starts: &[usize]) -> Vec<Reach> {
+        if starts.is_empty() {
             return Vec::new();
-        };
-        let mut parent: Vec<Option<usize>> = vec![None; ids.len()];
-        let mut queue = VecDeque::from([start]);
-        while let Some(v) = queue.pop_front() {
-            for &w in &adjacency[v] {
-                if parent[w].is_none() {
-                    parent[w] = Some(v);
-                    if w != start {
-                        queue.push_back(w);
-                    }
-                }
-            }
         }
-        (0..ids.len())
-            .filter_map(|reached| {
-                let mut at = parent[reached]?;
-                let mut path = vec![ids[reached].to_string()];
-                loop {
-                    path.push(ids[at].to_string());
-                    if at == start {
-                        break;
+        let (_, adjacency) = adjacency(graph);
+        let mut parent: Vec<Option<usize>> = vec![None; adjacency.len()];
+        let mut queue = VecDeque::new();
+        starts
+            .iter()
+            .map(|&start| {
+                let mut reached = Vec::new();
+                queue.push_back(start);
+                while let Some(v) = queue.pop_front() {
+                    for &w in &adjacency[v] {
+                        if parent[w].is_none() {
+                            parent[w] = Some(v);
+                            reached.push(w);
+                            if w != start {
+                                queue.push_back(w);
+                            }
+                        }
                     }
-                    at = parent[at].expect("a node reached has a parent");
                 }
-                path.reverse();
-                Some(path)
+                reached.sort_unstable();
+                let reached = reached
+                    .into_iter()
+                    .map(|w| (w, parent[w].take().expect("a node reached has a parent")))
+                    .collect();
+                Reach { start, reached }
             })
             .collect()
     }

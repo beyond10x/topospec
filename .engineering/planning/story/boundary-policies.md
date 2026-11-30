@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:boundary-policies
 kind: story
-status: active
+status: implemented
 title: 'M4: layer matrix (TS004) and foundation independence (TS005) as report-only policies of the b10x fixture'
 relations:
 - decomposes: epic:m4-boundary-governance
@@ -20,10 +20,11 @@ scope:
   path: fixtures/b10x/policies
 - confidence: cited
   path: fixtures/policy
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":2}}}
 - {from: "proposed", to: "active", at: "2026-11-30T04:12:44Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":2}}}
+- {from: "active", to: "implemented", at: "2026-11-30T04:57:43Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"test_result":1,"review_outcome":3}}}
 ---
 ## Epic
 
