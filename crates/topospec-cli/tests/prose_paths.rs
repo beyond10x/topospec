@@ -165,3 +165,187 @@ fn the_check_job_runs_prose_only_first_and_skips_every_later_step() {
         "steps after the path check without `{SKIP}`"
     );
 }
+
+/// The `run: |` body of the path check step (the second step of the `check` job).
+fn paths_step_script() -> String {
+    let text = std::fs::read_to_string(repo_root().join(".github/workflows/check.yml"))
+        .expect("read .github/workflows/check.yml");
+    let steps = steps_of(&text);
+    let step = &steps[1];
+    let body = step
+        .split_once("        run: |\n")
+        .expect("run: | of the path check step")
+        .1;
+    let mut script = String::new();
+    for line in body.lines() {
+        script.push_str(line.strip_prefix("          ").unwrap_or(line.trim_start()));
+        script.push('\n');
+    }
+    script
+}
+
+/// Runs `git` in `dir` with no user or system configuration.
+fn git(dir: &std::path::Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@example.invalid")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@example.invalid")
+        .output()
+        .expect("run git");
+    assert!(
+        output.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
+/// The `prose_only` output the path check step `script` writes for a pull request whose head
+/// applies `edits` (a path and its new content, `None` to delete it) to a small base tree, run
+/// on the merge commit as `actions/checkout` leaves it.
+fn paths_step_output(name: &str, script: &str, edits: &[(&str, Option<&str>)]) -> String {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-step-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let repo = dir.join("repo");
+    std::fs::create_dir_all(&repo).expect("fixture dir");
+    let root = repo_root();
+    let base: [(&str, String); 6] = [
+        (
+            "ci/prose-only.sh",
+            std::fs::read_to_string(root.join("ci/prose-only.sh")).expect("prose-only.sh"),
+        ),
+        (
+            "ci/prose-paths.txt",
+            std::fs::read_to_string(root.join("ci/prose-paths.txt")).expect("prose-paths.txt"),
+        ),
+        ("README.md", "readme\n".to_string()),
+        ("CLAUDE.md", "Read AGENTS.md.\n".to_string()),
+        ("crates/x/src/lib.rs", "pub fn x() {}\n".to_string()),
+        (".engineering/project.yaml", "name: x\n".to_string()),
+    ];
+    let write = |path: &str, content: Option<&str>| {
+        let file = repo.join(path);
+        match content {
+            Some(content) => {
+                std::fs::create_dir_all(file.parent().expect("parent")).expect("mkdir");
+                std::fs::write(&file, content).expect("write fixture file");
+            }
+            None => std::fs::remove_file(&file).expect("delete fixture file"),
+        }
+    };
+    git(&repo, &["init", "-q", "-b", "base"]);
+    for (path, content) in &base {
+        write(path, Some(content));
+    }
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-q", "-m", "base"]);
+    git(&repo, &["switch", "-q", "-c", "pr"]);
+    for (path, content) in edits {
+        write(path, *content);
+    }
+    git(&repo, &["add", "-A"]);
+    git(&repo, &["commit", "-q", "-m", "pr"]);
+    let head = git(&repo, &["rev-parse", "HEAD"]);
+    git(&repo, &["switch", "-q", "base"]);
+    git(
+        &repo,
+        &["commit", "-q", "--allow-empty", "-m", "base moves"],
+    );
+    git(&repo, &["merge", "-q", "--no-ff", "-m", "merge", "pr"]);
+    let script_file = dir.join("step.sh");
+    std::fs::write(&script_file, script).expect("write step script");
+    let output_file = dir.join("github-output");
+    let run = Command::new("bash")
+        .args(["--noprofile", "--norc", "-eo", "pipefail"])
+        .arg(&script_file)
+        .current_dir(&repo)
+        .env("EVENT", "pull_request")
+        .env("PR_HEAD", &head)
+        .env("GITHUB_OUTPUT", &output_file)
+        .env("RUNNER_TEMP", &dir)
+        .output()
+        .expect("run the path check step");
+    assert!(
+        run.status.success(),
+        "path check step: {:?}\n{}\n{}",
+        run.status,
+        String::from_utf8_lossy(&run.stdout),
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let outputs = std::fs::read_to_string(&output_file).expect("read GITHUB_OUTPUT");
+    let value = outputs
+        .lines()
+        .find_map(|l| l.strip_prefix("prose_only="))
+        .expect("prose_only output")
+        .to_string();
+    let _ = std::fs::remove_dir_all(&dir);
+    value
+}
+
+#[test]
+fn the_path_check_step_skips_a_planning_pull_request_and_runs_a_code_one() {
+    let script = paths_step_script();
+    assert_eq!(
+        paths_step_output(
+            "planning",
+            &script,
+            &[(".engineering/planning/stories/y.md", Some("y\n"))]
+        ),
+        "true"
+    );
+    assert_eq!(
+        paths_step_output(
+            "code",
+            &script,
+            &[("README.md", Some("new\n")), ("crates/x/src/lib.rs", None)]
+        ),
+        "false"
+    );
+}
+
+#[test]
+fn a_pull_request_that_breaks_the_files_check_does_not_pass_without_it() {
+    let taskfile = std::fs::read_to_string(repo_root().join("Taskfile.yml")).expect("Taskfile");
+    assert!(
+        taskfile.contains("grep -q 'AGENTS.md' CLAUDE.md"),
+        "the files check of the gate no longer reads CLAUDE.md; this case is stale"
+    );
+    let skipped = paths_step_output(
+        "files-check",
+        &paths_step_script(),
+        &[("CLAUDE.md", Some("no pointer\n"))],
+    ) == "true";
+    let text = std::fs::read_to_string(repo_root().join(".github/workflows/check.yml"))
+        .expect("read .github/workflows/check.yml");
+    let steps = steps_of(&text);
+    let runs_files_check = steps[2..].iter().any(|s| {
+        !unskipped(std::slice::from_ref(s)).is_empty()
+            && (s.contains("task files") || s.contains("grep -q 'AGENTS.md' CLAUDE.md"))
+    });
+    assert!(
+        !skipped || runs_files_check,
+        "a pull request that only drops the AGENTS.md pointer from CLAUDE.md skips every later \
+         step, and no step run on a prose-only pull request runs the files check that fails on it"
+    );
+}
+
+#[test]
+fn the_skip_condition_check_refuses_a_condition_that_widens_it() {
+    let text = format!(
+        "jobs:\n  check:\n    steps:\n      - uses: a\n      - name: b\n        {SKIP} || always()\n        run: cargo build\n      - name: c\n        {SKIP} || github.event_name == 'pull_request'\n        run: cargo test\n"
+    );
+    let steps = steps_of(&text);
+    assert_eq!(steps.len(), 3, "{steps:?}");
+    assert_eq!(
+        unskipped(&steps[1..]),
+        vec![&steps[1], &steps[2]],
+        "a step whose condition is the skip condition `||` something else runs on a prose-only \
+         pull request"
+    );
+}
