@@ -18,7 +18,7 @@ scope:
   path: crates/topospec-core/tests/conform.rs
 - confidence: cited
   path: fixtures/conform
-revision: 4
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
 ---
@@ -38,16 +38,23 @@ timestamps; outputs sorted canonically. § 12.2 exit codes 0, 1, 3.
   `crates/topospec-core/tests/conform.rs`, `fixtures/conform/`.
 - `topospec check --spec <file> --observations <file>... [--strict] [--format json|text]`; it
   evaluates the policies of `story:boundary-policies` through `policy.rs` and adds the comparison.
-- Comparison finding types: `unexpected-edge`, `missing-required-edge`, `unresolved-target`,
-  `stale-evidence`; each finding has policy ID, entities, expected and observed values, evidence
+- Comparison finding types: `unexpected-edge` and `missing-required-edge` are enforced
+  violations (FAIL, exit 1); `unresolved-target` and `stale-evidence` are missing evidence
+  (UNKNOWN, exit 3, design § 10.5); each finding has policy ID, entities, expected and observed values, evidence
   and fingerprint.
-- Coverage: a system with no observation makes the verdict UNKNOWN (exit 3), never PASS.
+- Coverage: a system with no observation gets a `missing-observation` finding and makes the
+  verdict UNKNOWN (exit 3), never PASS. A
+  FAIL outranks UNKNOWN: a run with an enforced violation exits 1 whatever the coverage.
 - Versioned JSON output.
-- Fixtures: `fixtures/conform/fail-<type>.yaml` for each finding type,
-  `fixtures/conform/unknown-missing-observation.yaml`.
+- Fixtures: one directory per case, holding `ecosystem.yaml` and `observations.json`:
+  `fixtures/conform/fail-unexpected-edge/`, `fixtures/conform/fail-missing-required-edge/`,
+  `fixtures/conform/unknown-unresolved-target/`, `fixtures/conform/unknown-stale-evidence/`,
+  `fixtures/conform/unknown-missing-observation/`, each with a reordered copy
+  `reordered/` beside its files.
 
 ## Acceptance
 
-`topospec check --strict --format json` prints, for each `fixtures/conform/fail-<type>.yaml`, one
-finding of that `<type>` whose fingerprint is the same over two runs and over a reordered copy of
-the input.
+For each directory `fixtures/conform/<verdict>-<type>/`, `topospec check --strict --format json
+--spec <dir>/ecosystem.yaml --observations <dir>/observations.json` exits 1 for `fail` and 3 for
+`unknown`, and prints one finding of that `<type>` whose fingerprint is the same on the copy in
+`<dir>/reordered/`.

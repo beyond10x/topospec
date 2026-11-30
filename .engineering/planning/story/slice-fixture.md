@@ -15,7 +15,7 @@ scope:
   path: fixtures/b10x/ecosystem.yaml
 - confidence: cited
   path: fixtures/b10x/systems
-revision: 3
+revision: 4
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 3}
 ---
@@ -39,9 +39,10 @@ repositories only. Owners, lifecycle and criticality are placeholders until main
 - Declared intended relationships between them, each with `status: proposed` and a citation of
   the manifest line that motivates it, or none.
 - `fixtures/b10x/README.md`: the pinned commit per repository and which values are placeholders.
+- That each binding exists at its commit is checked against the repositories by
+  `story:github-inventory` (repository and commit) and `story:cargo-evidence` (`Cargo.toml` at the
+  commit); `topospec validate` makes no network request.
 
 ## Acceptance
 
-`topospec validate --spec fixtures/b10x/ecosystem.yaml` exits 0; each repository binding names a
-public repository of the organization at a 40-hex commit, and each Cargo package binding names a
-package whose `Cargo.toml` exists at that commit.
+`topospec validate --spec fixtures/b10x/ecosystem.yaml` exits 0.

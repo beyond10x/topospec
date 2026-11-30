@@ -14,7 +14,7 @@ scope:
   path: Taskfile.yml
 - confidence: cited
   path: spec
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":4}}}
 ---
@@ -43,7 +43,8 @@ before it moves to active.
   references a source and a target).
 - Negative examples under `spec/negative/`: a duplicate entity name and an edge type outside the
   enumeration.
-- A `spec` step in `Taskfile.yml` that `task check` runs.
+- A `spec` step in `Taskfile.yml` that `task check` runs, and the `ess` version it needs pinned
+  in one file the CI job installs from.
 
 ## Out of Scope
 

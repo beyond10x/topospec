@@ -18,7 +18,7 @@ scope:
   path: fixtures/adapters/cargo
 - confidence: cited
   path: fixtures/b10x/observations/cargo.json
-revision: 5
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":2}}}
 ---
@@ -46,12 +46,12 @@ scripts during discovery.
   as unexamined configurations. Registry dependencies (no git or path source) are recorded as
   unexamined too: a registry name is not mapped to a system in the slice.
 - A coverage section in `cargo.json`: per slice system, observed or not-observed and why (for
-  example no `Cargo.toml` at the root), and the `unresolved` and `ambiguous` lists.
+  example no `Cargo.toml` at the root), and the `unresolved` and `ambiguous` lists. Each Cargo
+  package binding of `fixtures/b10x/` is listed `found` or `binding-not-found` at its commit.
 - A manifest fixture with a `build.rs` that would write a marker file; the test fails if the
   marker exists.
 
 ## Acceptance
 
-Every observation in the committed `fixtures/b10x/observations/cargo.json` names a commit, path
-and locator that exist in that public repository at that commit, and its coverage section names
-all six slice systems and lists each `unresolved` and `ambiguous` dependency by name.
+The coverage section of the committed `fixtures/b10x/observations/cargo.json` lists every Cargo
+package binding of `fixtures/b10x/` as `found` at its pinned commit.

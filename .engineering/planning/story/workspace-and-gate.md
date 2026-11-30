@@ -30,7 +30,7 @@ scope:
   path: crates/topospec-core/tests/main.rs
 - confidence: cited
   path: rust-toolchain.toml
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":3}}}
 ---
@@ -48,6 +48,9 @@ binary per crate. Epic M2: the core does no network IO, held by a test.
 ## Scope
 
 - `Cargo.toml` workspace with `crates/topospec-core` (no IO) and `crates/topospec-cli`.
+  The dependencies the later stories of `crates/topospec-core` need are declared here once
+  (`serde`, `serde_json`, `serde_yaml`, `sha2`, and `proptest` as a dev-dependency), so no later
+  story edits `crates/topospec-core/Cargo.toml`.
 - The module skeleton every later story fills, so no two stories edit one file:
   - `crates/topospec-core/src/lib.rs` declaring `model`, `load`, `resolve`, `graph`, `policy`,
     `change`, `observe`, `conform`, each an empty file;
