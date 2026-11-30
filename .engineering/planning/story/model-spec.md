@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:model-spec
 kind: story
-status: active
+status: implemented
 title: 'M2: the TopoSpec nouns and edge types have their typed home and validate'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -14,10 +14,11 @@ scope:
   path: Taskfile.yml
 - confidence: cited
   path: spec
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":4}}}
 - {from: "proposed", to: "active", at: "2026-11-30T01:50:41Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":4}}}
+- {from: "active", to: "implemented", at: "2026-11-30T02:26:45Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"test_result":1,"review_outcome":4}}}
 ---
 ## Epic
 

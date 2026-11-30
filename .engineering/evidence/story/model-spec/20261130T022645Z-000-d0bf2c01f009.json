@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T02:26:45Z",
+  "actor": "human:operator",
+  "artifact": "story:model-spec",
+  "kind": "story",
+  "revision": 7,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "check job on bd267f9 (42 tests, spec validated with ess 0.99.22)",
+    "reference": "https://github.com/beyond10x/topospec/actions/runs/46340009599/job/141589189903"
+  }
+}

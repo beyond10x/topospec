@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:ci-path-skip
 kind: story
-status: active
+status: implemented
 title: 'M2: planning-only pull requests pass the check job without building'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -19,10 +19,11 @@ scope:
   path: ci/prose-paths.txt
 - confidence: cited
   path: crates/topospec-cli/tests/prose_paths.rs
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T02:05:15Z", actor: "human:operator", revision: 4}
+- {from: "active", to: "implemented", at: "2026-11-30T02:26:45Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"test_result":2}}}
 ---
 ## Epic
 
