@@ -8,6 +8,8 @@
 
 > A software ecosystem should be specified, reasoned about, governed and evolved as a system—not inferred from its repository layout.
 
+This document designs the software-architecture domain of TopoSpec; the general core comes in v0.2.
+
 ## 1. Executive summary
 
 TopoSpec is a proposed specification framework for the architecture of an evolving software ecosystem. It represents logical systems, their responsibilities, contracts, capabilities, dependencies, ownership, lifecycle and implementation bindings as a typed graph. Its executable semantics validate architecture changes, compare intended and observed architecture, and produce evidence of conformance.
