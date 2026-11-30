@@ -3,6 +3,7 @@
 
 mod change;
 mod conform;
+mod conform_adversary;
 mod graph;
 mod graph_adversary;
 mod kpis;
