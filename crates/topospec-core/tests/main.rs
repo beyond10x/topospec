@@ -1,0 +1,13 @@
+//! The one integration-test binary of `topospec-core`: one module per core module, and the
+//! check that the core reaches no network crate.
+
+mod change;
+mod conform;
+mod graph;
+mod layout;
+mod load;
+mod model;
+mod no_network;
+mod observe;
+mod policy;
+mod resolve;
