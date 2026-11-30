@@ -22,11 +22,11 @@ systems:                             # required, a list (may be empty)
     owner: demo:maintainers          # required
     purpose: Read the nouns          # required
     bindings:                        # optional
-      - {id: demo:alpha.repository, kind: repository, locator: https://example.org/alpha}
+      - {id: demo:alpha/repository, kind: repository, locator: https://example.org/alpha}
     capabilities:                    # optional; the system is the provider
-      - {id: demo:alpha.parse, context: parsing}
+      - {id: demo:alpha/parse, context: parsing}
     contracts:                       # optional; the system is the provider
-      - {id: demo:alpha.api, kind: package_api, stability: stable, reference: alpha@1}
+      - {id: demo:alpha/api, kind: package_api, stability: stable, reference: alpha@1}
 aliases:                             # optional
   - {name: alpha, target: demo:alpha}
 relationships:                       # optional
@@ -37,13 +37,15 @@ relationships:                       # optional
 ```
 
 - The file is UTF-8, at most 16 MiB (16,777,216 bytes); a byte order mark at its start is
-  dropped. It holds no YAML tag (`!name`, `!!binary`, `!!str`, `!`).
+  dropped. It holds no YAML tag (`!name`, `!!binary`, `!!str`, `!`). Tags are found by a second
+  pass with the safe-Rust parser `saphyr-parser`; text it cannot read is `TS-YAML` even where the
+  first parser (libyaml, through `serde_yaml_ng`) accepted it.
 - Every field not listed is refused. Every string is non-empty. A `null` value counts as absent.
   A number is never a string: `1`, `1.0` and an integer of any size are a wrong type, and the keys
   `1`, `1.0` and `'1'` are three different keys.
 - Every ID (each `id`, `owner`, `domain`, alias `name` and `target`, endpoint `id`) matches
-  `^[A-Za-z0-9][A-Za-z0-9._:-]*$`: ASCII only, no space, no line break, no `/`, `->`, `#` or `?`
-  (design § 22 R9, R11). A scoped ID is written with `.`, as in `demo:alpha.parse`.
+  `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`: ASCII only, no space, no line break, no `->`, `#` or `?`,
+  and no `/` at the start (design § 22 R9, R11). A scoped ID uses `/`, as in `demo:alpha/parse`.
 - Closed sets: system `kind`, `layer`, `lifecycle`, binding `kind`, contract `kind` and
   `stability`, endpoint `kind` and relationship `type` take exactly the values of
   `spec/domains/topology.yaml`.
@@ -75,14 +77,14 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 | code | finding |
 |---|---|
 | `TS-INPUT-SIZE` | the file is over 16 MiB; it is not parsed (design § 22 R11) |
-| `TS-YAML` | the text is not UTF-8, not one YAML document, or it holds a YAML tag |
+| `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |
 | `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract and relationship IDs share one namespace |
 | `TS002` | a reference that does not resolve: an endpoint, or an alias target that is neither a system nor an alias |
 | `TS-ALIAS-AMBIGUOUS` | an alias declared twice, or an alias that is also a declared ID |
 | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
-| `TS-ID-CHARS` | an ID outside `^[A-Za-z0-9][A-Za-z0-9._:-]*$` (design § 22 R9, R11) |
+| `TS-ID-CHARS` | an ID outside `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (design § 22 R9, R11) |
 
 Each code has its `fixtures/validate/fail-<code>.yaml`, except `TS-INPUT-SIZE`: a 16 MiB file is
 not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-YAML` or
