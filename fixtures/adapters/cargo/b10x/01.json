@@ -2,14 +2,17 @@
   "tree": [
     {
       "path": "Cargo.toml",
+      "sha": "48fd6f1f8343c5ddd3ac7880e8ccbe0aff2849a7",
       "type": "blob"
     },
     {
       "path": "crates/cloudspec-sim/Cargo.toml",
+      "sha": "6f69ca7a0179bc852d06fbd4c2cb95aa18704d25",
       "type": "blob"
     },
     {
       "path": "crates/cloudspec/Cargo.toml",
+      "sha": "cae33c215abcec1225c805c7903f2e6a7cff5955",
       "type": "blob"
     }
   ],

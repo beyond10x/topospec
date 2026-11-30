@@ -2,222 +2,277 @@
   "tree": [
     {
       "path": "Cargo.toml",
+      "sha": "7eb4aeee78f95435198a1b3800dab11529f3f7bf",
       "type": "blob"
     },
     {
       "path": "crates/edge/ess-cli/Cargo.toml",
+      "sha": "92cbf2e25832a905775dd15e8829aad251bbe1fc",
       "type": "blob"
     },
     {
       "path": "crates/edge/ess-cli/tests/fixtures/adversary-browser-target/Cargo.toml",
+      "sha": "6cdb9f719c1a66426acb70e9c4e5bdc685981541",
       "type": "blob"
     },
     {
       "path": "crates/edge/ess-cli/tests/fixtures/browser-target/Cargo.toml",
+      "sha": "2a1ba5c2e99778cf77395d57056f837ed113f6e6",
       "type": "blob"
     },
     {
       "path": "crates/edge/ess-xtask/Cargo.toml",
+      "sha": "c0bec3a9708c24f75716b9ae6f0769f91b53b3fb",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-cli-project/Cargo.toml",
+      "sha": "aed5af8e0cac95d2b3f41e5a8ba9a1c49ce13f9b",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-deployment/Cargo.toml",
+      "sha": "7965d0e48f58e5b636f05afe7ec050547aa636b1",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-entity-runtime/Cargo.toml",
+      "sha": "d5221d118fac2824796bea8c7e378c7c1f978eb0",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-gen/Cargo.toml",
+      "sha": "5307f6894be79ad64fa29a143c1f5c956194166e",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-openapi/Cargo.toml",
+      "sha": "6f0097966f535749281917e3259ae0f2575e9241",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-publisher/Cargo.toml",
+      "sha": "dcf420fd5d0d25aa699025dc63e99eba6da8f3dc",
       "type": "blob"
     },
     {
       "path": "crates/generate/ess-synth/Cargo.toml",
+      "sha": "2522ed771c5033ec50a83f5eeab1bc362c3f7052",
       "type": "blob"
     },
     {
       "path": "crates/generate/schema-contract/Cargo.toml",
+      "sha": "876f4c12bede421766dc23413e3c5787b8aa275b",
       "type": "blob"
     },
     {
       "path": "crates/infra/ess-kubernetes/Cargo.toml",
+      "sha": "62f1a05fbfab65f32566ee80fd652b8e4de85f97",
       "type": "blob"
     },
     {
       "path": "crates/infra/infra-analyze/Cargo.toml",
+      "sha": "96f378a2c6344e66c04bfd5d0631763645b157d2",
       "type": "blob"
     },
     {
       "path": "crates/infra/infra-compiler/Cargo.toml",
+      "sha": "6fee6ccd5c4bffb157607b6802562e9760505e09",
       "type": "blob"
     },
     {
       "path": "crates/infra/infra-domain/Cargo.toml",
+      "sha": "2593fb6a8793f749c17c54d5f2beea9389f950d4",
       "type": "blob"
     },
     {
       "path": "crates/infra/infra-project/Cargo.toml",
+      "sha": "e16c054a88712c25c1bb5157b896314c0dfc3205",
       "type": "blob"
     },
     {
       "path": "crates/infra/infra-spec/Cargo.toml",
+      "sha": "a54a0a7b0a8955362529bdbb8f967a1c471963b9",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-cli-contract/Cargo.toml",
+      "sha": "86f5824327793cdaa3a47374d66ae9bc1a8be29e",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-compiler/Cargo.toml",
+      "sha": "4fe49c13ec1dd8a178739d774d95e685827fa6a4",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-composition/Cargo.toml",
+      "sha": "107ad63904a9babe7b2dda0e58b552ad5b5ac6f9",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-composition/tests/fixtures/two-components/expected/rust-client/Cargo.toml",
+      "sha": "56ce2f37efcea7d3990009b3793008f68c9d4508",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-domain/Cargo.toml",
+      "sha": "41a9d1238f75c023b85113551b904121989cb862",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-http/Cargo.toml",
+      "sha": "ba88c4f4c160e6bbd257ff60a7056ee3a4a549b6",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-primitives/Cargo.toml",
+      "sha": "5c69a94ae673b91e3467d7f1cba9429fc5fb3e2b",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-realization/Cargo.toml",
+      "sha": "141985efef8f357bb085d6c04800a992634376fd",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-service-contract/Cargo.toml",
+      "sha": "c2d1945697cc318b17eef139065b6c932b4d7c6f",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-transport/Cargo.toml",
+      "sha": "6eb6aea68d790b3e22402bd10f1b96de5e40e32d",
       "type": "blob"
     },
     {
       "path": "crates/specify/ess-yaml/Cargo.toml",
+      "sha": "06460b5da9f5c7a05b3271d60baa5e9b0a4e508d",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui-check/Cargo.toml",
+      "sha": "f9ff4c278e5605c61f6a6f932fd889f7d8630c8b",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui-docs/Cargo.toml",
+      "sha": "1c52ac03b17ff1d22736f6c46eebed8632b2538f",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui-react/Cargo.toml",
+      "sha": "05cda646f7238eb36876e505347612a988046a45",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui-test/Cargo.toml",
+      "sha": "05d6d16a96a00e1d97e56c3984f2743df3a56360",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui-tui/Cargo.toml",
+      "sha": "7a568fddc9215b41c9b73de2982220eafa293d79",
       "type": "blob"
     },
     {
       "path": "crates/ui/ess-ui/Cargo.toml",
+      "sha": "7421fe3265fa598eb66fa39a3df9d49977fcb052",
       "type": "blob"
     },
     {
       "path": "crates/verify/ess-conformance/Cargo.toml",
+      "sha": "d606bd3480eaf29a77987d986e302dceaa799ef3",
       "type": "blob"
     },
     {
       "path": "crates/verify/ess-diff/Cargo.toml",
+      "sha": "f7d5bf1cffbfd66e53db8c9aef8abf8f1d2cc93e",
       "type": "blob"
     },
     {
       "path": "examples/billing-realization/Cargo.toml",
+      "sha": "3010a2c0793d38599853f405ce64cb70d09dd644",
       "type": "blob"
     },
     {
       "path": "examples/billing-web/Cargo.toml",
+      "sha": "32794bd8186c490907102163a33688d2de0cbf0c",
       "type": "blob"
     },
     {
       "path": "examples/gatepass-realization/Cargo.toml",
+      "sha": "f219fb31e78a6aa53c05c59cb118af36819255ea",
       "type": "blob"
     },
     {
       "path": "fuzz/Cargo.toml",
+      "sha": "d3eff5dd1389877808d62ad58273c7eac5e353a4",
       "type": "blob"
     },
     {
       "path": "fuzz/engine/Cargo.toml",
+      "sha": "a76bbd187b0be3353627e82b012e10c3aec9fd9d",
       "type": "blob"
     },
     {
       "path": "generated/rust/billing/Cargo.toml",
+      "sha": "bfedda62c34346e647882af6fba2a0df037afd8a",
       "type": "blob"
     },
     {
       "path": "generated/rust/billing/crates/billing-system/Cargo.toml",
+      "sha": "03847c251585960662bc44414101d09a340237cb",
       "type": "blob"
     },
     {
       "path": "generated/rust/billing/crates/billing-types/Cargo.toml",
+      "sha": "8d3016705395ea39c8405dcb1d4694fa0fadfd85",
       "type": "blob"
     },
     {
       "path": "generated/rust/billing/crates/email-service/Cargo.toml",
+      "sha": "12cdb92a7212ef4843e4609acd88c193ad0ce9dd",
       "type": "blob"
     },
     {
       "path": "generated/rust/billing/crates/invoice-service/Cargo.toml",
+      "sha": "89e2d616b52238e1c07cd2e2c165c037f41892ff",
       "type": "blob"
     },
     {
       "path": "generated/rust/gatepass/Cargo.toml",
+      "sha": "8e21fcdfa353b28cb1fe3947e32d1eb9d1e49454",
       "type": "blob"
     },
     {
       "path": "generated/rust/gatepass/crates/gatepass-server/Cargo.toml",
+      "sha": "9cba8656dfd363466cc5064b7e9ad243d59204b1",
       "type": "blob"
     },
     {
       "path": "generated/rust/gatepass/crates/gatepass-system/Cargo.toml",
+      "sha": "7592e7feba9a84da9fc509cc99dd0accd0d9c1ca",
       "type": "blob"
     },
     {
       "path": "generated/rust/gatepass/crates/gatepass-types/Cargo.toml",
+      "sha": "2119583d9054ac95cb6266177afc34d631dc8d64",
       "type": "blob"
     },
     {
       "path": "generated/rust/gatepass/crates/pass-service/Cargo.toml",
+      "sha": "e62dda610938c6f580d4f4f2a56545943ad21ca4",
       "type": "blob"
     },
     {
       "path": "generated/web/billing/Cargo.toml",
+      "sha": "b4b0b3a07bd30931595fa7a32a05d0792909778c",
       "type": "blob"
     },
     {
       "path": "generated/web/billing/crates/billing-web/Cargo.toml",
+      "sha": "12911eeffdcdc1606b51309ffbcd57e277e91c09",
       "type": "blob"
     }
   ],

@@ -1,12 +1,12 @@
 {
-  "recorded_at": "2026-11-30T06:29:34Z",
+  "recorded_at": "2026-11-30T07:02:42Z",
   "responses": [
     {
       "url": "https://api.github.com/repos/beyond10x/cloudspec/git/trees/38ebb0a44a06513213319f30daaca84cab311514?recursive=1",
       "status": 200,
       "headers": {
         "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "59",
+        "x-ratelimit-remaining": "53",
         "x-ratelimit-reset": "1796023774"
       },
       "body": "01.json"
@@ -34,7 +34,7 @@
       "status": 200,
       "headers": {
         "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "58",
+        "x-ratelimit-remaining": "52",
         "x-ratelimit-reset": "1796023774"
       },
       "body": "05.json"
@@ -52,440 +52,512 @@
       "body": "07.txt"
     },
     {
-      "url": "https://api.github.com/repos/beyond10x/ess/git/trees/b2953be3f4dd136f4fe58719fe505867a4712a2c?recursive=1",
+      "url": "https://raw.githubusercontent.com/beyond10x/cortex/f01fd550bc8d19bfefe323d37cef2a940b52b87f/generated/cortex-model/Cargo.toml",
       "status": 200,
-      "headers": {
-        "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "57",
-        "x-ratelimit-reset": "1796023774"
-      },
-      "body": "08.json"
+      "headers": {},
+      "body": "08.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/cortex/f01fd550bc8d19bfefe323d37cef2a940b52b87f/generated/spec-types/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "09.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-cli/Cargo.toml",
+      "url": "https://api.github.com/repos/beyond10x/ess/git/trees/b2953be3f4dd136f4fe58719fe505867a4712a2c?recursive=1",
       "status": 200,
-      "headers": {},
-      "body": "10.txt"
+      "headers": {
+        "x-ratelimit-limit": "60",
+        "x-ratelimit-remaining": "51",
+        "x-ratelimit-reset": "1796023774"
+      },
+      "body": "10.json"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-xtask/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "11.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-cli-project/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-cli/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "12.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-deployment/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/edge/ess-xtask/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "13.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-entity-runtime/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-cli-project/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "14.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-gen/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-deployment/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "15.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-openapi/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-entity-runtime/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "16.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-publisher/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-gen/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "17.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-synth/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-openapi/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "18.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/schema-contract/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-publisher/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "19.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/ess-kubernetes/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/ess-synth/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "20.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-analyze/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/generate/schema-contract/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "21.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-compiler/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/ess-kubernetes/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "22.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-domain/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-analyze/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "23.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-project/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-compiler/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "24.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-spec/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-domain/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "25.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-cli-contract/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-project/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "26.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-compiler/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/infra/infra-spec/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "27.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-composition/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-cli-contract/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "28.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-domain/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-compiler/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "29.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-http/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-composition/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "30.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-primitives/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-domain/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "31.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-realization/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-http/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "32.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-service-contract/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-primitives/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "33.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-transport/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-realization/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "34.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-yaml/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-service-contract/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "35.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-check/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-transport/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "36.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-docs/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/specify/ess-yaml/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "37.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-react/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-check/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "38.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-test/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-docs/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "39.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-tui/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-react/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "40.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-test/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "41.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-conformance/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui-tui/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "42.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-diff/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/ui/ess-ui/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "43.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/examples/billing-realization/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-conformance/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "44.txt"
     },
     {
-      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/examples/gatepass-realization/Cargo.toml",
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/crates/verify/ess-diff/Cargo.toml",
       "status": 200,
       "headers": {},
       "body": "45.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/examples/billing-realization/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "46.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/examples/gatepass-realization/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "47.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/billing/crates/billing-system/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "48.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/billing/crates/billing-types/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "49.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/billing/crates/email-service/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "50.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/billing/crates/invoice-service/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "51.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/gatepass/crates/gatepass-server/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "52.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/gatepass/crates/gatepass-system/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "53.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/gatepass/crates/gatepass-types/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "54.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/ess/b2953be3f4dd136f4fe58719fe505867a4712a2c/generated/rust/gatepass/crates/pass-service/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "55.txt"
     },
     {
       "url": "https://api.github.com/repos/beyond10x/slot/git/trees/f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9?recursive=1",
       "status": 200,
       "headers": {
         "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "56",
+        "x-ratelimit-remaining": "50",
         "x-ratelimit-reset": "1796023774"
       },
-      "body": "46.json"
+      "body": "56.json"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/slot/f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "47.txt"
+      "body": "57.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/slot/f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9/crates/slot-cli/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "48.txt"
+      "body": "58.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/slot/f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9/crates/slot-docs/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "49.txt"
+      "body": "59.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/slot/f9320dc1580fe8f1238e06a63c63e42e1c1e9fa9/crates/slot/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "50.txt"
+      "body": "60.txt"
     },
     {
       "url": "https://api.github.com/repos/beyond10x/substrate/git/trees/8f4c90417f513520c29b3680fe65ee7d54a6cf5c?recursive=1",
       "status": 200,
       "headers": {
         "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "55",
+        "x-ratelimit-remaining": "49",
         "x-ratelimit-reset": "1796023774"
       },
-      "body": "51.json"
+      "body": "61.json"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "52.txt"
+      "body": "62.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/b10x-substrate-cli/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "53.txt"
+      "body": "63.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/b10x-substrate-conformance/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "54.txt"
+      "body": "64.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/b10x-substrate-sdk/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "55.txt"
+      "body": "65.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-contract-check/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "56.txt"
+      "body": "66.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-daemon/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "57.txt"
+      "body": "67.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-exec-gate/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "58.txt"
+      "body": "68.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-executor/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "59.txt"
+      "body": "69.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-guarded/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "60.txt"
+      "body": "70.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-host/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "61.txt"
+      "body": "71.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-kubernetes-client/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "62.txt"
+      "body": "72.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-kubernetes/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "63.txt"
+      "body": "73.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-mcp/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "64.txt"
+      "body": "74.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-store/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "65.txt"
+      "body": "75.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/crates/substrate-wire/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "66.txt"
+      "body": "76.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/vendor/axum-0.8.9/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "77.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/substrate/8f4c90417f513520c29b3680fe65ee7d54a6cf5c/xtask/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "67.txt"
+      "body": "78.txt"
     },
     {
       "url": "https://api.github.com/repos/beyond10x/weft/git/trees/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e?recursive=1",
       "status": 200,
       "headers": {
         "x-ratelimit-limit": "60",
-        "x-ratelimit-remaining": "54",
+        "x-ratelimit-remaining": "48",
         "x-ratelimit-reset": "1796023774"
       },
-      "body": "68.json"
+      "body": "79.json"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "69.txt"
+      "body": "80.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-agent/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "70.txt"
+      "body": "81.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-bin/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "71.txt"
+      "body": "82.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-client/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "72.txt"
+      "body": "83.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-cloudspec/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "73.txt"
+      "body": "84.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-controllers/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "74.txt"
+      "body": "85.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-impl/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "75.txt"
+      "body": "86.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-platform/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "76.txt"
+      "body": "87.txt"
     },
     {
       "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/product/cloud/crates/weft-testkit/Cargo.toml",
       "status": 200,
       "headers": {},
-      "body": "77.txt"
+      "body": "88.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/beyond10x/weft/1a4fc9a49e0c45862ecf5daa3993ac5f988cee0e/tests/fixtures/generated-probe/crates/weft-probe-api/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "89.txt"
     }
   ]
 }

@@ -9,16 +9,18 @@
 //! 1. Per repository, its tree at the pinned commit, `/repos/<owner>/<name>/git/trees/<commit>?recursive=1`
 //!    on the REST API, for the paths of its manifests and to expand the workspace's member globs.
 //! 2. Per manifest read, its text at the commit, `https://raw.githubusercontent.com/<owner>/<name>/<commit>/<path>`:
-//!    the root `Cargo.toml` and every workspace member's.
+//!    the root `Cargo.toml`, every workspace member's and every manifest a path dependency of a
+//!    manifest read names, as Cargo builds them.
 //! 3. Per package binding, the manifest its locator names, at the commit its locator names.
 //!
 //! Each git or path dependency that maps to exactly one system other than the one whose manifest
 //! declares it is an observation: `build_depends_on` for `[dependencies]` and
 //! `[build-dependencies]`, `test_depends_on` for `[dev-dependencies]`, with the manifest's path,
-//! the key path in it, the source and the feature and target conditions it is declared under. The
-//! rest is the coverage section ([`Coverage`]): what maps to no system (`unresolved`), what maps
-//! to several (`ambiguous`, design § 6.6), and what was not examined (registry dependencies, and
-//! every dependency behind a condition). The document is `docs/cargo-evidence.md`.
+//! the key path in it, the source (a root `[patch]` entry's, where one replaces it), the feature
+//! and target conditions it is declared under and the blob hash of the manifest. The rest is the
+//! coverage section ([`Coverage`]): what maps to no system (`unresolved`), what maps to several
+//! (`ambiguous`, design § 6.6), and what was not examined (registry dependencies, counted per
+//! manifest, and every dependency behind a condition). The document is `docs/cargo-evidence.md`.
 //!
 //! A rate-limit response, a response with another unexpected status, a body that is not JSON or
 //! TOML where one is read, a tree the API cut short, and a request the transport does not
@@ -69,6 +71,7 @@ pub const READ_KEYS: &[&str] = &[
     "dev_dependencies",
     "features",
     "package",
+    "patch",
     "target",
     "workspace",
 ];
@@ -134,8 +137,8 @@ pub struct Evidence {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Coverage {
-    /// Per repository binding of each system, sorted by system and binding; a system with no
-    /// repository binding has one entry without a binding.
+    /// Per repository binding and per repository subpath binding of each system, sorted by
+    /// system and binding; a system with neither has one entry without a binding.
     pub systems: Vec<SystemCoverage>,
     /// Per Cargo package binding, sorted by binding ID.
     pub bindings: Vec<BindingCoverage>,
@@ -147,8 +150,26 @@ pub struct Coverage {
     /// Git and path dependencies that map to several systems, or are declared in a manifest
     /// that does (§ 6.6).
     pub ambiguous: Vec<Listed>,
-    /// Registry dependencies, and every dependency behind a feature or target condition.
+    /// Every git or path dependency behind a feature or target condition.
     pub unexamined: Vec<Listed>,
+    /// Per manifest that declares registry dependencies, how many in each section; a registry
+    /// name is not mapped to a system, so each is unexamined too.
+    pub registry: Vec<RegistryCount>,
+}
+
+/// How many registry dependencies one manifest declares, per section; an entry of a
+/// `[target.<cfg>]` table counts in its section.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RegistryCount {
+    /// The systems the manifest is attributed to.
+    pub systems: Vec<String>,
+    /// `<owner>/<name>` of the repository the manifest is in.
+    pub repository: String,
+    pub path: String,
+    pub dependencies: usize,
+    pub dev_dependencies: usize,
+    pub build_dependencies: usize,
 }
 
 /// Whether the manifests of a system's repository were read.
@@ -196,6 +217,9 @@ pub struct SystemCoverage {
     pub manifests: Vec<String>,
     /// The manifests of the tree that were not read, with the reason, sorted by path.
     pub unread: Vec<Unread>,
+    /// The key path of each `[patch]` entry of the root manifest, sorted; absent when none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub patches: Vec<String>,
     /// How many observations, dependencies within the system itself, and entries of each list
     /// of [`Coverage`] the repository's manifests gave this system.
     pub observations: usize,
@@ -258,6 +282,9 @@ pub struct Listed {
     pub dependency: String,
     pub source: DependencySource,
     pub conditions: Vec<String>,
+    /// The key path of the `[patch]` entry that replaces its source, if one does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<String>,
     /// For an ambiguous entry, the systems the dependency maps to.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub targets: Vec<String>,
@@ -317,7 +344,8 @@ impl Evidence {
     }
 }
 
-/// A response body as a recording keeps it: of a tree, its manifests; of a manifest, the
+/// A response body as a recording keeps it: of a tree, its manifests' paths and blob hashes; of a
+/// manifest, the
 /// [`READ_KEYS`] and, under `package` and `workspace` and in each `[target.<cfg>]` table, what the
 /// adapter reads there, after a comment line that says so; any other body as it is.
 pub fn trim_for_recording(body: &[u8]) -> Vec<u8> {
@@ -327,9 +355,14 @@ pub fn trim_for_recording(body: &[u8]) -> Vec<u8> {
                 let kept: Vec<serde_json::Value> = entries
                     .iter()
                     .filter(|e| e["type"] == "blob")
-                    .filter_map(|e| e["path"].as_str())
-                    .filter(|path| is_manifest(path))
-                    .map(|path| serde_json::json!({"path": path, "type": "blob"}))
+                    .filter(|e| e["path"].as_str().is_some_and(is_manifest))
+                    .map(|e| {
+                        let mut kept = serde_json::json!({"path": e["path"], "type": "blob"});
+                        if let Some(sha) = e["sha"].as_str() {
+                            kept["sha"] = sha.into();
+                        }
+                        kept
+                    })
                     .collect();
                 let trimmed = serde_json::json!({
                     "tree": kept,
@@ -403,6 +436,8 @@ struct Repository {
     revision: String,
     /// `(system, binding)` of each repository binding observed at this repository.
     bindings: Vec<(String, String)>,
+    /// `(system, binding, directory)` of each repository subpath binding into this repository.
+    subpaths: Vec<(String, String, String)>,
 }
 
 /// A package binding as its locator names it.
@@ -423,9 +458,42 @@ struct Index {
     by_package: BTreeMap<(String, String), BTreeSet<String>>,
     /// Systems by `(repository, manifest directory)` of a package binding.
     by_directory: BTreeMap<(String, String), BTreeSet<String>>,
+    /// `(directory, system)` of each repository subpath binding, by the lowercase `<owner>/<name>`
+    /// of its repository.
+    by_subpath: BTreeMap<String, Vec<(String, String)>>,
+}
+
+impl Index {
+    /// The systems of the longest subpath binding of `repository` that holds `dir`, if any.
+    fn claim(&self, repository: &str, dir: &str) -> Option<BTreeSet<String>> {
+        let claims = self.by_subpath.get(repository)?;
+        let longest = claims
+            .iter()
+            .filter(|(subpath, _)| under(dir, subpath))
+            .map(|(subpath, _)| subpath.len())
+            .max()?;
+        Some(
+            claims
+                .iter()
+                .filter(|(subpath, _)| subpath.len() == longest && under(dir, subpath))
+                .map(|(_, system)| system.clone())
+                .collect(),
+        )
+    }
+
+    /// The systems a dependency on `repository` maps to without a package binding: those of its
+    /// repository bindings, else those of its subpath bindings.
+    fn of_repository(&self, repository: &str) -> Option<BTreeSet<String>> {
+        self.by_repository.get(repository).cloned().or_else(|| {
+            self.by_subpath
+                .get(repository)
+                .map(|claims| claims.iter().map(|(_, system)| system.clone()).collect())
+        })
+    }
 }
 
 /// The dependency read from one entry of a dependency table.
+#[derive(Clone)]
 struct Declared {
     dependency: String,
     source: DependencySource,
@@ -433,6 +501,26 @@ struct Declared {
     optional: bool,
 }
 
+/// One entry of a `[patch.<source>]` table of the workspace root manifest.
+struct Patch {
+    /// Its key path, `patch.crates-io.serde`.
+    locator: String,
+    /// The dependencies it replaces: those of this source and of its package name.
+    replaces: Patched,
+    /// The package and the source it gives them.
+    with: Declared,
+}
+
+/// The source a `[patch.<source>]` table replaces.
+#[derive(Clone, PartialEq, Eq)]
+enum Patched {
+    /// A registry: `None` for crates.io, else the registry's name.
+    Registry(Option<String>),
+    /// A git repository, as [`canonical_git`] writes its URL.
+    Git(String),
+}
+
+#[derive(Clone)]
 enum Origin {
     Git(String),
     /// A path, relative to the repository root, or `None` when it leaves the repository.
@@ -479,16 +567,21 @@ pub fn discover(
     let mut grouped: BTreeMap<(String, String), Repository> = BTreeMap::new();
     let mut systems = Vec::new();
     let mut packages = Vec::new();
+    // The lowercase `<owner>/<name>` the API gave each repository, by its locator's.
+    let mut renamed: BTreeMap<String, String> = BTreeMap::new();
+    // `(repository, system, binding, directory)` of each subpath binding.
+    let mut subpaths: Vec<(String, String, String, String)> = Vec::new();
     for system in &topology.systems {
         let mut has_repository = false;
         for binding in &system.bindings {
             match binding.kind {
                 BindingKind::Repository => {
                     has_repository = true;
-                    if let Some(key) = repository_key(&binding.locator) {
+                    let declared = repository_key(&binding.locator);
+                    if let Some(key) = &declared {
                         index
                             .by_repository
-                            .entry(key)
+                            .entry(key.clone())
                             .or_default()
                             .insert(system.id.clone());
                     }
@@ -502,6 +595,9 @@ pub fn discover(
                         continue;
                     };
                     let key = full_name.to_ascii_lowercase();
+                    if let Some(declared) = declared {
+                        renamed.insert(declared, key.clone());
+                    }
                     index
                         .by_repository
                         .entry(key.clone())
@@ -514,9 +610,27 @@ pub fn discover(
                             source: source.to_string(),
                             revision: revision.to_string(),
                             bindings: Vec::new(),
+                            subpaths: Vec::new(),
                         })
                         .bindings
                         .push((system.id.clone(), binding.id.clone()));
+                }
+                BindingKind::RepositorySubpath => {
+                    has_repository = true;
+                    match parse_subpath(&binding.locator) {
+                        Some((key, dir)) => subpaths.push((
+                            key,
+                            system.id.clone(),
+                            binding.id.clone(),
+                            dir,
+                        )),
+                        None => systems.push(not_observed(
+                            &system.id,
+                            Some(&binding.id),
+                            "the locator is not https://github.com/<owner>/<name>/tree/<ref>/<path>"
+                                .to_string(),
+                        )),
+                    }
                 }
                 BindingKind::Package => {
                     let parsed = parse_blob(&binding.locator);
@@ -550,6 +664,31 @@ pub fn discover(
                 &system.id,
                 None,
                 "no repository binding".to_string(),
+            ));
+        }
+    }
+    for (declared, system, binding, dir) in subpaths {
+        let key = renamed.get(&declared).cloned().unwrap_or(declared.clone());
+        for repository in [&declared, &key] {
+            let claims = index.by_subpath.entry(repository.clone()).or_default();
+            if !claims.contains(&(dir.clone(), system.clone())) {
+                claims.push((dir.clone(), system.clone()));
+            }
+        }
+        let mut attached = false;
+        for ((repository, _), group) in grouped.iter_mut() {
+            if *repository == key {
+                group
+                    .subpaths
+                    .push((system.clone(), binding.clone(), dir.clone()));
+                attached = true;
+            }
+        }
+        if !attached {
+            systems.push(not_observed(
+                &system,
+                Some(&binding),
+                format!("no GitHub observation of a repository binding of {declared}"),
             ));
         }
     }
@@ -640,6 +779,7 @@ fn not_observed(system: &str, binding: Option<&str>, reason: String) -> SystemCo
         revision: None,
         manifests: Vec::new(),
         unread: Vec::new(),
+        patches: Vec::new(),
         observations: 0,
         internal: 0,
         unresolved: 0,
@@ -659,6 +799,9 @@ struct TreeEntry {
     path: String,
     #[serde(rename = "type")]
     kind: String,
+    /// The Git object name of the blob, which the API always gives.
+    #[serde(default)]
+    sha: Option<String>,
 }
 
 /// What one manifest's dependencies came to, per system.
@@ -747,11 +890,12 @@ impl Run<'_> {
                 message: "the tree is truncated, so its manifests are not all listed".to_string(),
             });
         }
-        let in_tree: BTreeSet<String> = tree
+        // Each manifest of the tree and its blob hash.
+        let in_tree: BTreeMap<String, Option<String>> = tree
             .tree
             .iter()
             .filter(|e| e.kind == "blob" && is_manifest(&e.path) && is_repo_path(&e.path))
-            .map(|e| e.path.clone())
+            .map(|e| (e.path.clone(), e.sha.clone()))
             .collect();
         if in_tree.len() > MAX_MANIFESTS {
             return Err(Error::Response {
@@ -759,23 +903,13 @@ impl Run<'_> {
                 message: format!("the tree holds over {MAX_MANIFESTS} manifests"),
             });
         }
-        let entries = |status: SystemStatus, reason: Option<String>| {
-            repository
-                .bindings
-                .iter()
-                .map(|(system, binding)| SystemCoverage {
-                    reason: reason.clone(),
-                    repository: Some(repository.full_name.clone()),
-                    revision: Some(repository.revision.clone()),
-                    status,
-                    ..not_observed(system, Some(binding), String::new())
-                })
-                .collect::<Vec<_>>()
-        };
-        if !in_tree.contains(MANIFEST) {
-            return Ok(entries(
+        if !in_tree.contains_key(MANIFEST) {
+            return Ok(coverage_entries(
+                repository,
                 SystemStatus::NotObserved,
                 Some("no Cargo.toml at the repository root".to_string()),
+                &Read::default(),
+                &Tally::default(),
             ));
         }
 
@@ -802,71 +936,94 @@ impl Run<'_> {
                 })
                 .unwrap_or_default()
         };
+        // Cargo: a directory under an `exclude` entry is not a member unless a member named in
+        // the list, not a pattern, holds it.
+        let listed: Vec<String> = strings("members")
+            .into_iter()
+            .filter(|m| !is_pattern(m))
+            .collect();
         let excluded = strings("exclude");
         let is_excluded = |dir: &str| {
-            excluded
-                .iter()
-                .any(|e| dir == e || dir.starts_with(&format!("{e}/")))
+            excluded.iter().any(|e| under(dir, e)) && !listed.iter().any(|m| under(dir, m))
         };
-        let dirs: BTreeSet<&str> = in_tree.iter().map(|p| directory(p)).collect();
-        let mut members: BTreeSet<String> = BTreeSet::new();
-        let mut unread: Vec<Unread> = Vec::new();
-        if root.contains_key("package") {
-            members.insert(String::new());
-        }
+        let dirs: BTreeSet<&str> = in_tree.keys().map(|p| directory(p)).collect();
+        let mut pending: BTreeSet<String> = BTreeSet::from([MANIFEST.to_string()]);
+        let mut read = Read::default();
         for member in strings("members") {
-            if member.contains(['*', '?', '[']) {
-                members.extend(
+            if is_pattern(&member) {
+                pending.extend(
                     dirs.iter()
                         .filter(|dir| glob_match(&member, dir) && !is_excluded(dir))
-                        .map(|dir| dir.to_string()),
+                        .map(|dir| manifest_path(dir)),
                 );
             } else if dirs.contains(member.as_str()) {
-                if !is_excluded(&member) {
-                    members.insert(member);
-                }
+                pending.insert(manifest_path(&member));
             } else {
-                unread.push(Unread {
+                read.unread.push(Unread {
                     path: manifest_path(&member),
                     reason: "a workspace member with no Cargo.toml at the commit".to_string(),
                 });
             }
         }
-        let mut manifests = vec![MANIFEST.to_string()];
-        manifests.extend(
-            members
-                .iter()
-                .filter(|m| !m.is_empty())
-                .map(|m| manifest_path(m)),
-        );
-        manifests.sort();
-        for path in &in_tree {
-            if !manifests.contains(path) {
-                let reason = if is_excluded(directory(path)) {
-                    "excluded from the workspace"
-                } else {
-                    "not a workspace member"
-                };
-                unread.push(Unread {
-                    path: path.clone(),
-                    reason: reason.to_string(),
-                });
-            }
-        }
-        unread.sort_by(|a, b| a.path.cmp(&b.path));
 
         let workspace_dependencies = workspace
             .and_then(|w| w.get("dependencies"))
             .and_then(Value::as_table)
             .cloned()
             .unwrap_or_default();
-        let mut tally = Tally::default();
-        for path in &manifests {
+        let patches = patches(&root);
+        read.patches = patches.iter().map(|p| p.locator.clone()).collect();
+        read.patches.sort();
+
+        // The members, then every manifest a path dependency of a manifest read names: Cargo
+        // builds each with its own dependencies, a member or not.
+        let mut tables: BTreeMap<String, Table> = BTreeMap::new();
+        while let Some(path) = pending.pop_first() {
             let table = if path == MANIFEST {
                 root.clone()
             } else {
-                self.manifest(&raw(path))?
+                self.manifest(&raw(&path))?
             };
+            if table.contains_key("package") {
+                for (_, _, _, name, spec) in entries(&table) {
+                    let (declared, _) = resolve(
+                        &name,
+                        &spec,
+                        directory(&path),
+                        &workspace_dependencies,
+                        &patches,
+                    );
+                    if let Origin::Path(Some(dir)) = declared.origin {
+                        let found = manifest_path(&dir);
+                        if in_tree.contains_key(&found)
+                            && found != path
+                            && !tables.contains_key(&found)
+                        {
+                            pending.insert(found);
+                        }
+                    }
+                }
+            }
+            tables.insert(path, table);
+        }
+        read.manifests = tables.keys().cloned().collect();
+        for path in in_tree.keys() {
+            if !tables.contains_key(path) {
+                let reason = if is_excluded(directory(path)) {
+                    "excluded from the workspace"
+                } else {
+                    "not a workspace member"
+                };
+                read.unread.push(Unread {
+                    path: path.clone(),
+                    reason: reason.to_string(),
+                });
+            }
+        }
+        read.unread.sort_by(|a, b| a.path.cmp(&b.path));
+
+        let mut tally = Tally::default();
+        for (path, table) in &tables {
             let Some(package) = table
                 .get("package")
                 .and_then(|p| p.get("name"))
@@ -880,76 +1037,90 @@ impl Run<'_> {
                 .by_directory
                 .get(&(key.clone(), dir.to_string()))
                 .cloned()
+                .or_else(|| self.index.claim(&key, dir))
                 .unwrap_or_else(|| owners.clone());
             let manifest = Manifest {
                 repository,
                 key: &key,
                 path,
                 package,
-                table: &table,
+                table,
                 subjects: &subjects,
                 workspace: &workspace_dependencies,
+                patches: &patches,
                 in_tree: &in_tree,
+                digest: in_tree
+                    .get(path)
+                    .cloned()
+                    .flatten()
+                    .map(|sha| format!("git-blob:{sha}")),
             };
             self.dependencies(&manifest, &mut tally);
         }
 
-        let mut observed = entries(SystemStatus::Observed, None);
-        for entry in &mut observed {
-            let get = |map: &BTreeMap<String, usize>| map.get(&entry.system).copied().unwrap_or(0);
-            entry.observations = get(&tally.observations);
-            entry.internal = get(&tally.internal);
-            entry.unresolved = get(&tally.unresolved);
-            entry.ambiguous = get(&tally.ambiguous);
-            entry.unexamined = get(&tally.unexamined);
-            entry.manifests = manifests.clone();
-            entry.unread = unread.clone();
-        }
-        Ok(observed)
+        Ok(coverage_entries(
+            repository,
+            SystemStatus::Observed,
+            None,
+            &read,
+            &tally,
+        ))
     }
 
-    /// Classifies every dependency `manifest` declares.
+    /// Classifies every dependency `manifest` declares; counts its registry dependencies per
+    /// section.
     fn dependencies(&mut self, manifest: &Manifest<'_>, tally: &mut Tally) {
-        for (table, edge) in DEPENDENCY_TABLES {
-            if let Some(entries) = manifest.table.get(*table).and_then(Value::as_table) {
-                for (key, spec) in entries {
-                    self.dependency(manifest, tally, table, *edge, &[], key, spec);
+        let mut registry = RegistryCount {
+            systems: manifest.subjects.iter().cloned().collect(),
+            repository: manifest.repository.full_name.clone(),
+            path: manifest.path.to_string(),
+            dependencies: 0,
+            dev_dependencies: 0,
+            build_dependencies: 0,
+        };
+        for (table, edge, conditions, key, spec) in entries(manifest.table) {
+            let (declared, patch) = resolve(
+                &key,
+                &spec,
+                directory(manifest.path),
+                manifest.workspace,
+                manifest.patches,
+            );
+            if let Origin::Registry = declared.origin {
+                count(&mut tally.unexamined, manifest.subjects);
+                match table.rsplit('.').next().unwrap_or_default() {
+                    "dev-dependencies" | "dev_dependencies" => registry.dev_dependencies += 1,
+                    "build-dependencies" | "build_dependencies" => registry.build_dependencies += 1,
+                    _ => registry.dependencies += 1,
                 }
+                continue;
             }
+            let entry = Entry {
+                table: &table,
+                edge,
+                conditions: &conditions,
+                key: &key,
+                declared,
+                patch,
+            };
+            self.dependency(manifest, tally, entry);
         }
-        if let Some(targets) = manifest.table.get("target").and_then(Value::as_table) {
-            for (cfg, target) in targets {
-                let Some(target) = target.as_table() else {
-                    continue;
-                };
-                let prefix = format!("target.{}", toml_key(cfg));
-                let condition = [format!("target {cfg}")];
-                for (table, edge) in DEPENDENCY_TABLES {
-                    if let Some(entries) = target.get(*table).and_then(Value::as_table) {
-                        let prefix = format!("{prefix}.{table}");
-                        for (key, spec) in entries {
-                            self.dependency(manifest, tally, &prefix, *edge, &condition, key, spec);
-                        }
-                    }
-                }
-            }
+        if registry.dependencies + registry.dev_dependencies + registry.build_dependencies > 0 {
+            self.coverage.registry.push(registry);
         }
     }
 
-    /// Classifies one dependency: an observation, internal, unresolved, ambiguous, and, if it is
-    /// from a registry or behind a condition, unexamined too.
-    #[allow(clippy::too_many_arguments)]
-    fn dependency(
-        &mut self,
-        manifest: &Manifest<'_>,
-        tally: &mut Tally,
-        table: &str,
-        edge: EdgeType,
-        conditions: &[String],
-        key: &str,
-        spec: &Value,
-    ) {
-        let declared = declared(key, spec, directory(manifest.path), manifest.workspace);
+    /// Classifies one git or path dependency: an observation, internal, unresolved, ambiguous,
+    /// and, if it is behind a condition, unexamined too.
+    fn dependency(&mut self, manifest: &Manifest<'_>, tally: &mut Tally, entry: Entry<'_>) {
+        let Entry {
+            table,
+            edge,
+            conditions,
+            key,
+            declared,
+            patch,
+        } = entry;
         let mut conditions = conditions.to_vec();
         if declared.optional {
             conditions.extend(features_enabling(manifest.table, key));
@@ -964,6 +1135,7 @@ impl Run<'_> {
             dependency: declared.dependency.clone(),
             source: declared.source.clone(),
             conditions: conditions.clone(),
+            patch: patch.clone(),
             targets,
             observation,
             reason,
@@ -971,26 +1143,19 @@ impl Run<'_> {
 
         let none = BTreeSet::new();
         let (targets, unresolved_reason) = match &declared.origin {
-            Origin::Registry => {
-                count(&mut tally.unexamined, manifest.subjects);
-                self.coverage
-                    .unexamined
-                    .push(listed("registry".to_string(), Vec::new(), None));
-                return;
-            }
+            Origin::Registry => return,
             Origin::MissingWorkspaceEntry => (
                 none,
                 "workspace = true, and the workspace declares no such dependency".to_string(),
             ),
             Origin::Git(url) => match repository_key(url) {
                 Some(repo) => {
-                    let by_package = self
+                    let targets = self
                         .index
                         .by_package
-                        .get(&(repo.clone(), declared.dependency.clone()));
-                    let targets = by_package
-                        .or_else(|| self.index.by_repository.get(&repo))
+                        .get(&(repo.clone(), declared.dependency.clone()))
                         .cloned()
+                        .or_else(|| self.index.of_repository(&repo))
                         .unwrap_or_default();
                     (targets, format!("no system is bound to {url}"))
                 }
@@ -998,13 +1163,14 @@ impl Run<'_> {
             },
             Origin::Path(None) => (none, "the path leaves the repository".to_string()),
             Origin::Path(Some(dir)) => {
-                if manifest.in_tree.contains(&manifest_path(dir)) {
+                if manifest.in_tree.contains_key(&manifest_path(dir)) {
                     let targets = self
                         .index
                         .by_directory
                         .get(&(manifest.key.to_string(), dir.clone()))
-                        .or_else(|| self.index.by_repository.get(manifest.key))
                         .cloned()
+                        .or_else(|| self.index.claim(manifest.key, dir))
+                        .or_else(|| self.index.by_repository.get(manifest.key).cloned())
                         .unwrap_or_default();
                     (
                         targets,
@@ -1055,6 +1221,7 @@ impl Run<'_> {
                     dependency: declared.dependency.clone(),
                     source: declared.source.clone(),
                     conditions: conditions.clone(),
+                    patch: patch.clone(),
                 };
                 self.observations.push(Observation {
                     id: id.clone(),
@@ -1072,6 +1239,7 @@ impl Run<'_> {
                     observed_at: self.observed_at.clone(),
                     confidence: CONFIDENCE.to_string(),
                     attribution: Attribution::Exact,
+                    artifact_digest: manifest.digest.clone(),
                 });
                 observation = Some(id);
             }
@@ -1160,7 +1328,210 @@ struct Manifest<'a> {
     table: &'a Table,
     subjects: &'a BTreeSet<String>,
     workspace: &'a Table,
-    in_tree: &'a BTreeSet<String>,
+    patches: &'a [Patch],
+    /// Each manifest of the repository's tree and its blob hash.
+    in_tree: &'a BTreeMap<String, Option<String>>,
+    /// `git-blob:<sha>` of this manifest, as the tree lists it.
+    digest: Option<String>,
+}
+
+/// One entry of a dependency table, resolved.
+struct Entry<'a> {
+    /// The key path of its table: `dependencies`, `target.'cfg(unix)'.dev-dependencies`.
+    table: &'a str,
+    edge: EdgeType,
+    conditions: &'a [String],
+    key: &'a str,
+    declared: Declared,
+    /// The key path of the `[patch]` entry that replaced its source.
+    patch: Option<String>,
+}
+
+/// What was read of one repository: the manifests, the ones left unread, the patches.
+#[derive(Default)]
+struct Read {
+    manifests: Vec<String>,
+    unread: Vec<Unread>,
+    patches: Vec<String>,
+}
+
+/// `(table key path, edge, conditions, key, spec)` of every entry of every dependency table of
+/// `manifest`, its `[target.<cfg>]` tables' included, in the order the adapter reads them.
+fn entries(manifest: &Table) -> Vec<(String, EdgeType, Vec<String>, String, Value)> {
+    let mut found = Vec::new();
+    let mut add = |table: &Table, prefix: &str, conditions: &[String]| {
+        for (name, edge) in DEPENDENCY_TABLES {
+            if let Some(items) = table.get(*name).and_then(Value::as_table) {
+                for (key, spec) in items {
+                    found.push((
+                        format!("{prefix}{name}"),
+                        *edge,
+                        conditions.to_vec(),
+                        key.clone(),
+                        spec.clone(),
+                    ));
+                }
+            }
+        }
+    };
+    add(manifest, "", &[]);
+    if let Some(targets) = manifest.get("target").and_then(Value::as_table) {
+        for (cfg, target) in targets {
+            if let Some(target) = target.as_table() {
+                add(
+                    target,
+                    &format!("target.{}.", toml_key(cfg)),
+                    &[format!("target {cfg}")],
+                );
+            }
+        }
+    }
+    found
+}
+
+/// The dependency `key = spec` declares in a manifest in directory `dir`, with the source of the
+/// `[patch]` entry that replaces it, and that entry's key path.
+fn resolve(
+    key: &str,
+    spec: &Value,
+    dir: &str,
+    workspace: &Table,
+    patches: &[Patch],
+) -> (Declared, Option<String>) {
+    let declared = declared(key, spec, dir, workspace);
+    let replaced = match &declared.origin {
+        Origin::Registry => Patched::Registry(declared.source.registry.clone()),
+        Origin::Git(url) => Patched::Git(canonical_git(url)),
+        _ => return (declared, None),
+    };
+    match patches
+        .iter()
+        .find(|p| p.replaces == replaced && p.with.dependency == declared.dependency)
+    {
+        Some(patch) => (
+            Declared {
+                optional: declared.optional,
+                ..patch.with.clone()
+            },
+            Some(patch.locator.clone()),
+        ),
+        None => (declared, None),
+    }
+}
+
+/// The entries of the `[patch.<source>]` tables of the workspace root manifest `root`: a
+/// `crates-io` table replaces crates.io dependencies, a URL a git repository's, any other name
+/// that registry's. Paths in them are relative to the root.
+fn patches(root: &Table) -> Vec<Patch> {
+    let mut found = Vec::new();
+    let Some(sources) = root.get("patch").and_then(Value::as_table) else {
+        return found;
+    };
+    for (source, items) in sources {
+        let Some(items) = items.as_table() else {
+            continue;
+        };
+        let replaces = if source == "crates-io" {
+            Patched::Registry(None)
+        } else if source.contains("://") || source.starts_with("git@") {
+            Patched::Git(canonical_git(source))
+        } else {
+            Patched::Registry(Some(source.clone()))
+        };
+        for (key, spec) in items {
+            found.push(Patch {
+                locator: format!("patch.{}.{}", toml_key(source), toml_key(key)),
+                replaces: replaces.clone(),
+                with: declared(key, spec, "", &Table::new()),
+            });
+        }
+    }
+    found
+}
+
+/// A git URL as a patch is matched against it: a GitHub repository as `github.com/<owner>/<name>`
+/// in lowercase; any other URL without a `/` or `.git` at its end.
+fn canonical_git(url: &str) -> String {
+    match repository_key(url) {
+        Some(key) => format!("github.com/{key}"),
+        None => {
+            let url = url.strip_suffix('/').unwrap_or(url);
+            url.strip_suffix(".git").unwrap_or(url).to_string()
+        }
+    }
+}
+
+/// The coverage entry of each repository binding and each subpath binding of `repository`; a
+/// subpath binding's lists only the manifests under its subpath.
+fn coverage_entries(
+    repository: &Repository,
+    status: SystemStatus,
+    reason: Option<String>,
+    read: &Read,
+    tally: &Tally,
+) -> Vec<SystemCoverage> {
+    let entry = |system: &str, binding: &str, subpath: Option<&str>| {
+        let get = |map: &BTreeMap<String, usize>| map.get(system).copied().unwrap_or(0);
+        let held = |path: &str| subpath.is_none_or(|dir| under(directory(path), dir));
+        SystemCoverage {
+            system: system.to_string(),
+            binding: Some(binding.to_string()),
+            status,
+            reason: reason.clone(),
+            repository: Some(repository.full_name.clone()),
+            revision: Some(repository.revision.clone()),
+            manifests: read.manifests.iter().filter(|p| held(p)).cloned().collect(),
+            unread: read
+                .unread
+                .iter()
+                .filter(|u| held(&u.path))
+                .cloned()
+                .collect(),
+            patches: read.patches.clone(),
+            observations: get(&tally.observations),
+            internal: get(&tally.internal),
+            unresolved: get(&tally.unresolved),
+            ambiguous: get(&tally.ambiguous),
+            unexamined: get(&tally.unexamined),
+        }
+    };
+    let mut entries: Vec<SystemCoverage> = repository
+        .bindings
+        .iter()
+        .map(|(system, binding)| entry(system, binding, None))
+        .collect();
+    entries.extend(
+        repository
+            .subpaths
+            .iter()
+            .map(|(system, binding, dir)| entry(system, binding, Some(dir))),
+    );
+    entries
+}
+
+/// `(repository, directory)` of a subpath locator, `https://github.com/<owner>/<name>/tree/<ref>/<path>`:
+/// the lowercase `<owner>/<name>` and the path, without a `/` at its end.
+fn parse_subpath(locator: &str) -> Option<(String, String)> {
+    let rest = locator.strip_prefix("https://github.com/")?;
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    let mut parts = rest.splitn(5, '/');
+    let owner = parts.next()?;
+    let name = parts.next()?;
+    let tree = parts.next()?;
+    let reference = parts.next()?;
+    let path = parts.next()?;
+    let key = repository_key(&format!("https://github.com/{owner}/{name}"))?;
+    (tree == "tree" && !reference.is_empty() && is_repo_path(path)).then(|| (key, path.to_string()))
+}
+
+/// Whether the directory `dir` is `base` or under it; every directory is under the root, `""`.
+fn under(dir: &str, base: &str) -> bool {
+    base.is_empty() || dir == base || dir.starts_with(&format!("{base}/"))
+}
+
+/// Whether a workspace member is a pattern rather than a directory.
+fn is_pattern(member: &str) -> bool {
+    member.contains(['*', '?', '['])
 }
 
 /// The dependency the entry `key = spec` declares, in a manifest in directory `dir`.

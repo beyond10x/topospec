@@ -2,90 +2,112 @@
   "tree": [
     {
       "path": "Cargo.toml",
+      "sha": "09c56a5ee7dbad4755483ad96507d3ede5acb5be",
       "type": "blob"
     },
     {
       "path": "crates/b10x-substrate-cli/Cargo.toml",
+      "sha": "bd40f1a419e24d24aec4fb1e732228c6381ce37a",
       "type": "blob"
     },
     {
       "path": "crates/b10x-substrate-conformance/Cargo.toml",
+      "sha": "94b06cc38f0343140d91cf9054c07274a4e7207f",
       "type": "blob"
     },
     {
       "path": "crates/b10x-substrate-sdk/Cargo.toml",
+      "sha": "915003f3c5a12056b1c0ffa24adb08d1cd09eba3",
       "type": "blob"
     },
     {
       "path": "crates/substrate-contract-check/Cargo.toml",
+      "sha": "780aaa823df00e9c37f304028ccce99b2f5c31c3",
       "type": "blob"
     },
     {
       "path": "crates/substrate-daemon/Cargo.toml",
+      "sha": "6e0e9c77b82c9df0496e8e8c56be6fc24e83ceb4",
       "type": "blob"
     },
     {
       "path": "crates/substrate-exec-gate/Cargo.toml",
+      "sha": "59a2c1507c60793d68db53d68fb0cc3dbf8f6554",
       "type": "blob"
     },
     {
       "path": "crates/substrate-executor/Cargo.toml",
+      "sha": "256eb5b91908b0227a758a37a0746da934aa5a05",
       "type": "blob"
     },
     {
       "path": "crates/substrate-guarded/Cargo.toml",
+      "sha": "526dbf5fb7269191dd981cdf74621643ba50875e",
       "type": "blob"
     },
     {
       "path": "crates/substrate-host/Cargo.toml",
+      "sha": "85e55c449843986744bb8af9578872ec5ef2702b",
       "type": "blob"
     },
     {
       "path": "crates/substrate-host/tests/fixtures/cargo-test-c/Cargo.toml",
+      "sha": "a2f4227d8e4dc03877b53e1080bc887043d87b81",
       "type": "blob"
     },
     {
       "path": "crates/substrate-host/tests/fixtures/cargo-test/Cargo.toml",
+      "sha": "4fa28734a4e75e74afefaea1c98cbadf435cfd4f",
       "type": "blob"
     },
     {
       "path": "crates/substrate-host/tests/fixtures/cargo-test/vendor/seatbelt-fixture-dep/Cargo.toml",
+      "sha": "b3689c1714e7d708f6ae29f77023d78be41f7654",
       "type": "blob"
     },
     {
       "path": "crates/substrate-kubernetes-client/Cargo.toml",
+      "sha": "a69c29ea3f2fc16fd9e0cbdf2115aea7ce0b0005",
       "type": "blob"
     },
     {
       "path": "crates/substrate-kubernetes/Cargo.toml",
+      "sha": "a1975f5eb831d654ded0fa281767dce5b7b8b0e8",
       "type": "blob"
     },
     {
       "path": "crates/substrate-mcp/Cargo.toml",
+      "sha": "a4bb6c651066bc0805881107f43a9c26a49d7ac0",
       "type": "blob"
     },
     {
       "path": "crates/substrate-store/Cargo.toml",
+      "sha": "b44ed53e3a0983cbbe62a110fcec21ebf20f7dfa",
       "type": "blob"
     },
     {
       "path": "crates/substrate-wire/Cargo.toml",
+      "sha": "25278709c22b0595c8035e5a1a115f97a7aa5967",
       "type": "blob"
     },
     {
       "path": "spec/generated/cli/Cargo.toml",
+      "sha": "963957498076663a29ff390154d3529eaccb9511",
       "type": "blob"
     },
     {
       "path": "vendor/axum-0.8.9/Cargo.toml",
+      "sha": "c7bed9f5f9a26fb840758e37184331cf3b7dfdcf",
       "type": "blob"
     },
     {
       "path": "vendor/gix-pack-0.74.2/Cargo.toml",
+      "sha": "b1c8ed66ae5e6ae2fadfd460380349eb09e8e78d",
       "type": "blob"
     },
     {
       "path": "xtask/Cargo.toml",
+      "sha": "76dbcbc046b51055f4c63d33e4526dc5613a49bd",
       "type": "blob"
     }
   ],

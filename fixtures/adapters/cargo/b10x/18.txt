@@ -1,14 +1,8 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.ess-compiler]
-workspace = true
+[dependencies]
+sha2 = "0.11"
 
-[dependencies.ess-domain]
-workspace = true
-
-[dependencies.ess-gen]
-workspace = true
-
-[dependencies.ess-primitives]
+[dependencies.ess-yaml]
 workspace = true
 
 [dependencies.serde]
@@ -17,36 +11,5 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
-[dev-dependencies.clap]
-features = ["derive"]
-workspace = true
-
-[dev-dependencies.ess-conformance]
-workspace = true
-
-[dev-dependencies.ess-ui]
-workspace = true
-
-[dev-dependencies.ess-ui-check]
-workspace = true
-
-[dev-dependencies.jsonschema]
-default-features = false
-version = "0.52.1"
-
-[dev-dependencies.schema-contract]
-workspace = true
-
-[dev-dependencies.sha2]
-workspace = true
-
-[dev-dependencies.time]
-features = ["formatting", "parsing"]
-version = "=0.3.45"
-
-[dev-dependencies.uuid]
-features = ["v4"]
-version = "=1.26.1"
-
 [package]
-name = "ess-synth"
+name = "ess-openapi"

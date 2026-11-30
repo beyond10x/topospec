@@ -42,6 +42,10 @@ pub struct Observation {
     pub confidence: String,
     /// Whether the observation is attributable to its subject alone (§ 6.6).
     pub attribution: Attribution,
+    /// The hash of the artifact the evidence was read from, where there is one (§ 10.2), such as
+    /// `git-blob:<40 hex>` for a file of a Git tree; absent from the JSON form when there is none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub artifact_digest: Option<String>,
 }
 
 /// Whether an observation is attributable to its subject or ambiguous, as an observation of a
@@ -83,6 +87,10 @@ pub struct DependencyAssertion {
     pub source: DependencySource,
     /// The feature and target conditions it is declared under; empty when it always applies.
     pub conditions: Vec<String>,
+    /// The key path of the `[patch]` entry of the workspace root manifest that replaces its
+    /// source, `patch.crates-io.serde`; absent when none does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<String>,
 }
 
 /// Where a dependency is read from: a Git repository at a reference, a path, or a registry.
@@ -183,6 +191,8 @@ struct WireObservation {
     observed_at: String,
     confidence: String,
     attribution: Attribution,
+    #[serde(default)]
+    artifact_digest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -270,6 +280,7 @@ impl ObservationSet {
                 observed_at: o.observed_at,
                 confidence: o.confidence,
                 attribution: o.attribution,
+                artifact_digest: o.artifact_digest,
             });
         }
         Self::new(observations)
@@ -340,6 +351,14 @@ fn check(path: &str, observation: &Observation) -> Result<(), Refusal> {
     }
     if observation.confidence.trim().is_empty() {
         return refuse("confidence", "is empty".to_string());
+    }
+    if let Some(digest) = &observation.artifact_digest
+        && (digest.is_empty() || digest.chars().any(char::is_whitespace))
+    {
+        return refuse(
+            "artifact_digest",
+            format!("{digest:?} is empty or holds white space"),
+        );
     }
     Ok(())
 }

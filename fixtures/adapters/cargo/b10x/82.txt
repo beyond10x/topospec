@@ -1,0 +1,36 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies]
+libc = "0.2"
+serde_json = "1"
+
+[dependencies.pulldown-cmark]
+default-features = false
+features = ["html"]
+version = "0.13"
+
+[dependencies.weft-cloudspec]
+path = "../weft-cloudspec"
+
+[dependencies.weft-controllers]
+path = "../weft-controllers"
+
+[dependencies.weft-impl]
+path = "../weft-impl"
+
+[dependencies.weft-platform]
+path = "../weft-platform"
+
+[dependencies.weft-server]
+path = "../../../../target/generated/crates/weft-server"
+
+[dependencies.weft-system]
+path = "../../../../target/generated/crates/weft-system"
+
+[dependencies.weft-types]
+path = "../../../../target/generated/crates/weft-types"
+
+[features]
+test-callers = []
+
+[package]
+name = "weft-bin"

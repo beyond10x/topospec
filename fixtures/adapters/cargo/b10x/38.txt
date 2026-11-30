@@ -2,17 +2,29 @@
 [dependencies.clap]
 workspace = true
 
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
+
 [dependencies.ess-ui]
 path = "../ess-ui"
 
 [dependencies.ess-yaml]
 workspace = true
 
+[dependencies.serde]
+workspace = true
+
 [dependencies.serde_json]
 workspace = true
 
-[dev-dependencies.ess-ui-check]
-path = "../ess-ui-check"
-
 [package]
-name = "ess-ui-react"
+name = "ess-ui-check"

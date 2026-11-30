@@ -1,0 +1,47 @@
+{
+  "recorded_at": "2026-11-30T12:00:00Z",
+  "responses": [
+    {
+      "url": "https://api.github.com/repos/example-org/lib/git/trees/2222222222222222222222222222222222222222?recursive=1",
+      "status": 200,
+      "headers": {},
+      "body": "01.json"
+    },
+    {
+      "url": "https://api.github.com/repos/example-org/mono/git/trees/1111111111111111111111111111111111111111?recursive=1",
+      "status": 200,
+      "headers": {},
+      "body": "02.json"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/mono/1111111111111111111111111111111111111111/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "03.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/mono/1111111111111111111111111111111111111111/crates/a/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "04.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/mono/1111111111111111111111111111111111111111/crates/b/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "05.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/mono/1111111111111111111111111111111111111111/crates/c/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "06.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/mono/1111111111111111111111111111111111111111/tools/x/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "07.txt"
+    }
+  ]
+}

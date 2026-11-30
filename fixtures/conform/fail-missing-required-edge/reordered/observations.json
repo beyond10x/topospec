@@ -1,6 +1,7 @@
 {
   "coverage": {
     "unexamined": [],
+    "registry": [],
     "ambiguous": [],
     "unresolved": [],
     "relationships": [
