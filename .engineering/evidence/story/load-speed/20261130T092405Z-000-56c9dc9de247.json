@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T09:24:05Z",
+  "actor": "human:operator",
+  "artifact": "story:load-speed",
+  "kind": "story",
+  "revision": 10,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fix/load-speed merged as f1d6f82",
+    "review": "review-result:adversary-load-speed",
+    "outcome": "fixed"
+  }
+}

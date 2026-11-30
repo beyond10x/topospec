@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T09:21:04Z",
+  "actor": "human:operator",
+  "artifact": "story:audit-once",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fix/audit-once merged as b2ef4bc",
+    "review": "review-result:adversary-audit-once",
+    "outcome": "fixed"
+  }
+}
