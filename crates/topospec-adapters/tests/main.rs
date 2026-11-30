@@ -3,4 +3,5 @@
 
 mod clock;
 mod github;
+mod github_adversary;
 mod http;

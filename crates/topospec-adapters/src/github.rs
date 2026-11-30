@@ -5,12 +5,18 @@
 //!
 //! 1. For each owner the bindings name, its repository listing,
 //!    `/users/<owner>/repos?per_page=100`, following the `Link` header's `rel="next"` to the end
-//!    (at most [`MAX_PAGES`] pages).
+//!    (at most [`MAX_PAGES`] pages). An owner the API does not know (404 on the first page, as
+//!    after the owner's rename) lists nothing, and each of its bindings is looked up.
 //! 2. For a binding whose repository the listing does not hold, `/repos/<owner>/<name>`,
 //!    following a redirect on the API host (at most [`MAX_REDIRECTS`]): a renamed or transferred
 //!    repository answers its old name that way.
 //! 3. For each binding, the head commit of the default branch,
 //!    `/repos/<owner>/<name>/commits/<branch>` with `Accept: application/vnd.github.sha`.
+//!
+//! A URL is requested once per run, however many bindings need it, so a recording of the run
+//! holds each URL once. Each observation is `exact-api` ([`CONFIDENCE`]); it is attributed
+//! `exact` when its repository, as the API names it, is bound to one system, and `ambiguous`
+//! when it is bound to several (design § 6.6).
 //!
 //! A rate-limit response (403 with no requests remaining or a `Retry-After`, or 429), a response
 //! with another unexpected status, an unreadable body and a link or redirect off the API host
@@ -23,7 +29,7 @@ use std::fmt;
 use serde::Deserialize;
 use topospec_core::model::{BindingKind, EndpointKind, EndpointRef, Topology};
 use topospec_core::observe::{
-    Assertion, Observation, ObservationSet, RepositoryAssertion, Visibility, is_commit,
+    Assertion, Attribution, Observation, ObservationSet, RepositoryAssertion, Visibility, is_commit,
 };
 
 use crate::clock;
@@ -34,6 +40,11 @@ pub const ADAPTER: &str = "github";
 
 /// The collector named in each observation: this adapter and the version of its crate.
 pub const COLLECTOR: &str = concat!("topospec-github@", env!("CARGO_PKG_VERSION"));
+
+/// The confidence of each observation: the API's own record of the repository, read exactly
+/// (§ 10.3 names `exact-manifest` for a manifest read the same way). An ambiguous attribution
+/// does not lower it: the facts are exact, only their system is not (§ 22 R22).
+pub const CONFIDENCE: &str = "exact-api";
 
 /// The base URL of the GitHub REST API.
 pub const API: &str = "https://api.github.com";
@@ -200,6 +211,7 @@ pub fn discover_at(
         }
     }
 
+    let transport = &mut Once::new(transport);
     let owners: BTreeSet<String> = targets
         .iter()
         .map(|t| t.owner.to_ascii_lowercase())
@@ -211,12 +223,28 @@ pub fn discover_at(
         }
     }
 
-    let mut observations = Vec::new();
+    let mut repos = Vec::with_capacity(targets.len());
     for target in &targets {
         let key = format!("{}/{}", target.owner, target.name).to_ascii_lowercase();
-        let repo = match listed.get(&key) {
+        repos.push(match listed.get(&key) {
             Some(repo) => repo.clone(),
             None => lookup(transport, api, target)?,
+        });
+    }
+    let mut systems: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for (target, repo) in targets.iter().zip(&repos) {
+        systems
+            .entry(repo.full_name.to_ascii_lowercase())
+            .or_default()
+            .insert(target.system);
+    }
+
+    let mut observations = Vec::new();
+    for (target, repo) in targets.iter().zip(repos) {
+        let attribution = if systems[&repo.full_name.to_ascii_lowercase()].len() > 1 {
+            Attribution::Ambiguous
+        } else {
+            Attribution::Exact
         };
         let head = head(transport, api, &repo)?;
         let visibility =
@@ -245,6 +273,8 @@ pub fn discover_at(
             revision: head,
             collector: COLLECTOR.to_string(),
             observed_at: observed_at.to_string(),
+            confidence: CONFIDENCE.to_string(),
+            attribution,
         });
     }
     let observations = ObservationSet::new(observations).map_err(|refusal| Error::Response {
@@ -283,6 +313,32 @@ fn is_name(name: &str) -> bool {
         && name
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
+}
+
+/// A transport that asks its inner one once per URL and answers a repeat from what it read.
+struct Once<'a> {
+    inner: &'a mut dyn Transport,
+    read: BTreeMap<String, Response>,
+}
+
+impl<'a> Once<'a> {
+    fn new(inner: &'a mut dyn Transport) -> Self {
+        Self {
+            inner,
+            read: BTreeMap::new(),
+        }
+    }
+}
+
+impl Transport for Once<'_> {
+    fn get(&mut self, url: &str, accept: &str) -> Result<Response, String> {
+        if let Some(response) = self.read.get(url) {
+            return Ok(response.clone());
+        }
+        let response = self.inner.get(url, accept)?;
+        self.read.insert(url.to_string(), response.clone());
+        Ok(response)
+    }
 }
 
 /// Sends one request; a rate-limit response is an error, any other response is returned.
@@ -372,12 +428,19 @@ fn next_link(api: &str, url: &str, response: &Response) -> Result<Option<String>
     Ok(None)
 }
 
-/// Every repository of `owner` the API lists, page by page.
+/// Every repository of `owner` the API lists, page by page; none when the API does not know the
+/// owner (404 on the first page), so that each binding is looked up on its own.
 fn list(transport: &mut dyn Transport, api: &str, owner: &str) -> Result<Vec<Repo>, Error> {
     let mut url = format!("{api}/users/{owner}/repos?per_page=100");
     let mut repos = Vec::new();
-    for _ in 0..MAX_PAGES {
-        let response = send_ok(transport, &url, ACCEPT_JSON)?;
+    for page in 0..MAX_PAGES {
+        let response = send(transport, &url, ACCEPT_JSON)?;
+        if response.status == 404 && page == 0 {
+            return Ok(Vec::new());
+        }
+        if response.status != 200 {
+            return Err(status_error(&url, response.status));
+        }
         let page: Vec<Repo> = parse_json(&url, &response.body)?;
         repos.extend(page);
         match next_link(api, &url, &response)? {

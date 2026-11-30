@@ -291,3 +291,182 @@ fn a_replay_directory_without_a_recording_exits_2() {
     ]);
     assert_eq!(output.status.code(), Some(2), "stderr: {}", stderr(&output));
 }
+
+/// A copy of the recording `case` in a fresh directory `name`, its `responses.json` with `from`
+/// replaced by `to` once.
+fn edited_recording(name: &str, case: &str, from: &str, to: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join("observe-recordings")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create the recording directory");
+    for entry in std::fs::read_dir(root().join("fixtures/adapters/github").join(case))
+        .expect("read the recording")
+    {
+        let path = entry.expect("a directory entry").path();
+        std::fs::copy(&path, dir.join(path.file_name().expect("a file name")))
+            .expect("copy the recording");
+    }
+    let index = dir.join("responses.json");
+    let text = std::fs::read_to_string(&index).expect("read responses.json");
+    let edited = text.replacen(from, to, 1);
+    assert_ne!(edited, text, "{from:?} is not in the recording");
+    std::fs::write(&index, edited).expect("write responses.json");
+    dir
+}
+
+/// docs/observations.md: an invalid recording exits 2, and the message names the recording's
+/// index and the JSON path of what is wrong in it, not the API.
+#[test]
+fn an_invalid_recording_exits_2_naming_the_file_and_the_json_path() {
+    for (name, from, to, path) in [
+        (
+            "recorded-at",
+            "\"recorded_at\": \"2026-11-30T12:00:00Z\"",
+            "\"recorded_at\": \"yesterday\"",
+            "$.recorded_at",
+        ),
+        ("missing-status", "\"status\": 200,", "", "$.responses[0]"),
+        (
+            "status-text",
+            "\"status\": 200,",
+            "\"status\": \"ok\",",
+            "$.responses[0]",
+        ),
+        (
+            "missing-recorded-at",
+            "\"recorded_at\": \"2026-11-30T12:00:00Z\",",
+            "",
+            "$.recorded_at",
+        ),
+        (
+            "unknown-key",
+            "\"status\": 200,",
+            "\"status\": 200, \"cookie\": \"x\",",
+            "$.responses[0]",
+        ),
+    ] {
+        let dir = edited_recording(name, "paginated", from, to);
+        let output_path = scratch(&format!("invalid-recording-{name}.json"));
+        let output = topospec(&[
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            "fixtures/adapters/github/paginated/ecosystem.yaml",
+            "--replay",
+            dir.to_str().expect("a UTF-8 path"),
+            "--output",
+            output_path.to_str().expect("a UTF-8 path"),
+        ]);
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{name}: stderr: {stderr}");
+        assert!(
+            stderr.contains(&format!("{}: {path}", dir.join("responses.json").display())),
+            "{name}: stderr: {stderr}"
+        );
+        assert!(
+            !stderr.contains("api.github.com"),
+            "{name}: stderr: {stderr}"
+        );
+        assert!(!output_path.exists(), "{name}: an output was written");
+    }
+}
+
+/// `--api` with a user or password in it is refused before any request, and no message echoes
+/// the credential: an adapter error prints its URL, and a recording keeps every URL.
+#[test]
+fn an_api_url_with_user_information_exits_2_without_echoing_it() {
+    let out = scratch("api-credential.json");
+    let out = out.to_str().expect("a UTF-8 path");
+    for api in [
+        "https://user:hunter2-secret@127.0.0.1:1",
+        "https://hunter2-secret@127.0.0.1:1",
+        "https://user:hunter2-secret@api.example/?q=1",
+        "http://user:hunter2-secret@127.0.0.1:1",
+        "user:hunter2-secret@127.0.0.1:1",
+    ] {
+        let output = topospec(&[
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            "fixtures/adapters/github/rate-limited/ecosystem.yaml",
+            "--api",
+            api,
+            "--timeout",
+            "2",
+            "--output",
+            out,
+        ]);
+        let stderr = stderr(&output);
+        assert_eq!(output.status.code(), Some(2), "{api}: stderr: {stderr}");
+        assert!(!stderr.contains("hunter2"), "{api}: stderr: {stderr}");
+        assert!(!Path::new(out).exists(), "{api}: an output was written");
+    }
+}
+
+/// The output is written beside its final name and renamed into place: a run that cannot
+/// write leaves the previous file as it was, and a run that can leaves nothing else behind.
+#[cfg(unix)]
+#[test]
+fn a_failed_write_leaves_the_previous_output_and_a_written_one_leaves_no_temporary_file() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("observe-atomic");
+    if dir.exists() {
+        let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755));
+        std::fs::remove_dir_all(&dir).expect("clear the directory");
+    }
+    std::fs::create_dir_all(&dir).expect("create the directory");
+    let output_path = dir.join("github.json");
+    let run = || {
+        topospec(&[
+            "discover",
+            "--adapter",
+            "github",
+            "--spec",
+            "fixtures/adapters/github/paginated/ecosystem.yaml",
+            "--replay",
+            "fixtures/adapters/github/paginated",
+            "--output",
+            output_path.to_str().expect("a UTF-8 path"),
+        ])
+    };
+
+    std::fs::write(&output_path, "previous\n").expect("write the previous output");
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555))
+        .expect("make the directory read-only");
+    let failed = run();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755))
+        .expect("make the directory writable");
+    assert_eq!(failed.status.code(), Some(4), "stderr: {}", stderr(&failed));
+    assert_eq!(
+        std::fs::read_to_string(&output_path).expect("read the output"),
+        "previous\n"
+    );
+
+    let written = run();
+    assert_eq!(
+        written.status.code(),
+        Some(0),
+        "stderr: {}",
+        stderr(&written)
+    );
+    let names: Vec<String> = std::fs::read_dir(&dir)
+        .expect("read the directory")
+        .map(|entry| {
+            entry
+                .expect("a directory entry")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    assert_eq!(names, ["github.json"]);
+    assert!(
+        std::fs::read_to_string(&output_path)
+            .expect("read the output")
+            .contains("\"schema\": \"topospec-observations/0.1\"")
+    );
+}
