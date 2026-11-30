@@ -10,6 +10,7 @@
     "serve": "docusaurus serve",
     "check": "node scripts/site-check.mts",
     "check:fixtures": "node scripts/site-check.mts --fixtures",
+    "test": "node --test scripts/site-check.test.mts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

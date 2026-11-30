@@ -6,17 +6,21 @@
 //     no file of the build holds a machine path. Exit 1 with one line per failure.
 //
 //   node scripts/site-check.mts --fixtures
-//     Copies the repository under .site-check/ once per fixture, plants one defect in each copy,
-//     builds each copy and checks it, and expects each to fail with its own message: a broken link
-//     in each of its three forms (a relative link to a file the repository does not hold, a link to
-//     a route the site does not have, a link to an anchor its page does not have), on which the
-//     build fails; a machine path in the output; a landing page that does not open with the first
-//     paragraph of README.md. Exit 1 when a copy passes or fails for another reason.
+//     Copies the files git tracks in the repository under .site-check/ once per fixture, as a git
+//     repository of its own that tracks them, plants one defect in each copy, builds each copy and
+//     checks it, and expects each to fail with its own message (the list FIXTURES below): a broken
+//     link in each of its forms (a relative link to a file the repository does not hold, a link to
+//     a path git ignores, a link to a route the site does not have, a link to an anchor its page
+//     does not have, a link to an anchor a repository Markdown file that is not a page does not
+//     have), on which the build fails; a machine path in the output; a landing page that does not
+//     open with the first paragraph of README.md. Exit 1 when a copy passes or fails for another
+//     reason.
 //
 // Machine paths: the absolute path of the repository being checked, and the home directories of
-// Linux, macOS and Windows.
+// Linux, macOS and Windows; each also in the forms a JavaScript or JSON string escapes it to (each
+// backslash doubled, each slash written `\/`). Unit-tested in scripts/site-check.test.mts.
 
-import {spawn} from 'node:child_process';
+import {execFileSync, spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -70,9 +74,27 @@ function files(dir: string): string[] {
   });
 }
 
-/** The machine paths a built site under the repository `root` must not hold. */
-function machinePaths(root: string): string[] {
-  return [root, '/home/', '/Users/', '/root/', 'C:\\Users\\', 'C:/Users/'];
+/** A machine path: the text searched for, and the path it is a form of. */
+export interface MachinePath {
+  needle: string;
+  path: string;
+}
+
+/** The machine paths a built site under the repository `root` must not hold, in each form. */
+export function machinePaths(root: string): MachinePath[] {
+  const paths = [root, '/home/', '/Users/', '/root/', 'C:\\Users\\', 'C:/Users/'];
+  const found = new Map<string, MachinePath>();
+  for (const machinePath of paths) {
+    for (const needle of [machinePath, machinePath.replaceAll('\\', '\\\\'), machinePath.replaceAll('/', '\\/')]) {
+      if (!found.has(needle)) found.set(needle, {needle, path: machinePath});
+    }
+  }
+  return [...found.values()];
+}
+
+/** The first machine path of the repository `root` that `text` holds, or undefined. */
+export function findMachinePath(text: string, root: string): MachinePath | undefined {
+  return machinePaths(root).find(({needle}) => text.includes(needle));
 }
 
 /** The failures of the built site of the site directory `site`, one line each. */
@@ -89,12 +111,10 @@ export function check(site: string): string[] {
     failures.push(`  landing page: ${JSON.stringify(landing ?? null)}`);
     failures.push(`  README.md:    ${JSON.stringify(readme)}`);
   }
-  const forbidden = machinePaths(root);
   for (const file of files(build)) {
-    const text = fs.readFileSync(file, 'utf8');
-    const found = forbidden.find((needle) => text.includes(needle));
+    const found = findMachinePath(fs.readFileSync(file, 'utf8'), root);
     if (found !== undefined) {
-      const shown = found === root ? 'the path of the repository on this machine' : JSON.stringify(found);
+      const shown = found.path === root ? 'the path of the repository on this machine' : JSON.stringify(found.needle);
       failures.push(`site-check: a machine path in the built site: ${path.relative(site, file)} holds ${shown}`);
     }
   }
@@ -173,30 +193,43 @@ const FIXTURES: Fixture[] = [
     plant: (root) => append(path.join(root, 'docs/format.md'), '\nSee [a heading that does not exist](design/m0-foundation-review.md#no-such-heading).\n'),
     expect: /broken link design\/m0-foundation-review\.md#no-such-heading/,
   },
+  {
+    // A link to a file the working tree holds at build time but git ignores (/target/ in
+    // .gitignore): the published site would link to nothing.
+    name: 'broken-link-ignored-path',
+    plant: (root) => {
+      fs.mkdirSync(path.join(root, 'target'), {recursive: true});
+      fs.writeFileSync(path.join(root, 'target/planted.md'), '# Planted\n');
+      append(path.join(root, 'docs/format.md'), '\nSee [an ignored file](../target/planted.md).\n');
+    },
+    expect: /docs\/format\.md: broken link \.\.\/target\/planted\.md: target\/planted\.md is not tracked by git \(ignored or never added\)$/,
+  },
 ];
 
-/** The paths a copy of the repository leaves out: version control, build outputs and dependencies. */
-function copied(root: string, source: string): boolean {
-  const relative = path.relative(root, source).split(path.sep).join('/');
-  return !['.git', 'node_modules', '.docusaurus'].includes(path.basename(source)) &&
-    !['target', 'website/build', 'website/.site-check'].includes(relative);
+/** Runs git with `args` in `cwd` and returns its standard output. */
+function git(args: string[], cwd: string): string {
+  return execFileSync('git', args, {cwd, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe']});
 }
 
-/** Copies the repository `root` to `copy`, which lies inside it, leaving out what `copied` refuses. */
-function copyRepository(root: string, from: string, copy: string): void {
-  fs.mkdirSync(copy, {recursive: true});
-  for (const entry of fs.readdirSync(from, {withFileTypes: true})) {
-    const source = path.join(from, entry.name);
-    if (!copied(root, source)) continue;
-    if (entry.isDirectory()) copyRepository(root, source, path.join(copy, entry.name));
-    else if (entry.isFile()) fs.copyFileSync(source, path.join(copy, entry.name));
+/** The files git tracks in the repository `root` that its working tree holds. */
+function trackedFiles(root: string): string[] {
+  return git(['ls-files', '-z'], root).split('\0').filter((file) => file !== '' && fs.existsSync(path.join(root, file)));
+}
+
+/** Copies the `files` of the repository `root` to `copy` and makes the copy a git repository that tracks them. */
+function copyRepository(root: string, files: string[], copy: string): void {
+  for (const file of files) {
+    fs.mkdirSync(path.dirname(path.join(copy, file)), {recursive: true});
+    fs.copyFileSync(path.join(root, file), path.join(copy, file));
   }
+  git(['-c', 'init.defaultBranch=main', 'init', '--quiet'], copy);
+  git(['add', '--all', '--force'], copy);
 }
 
 /** Builds and checks the copy `fixture` under `work`; the failure line it found, or an error. */
-async function runFixture(root: string, work: string, fixture: Fixture): Promise<{ok: boolean; line: string}> {
+async function runFixture(root: string, files: string[], work: string, fixture: Fixture): Promise<{ok: boolean; line: string}> {
   const copy = path.join(work, fixture.name);
-  copyRepository(root, root, copy);
+  copyRepository(root, files, copy);
   fixture.plant(copy);
   const site = path.join(copy, 'website');
   const docusaurus = path.join(thisSite, 'node_modules/@docusaurus/core/bin/docusaurus.mjs');
@@ -216,7 +249,8 @@ async function fixtures(): Promise<number> {
   const work = path.join(thisSite, '.site-check');
   fs.rmSync(work, {recursive: true, force: true});
   fs.mkdirSync(work);
-  const results = await Promise.all(FIXTURES.map((fixture) => runFixture(root, work, fixture)));
+  const files = trackedFiles(root);
+  const results = await Promise.all(FIXTURES.map((fixture) => runFixture(root, files, work, fixture)));
   for (const {ok, line} of results) console.log(`site-check: fixture ${ok ? 'ok' : 'FAILED'}: ${line}`);
   return results.every(({ok}) => ok) ? 0 : 1;
 }
@@ -237,4 +271,7 @@ async function main(args: string[]): Promise<number> {
   return failures.length === 0 ? 0 : 1;
 }
 
-process.exitCode = await main(process.argv.slice(2));
+// Run as a command, not when a test imports this module.
+if (process.argv[1] !== undefined && fs.realpathSync(process.argv[1]) === fs.realpathSync(script)) {
+  process.exitCode = await main(process.argv.slice(2));
+}

@@ -33,8 +33,12 @@ jobs:
         run: npm --prefix website run typecheck
       - name: Build the site; a broken link fails the build
         run: npm --prefix website run build
+      - name: Unit-test the site check and the anchors of the link check
+        timeout-minutes: 2
+        run: npm --prefix website test
       - name: Check the built site (landing paragraph, no machine path)
+        timeout-minutes: 2
         run: npm --prefix website run check
       - name: Expect the check to fail on each planted fixture
-        timeout-minutes: 8
+        timeout-minutes: 2
         run: npm --prefix website run check:fixtures

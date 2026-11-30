@@ -1,23 +1,24 @@
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import {withProductSite} from '@beyond10x/docs-system/product-site';
-import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import remarkIncludeFile from './src/remark-include-file';
 import remarkRepositoryLinks from './src/remark-repository-links';
+import {tracked} from './src/tracked';
 
 const siteDir = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(siteDir, '..');
 const repository = 'https://github.com/beyond10x/topospec';
 const branch = 'main';
 
-// The pages, read in place and relative to the repository root: every Markdown file of docs/, the
-// design document and the getting-started page of the site. The other files under docs/ (the
-// records, the reviews of docs/design/) are linked on GitHub (src/remark-repository-links.ts).
+// The pages, read in place and relative to the repository root: every Markdown file of docs/ that
+// git tracks (src/tracked.ts), the design document and the getting-started page of the site. The
+// other files under docs/ (the records, the reviews of docs/design/) are linked on GitHub
+// (src/remark-repository-links.ts).
 const pages = [
   'website/getting-started.md',
-  ...fs.readdirSync(path.join(root, 'docs')).filter((name) => name.endsWith('.md')).sort().map((name) => `docs/${name}`),
+  ...[...tracked(root).files].filter((file) => /^docs\/[^/]+\.md$/.test(file)).sort(),
   'docs/design/topospec-v0.1.md',
 ];
 
