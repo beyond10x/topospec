@@ -7,6 +7,7 @@ mod change_adversary;
 mod conform;
 mod conform_adversary;
 mod discover_cargo;
+mod getting_started;
 mod graph;
 mod graph_adversary;
 mod layout;
