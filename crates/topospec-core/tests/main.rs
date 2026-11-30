@@ -4,6 +4,7 @@
 mod approval;
 mod audit_in_parts_adversary;
 mod audit_lane;
+mod benchmark_cpu_time_adversary;
 mod change;
 mod conform;
 mod conform_adversary;
