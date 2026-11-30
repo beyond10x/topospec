@@ -39,3 +39,42 @@ documents:
         title: Lineage
         layout: rows
         carries: [supersedes, generated_from]
+  - class: example
+    title: Examples
+    paths: [fixtures/pack/*.topospec-graph.yaml]
+    shape: parts-links/1
+    name: ecosystem
+    contain: { in: in }
+    ignore: [source]
+    views:
+      - id: build
+        title: Build
+        layout: rows
+        carries: [build_depends_on, test_depends_on, contains]
+
+tool:
+  run: [target/debug/topospec]
+  verbs:
+    check:
+      args: [check, --format, json, --projection]
+      exit: [0, 1, 3]
+      error: /error
+      valid: { at: /valid }
+      counts: /counts
+      kpis: /kpis
+      findings:
+        - at: /violations
+          rule: "{/rule}"
+          gate: { at: /gate }
+          message: "{/message}"
+          subject: { id: "{/subject}", link_when_contains: "->" }
+        - at: /warnings
+          rule: "{/rule}"
+          gate: false
+          message: "{/message}"
+          subject: { id: "{/subject}", link_when_contains: "->" }
+      not_run: { at: /not_run }
+      ignore: [format, ecosystem, verdict, revision]
+      classes:
+        example:
+          args: [check, --format, json, --spec, fixtures/pack/src/fail-TS003.yaml, --projection]

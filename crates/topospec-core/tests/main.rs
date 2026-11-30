@@ -17,6 +17,7 @@ mod observe;
 mod observe_adversary;
 mod pack_manifest;
 mod pack_manifest_adversary;
+mod pack_tool;
 mod policy;
 mod policy_adversary;
 mod project;
