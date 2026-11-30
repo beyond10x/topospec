@@ -275,6 +275,7 @@ pub fn discover_at(
             observed_at: observed_at.to_string(),
             confidence: CONFIDENCE.to_string(),
             attribution,
+            artifact_digest: None,
         });
     }
     let observations = ObservationSet::new(observations).map_err(|refusal| Error::Response {

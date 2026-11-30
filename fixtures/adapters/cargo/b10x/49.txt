@@ -1,27 +1,5 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.anyhow]
-workspace = true
-
-[dependencies.b10x-slot]
-workspace = true
-
-[dependencies.clap]
-workspace = true
-
-[dependencies.serde]
-workspace = true
-
-[dependencies.serde_json]
-workspace = true
-
-[dependencies.serde_yaml_ng]
-workspace = true
-
-[dependencies.ts-rs]
-workspace = true
-
-[dev-dependencies.tempfile]
-workspace = true
+[dependencies]
 
 [package]
-name = "b10x-slot-docs"
+name = "billing-types"

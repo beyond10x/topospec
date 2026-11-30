@@ -2,33 +2,59 @@
 [dependencies.anyhow]
 workspace = true
 
+[dependencies.async-trait]
+workspace = true
+
+[dependencies.axum]
+workspace = true
+
+[dependencies.base64]
+workspace = true
+
+[dependencies.bytes]
+workspace = true
+
+[dependencies.chrono]
+workspace = true
+
 [dependencies.clap]
 workspace = true
 
-[dependencies.fancy-regex]
+[dependencies.ed25519-dalek]
 workspace = true
 
-[dependencies.hex]
+[dependencies.futures-util]
 workspace = true
 
-[dependencies.jsonschema]
+[dependencies.getrandom]
+workspace = true
+
+[dependencies.http]
+workspace = true
+
+[dependencies.http-body-util]
+workspace = true
+
+[dependencies.hyper]
+workspace = true
+
+[dependencies.hyper-util]
 workspace = true
 
 [dependencies.libc]
 workspace = true
 
-[dependencies.pulldown-cmark]
+[dependencies.nix]
+features = ["signal"]
 workspace = true
 
-[dependencies.rcgen]
-default-features = false
-features = ["aws_lc_rs", "pem"]
-version = "0.14"
+[dependencies.parking_lot]
+workspace = true
 
 [dependencies.rustls]
 workspace = true
 
-[dependencies.rustsec]
+[dependencies.rustls-pemfile]
 workspace = true
 
 [dependencies.serde]
@@ -37,33 +63,82 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
+[dependencies.serde_urlencoded]
+workspace = true
+
 [dependencies.sha2]
 workspace = true
 
-[dependencies.substrate-kubernetes-client]
-package = "b10x-substrate-kubernetes-client"
-path = "../crates/substrate-kubernetes-client"
+[dependencies.substrate-host]
+package = "b10x-substrate-host"
+path = "../substrate-host"
+version = "=0.29.0"
+
+[dependencies.substrate-kubernetes]
+package = "b10x-substrate-kubernetes"
+path = "../substrate-kubernetes"
+version = "=0.29.0"
+
+[dependencies.substrate-store]
+package = "b10x-substrate-store"
+path = "../substrate-store"
 version = "=0.29.0"
 
 [dependencies.substrate-wire]
 package = "b10x-substrate-wire"
-path = "../crates/substrate-wire"
+path = "../substrate-wire"
 version = "=0.29.0"
 
-[dependencies.tempfile]
+[dependencies.subtle]
+workspace = true
+
+[dependencies.thiserror]
 workspace = true
 
 [dependencies.tokio]
 workspace = true
 
-[dependencies.toml]
+[dependencies.tokio-rustls]
+workspace = true
+
+[dependencies.tower]
+workspace = true
+
+[dependencies.tracing]
+workspace = true
+
+[dependencies.tracing-subscriber]
 workspace = true
 
 [dependencies.ulid]
+workspace = true
+
+[dependencies.x509-parser]
+workspace = true
+
+[dependencies.zeroize]
+workspace = true
+
+[dev-dependencies.hex]
+workspace = true
+
+[dev-dependencies.nix]
+features = ["inotify", "resource", "signal"]
+workspace = true
+
+[dev-dependencies.rcgen]
+default-features = false
+features = ["aws_lc_rs", "pem"]
+version = "0.14"
+
+[dev-dependencies.rusqlite]
 workspace = true
 
 [dev-dependencies.tempfile]
 workspace = true
 
 [package]
-name = "xtask"
+name = "b10x-substrate-daemon"
+
+[target.'cfg(target_env = "musl")'.dependencies.openssl-sys]
+workspace = true

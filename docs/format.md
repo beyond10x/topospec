@@ -87,6 +87,11 @@ policies:                            # optional; see policy.md
   URL of its `Cargo.toml` at a pinned commit:
   `https://github.com/<owner>/<repository>/blob/<commit>/<path>/Cargo.toml` (design § 22 R12).
   `topospec validate` does not check that the locator exists.
+- A repository subpath binding (`kind: repository_subpath`) has, as its locator, the URL of a
+  directory of a repository: `https://github.com/<owner>/<repository>/tree/<ref>/<path>`, `<ref>`
+  one path part such as `HEAD`. The Cargo adapter attributes the manifests under `<path>` to the
+  binding's system (design § 22 R21, [`cargo-evidence.md`](cargo-evidence.md)); `topospec
+  validate` does not check the locator.
 
 ## Model fields this version does not read
 

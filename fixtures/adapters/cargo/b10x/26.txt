@@ -1,11 +1,14 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.ess-compiler]
+[dependencies.infra-analyze]
 workspace = true
 
-[dependencies.ess-domain]
+[dependencies.infra-compiler]
 workspace = true
 
-[dependencies.ess-yaml]
+[dependencies.infra-domain]
+workspace = true
+
+[dependencies.infra-spec]
 workspace = true
 
 [dependencies.serde]
@@ -14,8 +17,5 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
-[dependencies.thiserror]
-workspace = true
-
 [package]
-name = "ess-cli-contract"
+name = "infra-project"

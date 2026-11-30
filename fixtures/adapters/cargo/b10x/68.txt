@@ -1,0 +1,9 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.libc]
+workspace = true
+
+[dev-dependencies.tempfile]
+workspace = true
+
+[package]
+name = "b10x-substrate-exec-gate"

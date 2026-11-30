@@ -1,24 +1,32 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies.billing-system]
-path = "../../generated/rust/billing/crates/billing-system"
+[dependencies]
+sha2 = "0.11"
 
-[dependencies.billing-types]
-path = "../../generated/rust/billing/crates/billing-types"
+[dependencies.ess-compiler]
+workspace = true
 
-[dependencies.email-service]
-path = "../../generated/rust/billing/crates/email-service"
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
 
 [dependencies.ess-primitives]
 workspace = true
 
-[dependencies.invoice-service]
-path = "../../generated/rust/billing/crates/invoice-service"
-
-[dev-dependencies.ess-conformance]
+[dependencies.ess-yaml]
 workspace = true
 
-[dev-dependencies.serde_json]
+[dependencies.serde]
 workspace = true
+
+[dependencies.serde_json]
+features = ["raw_value", "unbounded_depth"]
+workspace = true
+
+[dev-dependencies.jsonschema]
+default-features = false
+version = "0.52.1"
 
 [package]
-name = "billing-realization"
+name = "ess-conformance"

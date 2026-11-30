@@ -207,6 +207,72 @@ fn every_required_field_of_the_ess_observation_is_in_the_cargo_observations() {
     }
 }
 
+/// Each committed Cargo observation carries `artifact_digest`, `git-blob:` and the blob hash the
+/// recorded tree of its repository lists for its manifest; registry dependencies are counted per
+/// manifest in `coverage.registry`, not listed one by one.
+#[test]
+fn every_b10x_observation_carries_the_blob_hash_its_recorded_tree_lists() {
+    let dir = root().join("fixtures/adapters/cargo/b10x");
+    let responses: Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join("responses.json")).expect("read responses.json"),
+    )
+    .expect("responses.json is JSON");
+    let mut blobs: BTreeMap<(String, String), String> = BTreeMap::new();
+    for response in responses["responses"].as_array().expect("responses") {
+        let url = response["url"].as_str().expect("a URL");
+        let Some(rest) = url.strip_prefix("https://api.github.com/repos/") else {
+            continue;
+        };
+        let repository = rest.split("/git/trees/").next().expect("a repository");
+        let body = response["body"].as_str().expect("a body file");
+        let tree: Value =
+            serde_json::from_str(&std::fs::read_to_string(dir.join(body)).expect("read the tree"))
+                .expect("the tree is JSON");
+        for entry in tree["tree"].as_array().expect("tree entries") {
+            blobs.insert(
+                (
+                    repository.to_ascii_lowercase(),
+                    entry["path"].as_str().expect("a path").to_string(),
+                ),
+                entry["sha"].as_str().expect("a sha").to_string(),
+            );
+        }
+    }
+
+    let evidence = committed();
+    let observations = evidence["observations"].as_array().expect("observations");
+    assert!(!observations.is_empty());
+    for observation in observations {
+        let repository = observation["source"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("https://github.com/"))
+            .expect("a GitHub source")
+            .to_ascii_lowercase();
+        let path = observation["assertion"]["path"].as_str().expect("a path");
+        let sha = &blobs[&(repository, path.to_string())];
+        assert_eq!(
+            observation["artifact_digest"],
+            format!("git-blob:{sha}"),
+            "{}",
+            observation["id"]
+        );
+    }
+
+    let coverage = &evidence["coverage"];
+    assert!(
+        !coverage["registry"]
+            .as_array()
+            .expect("coverage.registry")
+            .is_empty()
+    );
+    for listed in coverage["unexamined"]
+        .as_array()
+        .expect("coverage.unexamined")
+    {
+        assert_eq!(listed["reason"], "condition", "{listed}");
+    }
+}
+
 /// The Cargo adapter needs the GitHub observations that pin each repository's commit.
 #[test]
 fn the_cargo_adapter_without_github_observations_exits_2() {

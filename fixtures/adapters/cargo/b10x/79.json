@@ -2,54 +2,67 @@
   "tree": [
     {
       "path": "Cargo.toml",
+      "sha": "f95d21e19650233b217530405e6a1ffeffdf43af",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-agent/Cargo.toml",
+      "sha": "7201975425c4697fb78ca7af13b4ae2aea9e175a",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-bin/Cargo.toml",
+      "sha": "4144e1e38ab94ecb8b16f335922721d8a4bd0042",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-client/Cargo.toml",
+      "sha": "1c6637ad9b101036d0e913d7a1e1673e93536a97",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-cloudspec/Cargo.toml",
+      "sha": "737d0478f51569dbc05a5cd614f004b3d933ac0e",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-controllers/Cargo.toml",
+      "sha": "696959f8dab194939b2f7ee5b2fae342e79bb649",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-impl/Cargo.toml",
+      "sha": "89a8246c6ba675122d2a3e718dd5f24889204e75",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-platform/Cargo.toml",
+      "sha": "71400ba93649bbf84a403e518f103d7d5913485a",
       "type": "blob"
     },
     {
       "path": "product/cloud/crates/weft-testkit/Cargo.toml",
+      "sha": "aa6ae2b662dabc3bb70872ea4203deec1559d8e6",
       "type": "blob"
     },
     {
       "path": "tests/fixtures/generated-probe/Cargo.toml",
+      "sha": "444da04cc2d79c78c2d74895df4645a13c2b8ff6",
       "type": "blob"
     },
     {
       "path": "tests/fixtures/generated-probe/crates/weft-probe-api/Cargo.toml",
+      "sha": "3d8f508f2206cecee492cb104af4c6cebeb43d86",
       "type": "blob"
     },
     {
       "path": "tests/fixtures/generated-probe/crates/weft-probe-types/Cargo.toml",
+      "sha": "f4194d6948e6524cfbca40cc60b2a2f7a226db00",
       "type": "blob"
     },
     {
       "path": "tools/budget-fixture/Cargo.toml",
+      "sha": "d53d2a02efa6d86c1d9b796daac5922710b6bffe",
       "type": "blob"
     }
   ],

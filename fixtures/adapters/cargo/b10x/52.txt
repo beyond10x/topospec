@@ -1,142 +1,24 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[workspace]
-members = ["crates/substrate-wire", "crates/substrate-store", "crates/substrate-guarded", "crates/substrate-executor", "crates/substrate-exec-gate", "crates/substrate-host", "crates/substrate-kubernetes-client", "crates/substrate-kubernetes", "crates/substrate-daemon", "crates/substrate-contract-check", "crates/b10x-substrate-sdk", "crates/b10x-substrate-conformance", "crates/substrate-mcp", "crates/b10x-substrate-cli", "xtask"]
-
-[workspace.dependencies]
-anyhow = "1.0"
-async-trait = "0.1"
-base64 = "0.23"
-bytes = "1.10"
-ed25519-dalek = "3.0"
-fancy-regex = "0.19"
-getrandom = "0.4"
-hex = "0.4"
-http = "1.3"
-http-body-util = "0.1"
-libc = "0.2"
-parking_lot = "0.12"
-pulldown-cmark = "0.13"
-rustls-pemfile = "2.2"
-serde_json = "1.0"
-serde_urlencoded = "0.7"
-sha2 = "0.11"
-subtle = "2.6"
-tempfile = "3.20"
-thiserror = "2.0"
-toml = "1.0"
-tracing = "0.1"
-url = "2.5"
-zeroize = "1"
-
-[workspace.dependencies.axum]
-default-features = false
-features = ["http1", "json", "query", "tokio", "ws"]
-version = "0.8"
-
-[workspace.dependencies.chrono]
-default-features = false
-features = ["clock", "serde", "std"]
-version = "0.4"
-
-[workspace.dependencies.clap]
-features = ["derive", "env"]
-version = "4.5"
-
-[workspace.dependencies.curl]
-default-features = false
-features = ["ssl", "static-curl"]
-version = "=0.4.50"
-
-[workspace.dependencies.flate2]
-default-features = false
-features = ["rust_backend"]
-version = "1.1"
-
-[workspace.dependencies.futures-util]
-features = ["sink"]
-version = "0.3"
-
-[workspace.dependencies.git2]
-default-features = false
-features = ["https"]
-version = "0.20"
-
-[workspace.dependencies.gix]
-default-features = false
-features = ["blocking-http-transport-curl-openssl", "parallel", "pack-cache-lru-dynamic", "sha1"]
-version = "=0.87.1"
-
-[workspace.dependencies.hyper]
-features = ["client", "http1", "server"]
-version = "1.7"
-
-[workspace.dependencies.hyper-util]
-features = ["service", "tokio"]
-version = "0.1"
-
-[workspace.dependencies.jsonschema]
-default-features = false
-version = "=0.52.1"
-
-[workspace.dependencies.nix]
-features = ["fs", "ioctl", "term", "user"]
-version = "0.31"
-
-[workspace.dependencies.openssl-sys]
-features = ["vendored"]
-version = "0.9.117"
-
-[workspace.dependencies.rmcp]
-default-features = false
-version = "=3.9.0"
-
-[workspace.dependencies.rusqlite]
-features = ["bundled"]
-version = "0.41"
-
-[workspace.dependencies.rustls]
-default-features = false
-features = ["aws_lc_rs", "std"]
-version = "0.23"
-
-[workspace.dependencies.rustsec]
-default-features = false
-version = "0.33"
-
-[workspace.dependencies.serde]
+[dependencies.clap]
 features = ["derive"]
-version = "1.0"
+version = "^4.6.7"
 
-[workspace.dependencies.time]
-features = ["formatting", "parsing"]
-version = "0.3"
+[dependencies.gatepass-system]
+path = "../gatepass-system"
 
-[workspace.dependencies.tokio]
-features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt-multi-thread", "signal", "sync", "test-util", "time"]
-version = "1.47"
+[dependencies.gatepass-types]
+path = "../gatepass-types"
 
-[workspace.dependencies.tokio-rustls]
-default-features = false
-features = ["aws_lc_rs"]
-version = "0.26"
+[dependencies.pass-service]
+path = "../pass-service"
 
-[workspace.dependencies.tokio-tungstenite]
-default-features = false
-features = ["handshake"]
-version = "0.30"
+[dependencies.time]
+features = ["formatting"]
+version = "^0.3.45"
 
-[workspace.dependencies.tower]
-features = ["util"]
-version = "0.5"
+[dependencies.uuid]
+features = ["v4"]
+version = "^1.26.1"
 
-[workspace.dependencies.tracing-subscriber]
-features = ["env-filter", "fmt"]
-version = "0.3"
-
-[workspace.dependencies.ulid]
-features = ["serde"]
-version = "3.0"
-
-[workspace.dependencies.x509-parser]
-default-features = false
-version = "0.18"
+[package]
+name = "gatepass-server"

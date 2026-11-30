@@ -1,0 +1,10 @@
+{
+  "tree": [
+    {"path": "Cargo.toml", "type": "blob", "sha": "b100000000000000000000000000000000000001"},
+    {"path": "crates/a/Cargo.toml", "type": "blob", "sha": "b100000000000000000000000000000000000002"},
+    {"path": "crates/b/Cargo.toml", "type": "blob", "sha": "b100000000000000000000000000000000000003"},
+    {"path": "crates/c/Cargo.toml", "type": "blob", "sha": "b100000000000000000000000000000000000004"},
+    {"path": "tools/x/Cargo.toml", "type": "blob", "sha": "b100000000000000000000000000000000000005"}
+  ],
+  "truncated": false
+}

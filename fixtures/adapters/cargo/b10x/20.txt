@@ -1,21 +1,15 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
-[dependencies]
-rustls-pemfile = "2"
-sha2 = "0.11"
+[dependencies.ess-compiler]
+workspace = true
 
-[dependencies.clap]
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
 workspace = true
 
 [dependencies.ess-primitives]
 workspace = true
-
-[dependencies.infra-domain]
-workspace = true
-
-[dependencies.rustls]
-default-features = false
-features = ["ring", "std", "tls12", "logging"]
-version = "0.23"
 
 [dependencies.serde]
 workspace = true
@@ -23,8 +17,36 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
-[dev-dependencies]
-rcgen = "0.13"
+[dev-dependencies.clap]
+features = ["derive"]
+workspace = true
+
+[dev-dependencies.ess-conformance]
+workspace = true
+
+[dev-dependencies.ess-ui]
+workspace = true
+
+[dev-dependencies.ess-ui-check]
+workspace = true
+
+[dev-dependencies.jsonschema]
+default-features = false
+version = "0.52.1"
+
+[dev-dependencies.schema-contract]
+workspace = true
+
+[dev-dependencies.sha2]
+workspace = true
+
+[dev-dependencies.time]
+features = ["formatting", "parsing"]
+version = "=0.3.45"
+
+[dev-dependencies.uuid]
+features = ["v4"]
+version = "=1.26.1"
 
 [package]
-name = "ess-kubernetes"
+name = "ess-synth"

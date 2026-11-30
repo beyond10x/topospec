@@ -5,8 +5,11 @@ one collector at one immutable revision (design § 10.2, § 10.3). The record fo
 `Observation` entity of `spec/5-evidence/observation.yaml`; `topospec_core::observe` reads and
 writes it, and adapters in `crates/topospec-adapters` produce it. Every field the entity
 requires is in the record, `confidence` and `attribution` included (§ 22 R14 (6), R22). The
-entity's one optional field, `artifact_digest`, is not written: a read of the GitHub API has no
-artifact to hash. The schema stays `topospec-observations/0.1`, as nothing outside this
+entity's one optional field, `artifact_digest`, follows `attribution` where there is an artifact
+and is absent where there is none: the GitHub adapter writes none, as a read of the API has no
+artifact to hash; the Cargo adapter writes `git-blob:<blob hash>` of the manifest read
+([`cargo-evidence.md`](cargo-evidence.md), R21). A reader refuses an empty one or one holding
+white space. The schema stays `topospec-observations/0.1`, as nothing outside this
 repository reads the file yet (R22).
 
 ## Shape

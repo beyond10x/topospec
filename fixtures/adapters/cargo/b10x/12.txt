@@ -1,18 +1,121 @@
 # The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
 [dependencies]
-clap_complete = "4"
-rpassword = "7"
+fluent-uri = "0.4.1"
+getrandom = "0.3"
+sha2 = "0.11"
+
+[dependencies.anyhow]
+workspace = true
 
 [dependencies.clap]
-features = ["string"]
 workspace = true
 
 [dependencies.ess-cli-contract]
 workspace = true
 
+[dependencies.ess-cli-project]
+workspace = true
+
+[dependencies.ess-compiler]
+workspace = true
+
+[dependencies.ess-composition]
+workspace = true
+
+[dependencies.ess-conformance]
+workspace = true
+
+[dependencies.ess-deployment]
+workspace = true
+
+[dependencies.ess-diff]
+workspace = true
+
+[dependencies.ess-domain]
+workspace = true
+
+[dependencies.ess-gen]
+workspace = true
+
+[dependencies.ess-http]
+workspace = true
+
+[dependencies.ess-kubernetes]
+workspace = true
+
+[dependencies.ess-openapi]
+workspace = true
+
+[dependencies.ess-primitives]
+workspace = true
+
+[dependencies.ess-publisher]
+workspace = true
+
+[dependencies.ess-realization]
+workspace = true
+
+[dependencies.ess-synth]
+workspace = true
+
+[dependencies.ess-transport]
+workspace = true
+
+[dependencies.ess-ui]
+workspace = true
+
+[dependencies.ess-ui-check]
+workspace = true
+
+[dependencies.ess-ui-docs]
+workspace = true
+
+[dependencies.ess-ui-react]
+workspace = true
+
+[dependencies.ess-ui-test]
+workspace = true
+
+[dependencies.ess-ui-tui]
+workspace = true
+
+[dependencies.ess-yaml]
+workspace = true
+
+[dependencies.flate2]
+default-features = false
+features = ["rust_backend"]
+version = "1"
+
+[dependencies.infra-analyze]
+workspace = true
+
+[dependencies.infra-compiler]
+workspace = true
+
+[dependencies.infra-domain]
+workspace = true
+
+[dependencies.infra-project]
+workspace = true
+
+[dependencies.infra-spec]
+workspace = true
+
+[dependencies.nix]
+default-features = false
+features = ["signal"]
+version = "=0.31.4"
+
 [dependencies.rustix]
 features = ["fs", "process"]
-version = "1"
+version = "=1.1.4"
+
+[dependencies.schema-contract]
+workspace = true
+
+[dependencies.semver]
+workspace = true
 
 [dependencies.serde]
 workspace = true
@@ -20,17 +123,22 @@ workspace = true
 [dependencies.serde_json]
 workspace = true
 
+[dependencies.signal-hook]
+default-features = false
+features = ["iterator"]
+version = "=0.3.18"
+
+[dependencies.tar]
+default-features = false
+version = "0.4"
+
+[dependencies.ureq]
+default-features = false
+features = ["rustls"]
+version = "3.4"
+
 [dev-dependencies]
-tempfile = "3"
-
-[dev-dependencies.ess-compiler]
-workspace = true
-
-[dev-dependencies.ess-domain]
-workspace = true
-
-[dev-dependencies.ess-primitives]
-workspace = true
+tempfile = "3.27"
 
 [package]
-name = "ess-cli-project"
+name = "ess-cli"
