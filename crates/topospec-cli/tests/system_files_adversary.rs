@@ -3,7 +3,7 @@
 //! place of `$`, and that IDs are unique across all files (TS001). These cases drive the command
 //! with findings the resolver makes, not the loader, inside a system file.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const ECOSYSTEM: &str = "schema: topospec/0.1
@@ -45,7 +45,7 @@ fn tree(name: &str, files: &[(&str, &str)]) -> PathBuf {
 }
 
 /// The stderr lines of `topospec validate` on `root/ecosystem.yaml`, which must exit 2.
-fn refused(root: &PathBuf) -> Vec<String> {
+fn refused(root: &Path) -> Vec<String> {
     let spec = root.join("ecosystem.yaml");
     let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
         .args(["validate", "--spec", spec.to_str().unwrap()])
