@@ -1,0 +1,16 @@
+# Invented: one repository binding; the API refuses the first request for its rate limit.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:alpha
+    kind: specification
+    domain: systems
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Define the nouns
+    bindings:
+      - id: demo:alpha/repository
+        kind: repository
+        locator: https://github.com/example-org/alpha

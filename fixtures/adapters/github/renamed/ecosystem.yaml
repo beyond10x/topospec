@@ -1,0 +1,17 @@
+# Invented: a repository binding that names a repository by its old name; the API answers the
+# old name with a redirect to the repository's ID.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:gamma
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+    bindings:
+      - id: demo:gamma/repository
+        kind: repository
+        locator: https://github.com/example-org/old-gamma

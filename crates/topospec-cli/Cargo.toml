@@ -15,6 +15,7 @@ test = false
 
 [dependencies]
 topospec-core.workspace = true
+topospec-adapters.workspace = true
 serde_json.workspace = true
 
 [[test]]

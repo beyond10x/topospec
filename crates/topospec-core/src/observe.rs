@@ -1,1 +1,291 @@
-//! Observation records and the provenance of discovered facts.
+//! Observation records and the provenance of discovered facts (design § 10.2, § 10.3).
+//!
+//! An observation is one assertion about the realization of an entity, read by one collector at
+//! one immutable revision (`spec/domains/topology.yaml`, `Observation`). A set of observations has
+//! one JSON form, `topospec-observations/0.1`, described in `docs/observations.md`. This module
+//! reads and writes that form; it does no network IO. Adapters that collect observations live in
+//! `topospec-adapters`.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+
+use crate::load::MAX_INPUT_BYTES;
+use crate::model::{EndpointKind, EndpointRef};
+use crate::resolve::is_id;
+
+/// The schema version of the JSON form of an observation set.
+pub const SCHEMA: &str = "topospec-observations/0.1";
+
+/// Observations, sorted by ID; no two share an ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ObservationSet {
+    observations: Vec<Observation>,
+}
+
+/// One evidence-backed assertion about an entity at one revision (§ 6.1, § 10.3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Observation {
+    pub id: String,
+    pub subject: EndpointRef,
+    pub assertion: Assertion,
+    /// Where the evidence was read: for a repository, its URL as the host names it.
+    pub source: String,
+    /// The immutable revision the evidence was read at: a 40-hex commit.
+    pub revision: String,
+    /// The collector and its version, `<name>@<version>`.
+    pub collector: String,
+    /// When the collector read the evidence, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub observed_at: String,
+}
+
+/// What an observation asserts, typed by its `type` (§ 22 R10 item 7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Assertion {
+    /// A repository binding exists on its host with these settings; the observation's revision
+    /// is the head commit of its default branch.
+    Repository(RepositoryAssertion),
+}
+
+/// The hosting facts of one repository binding (§ 10.2: inventory, default branch, archive state).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RepositoryAssertion {
+    /// The ID of the repository binding observed.
+    pub binding: String,
+    /// The binding's locator as declared.
+    pub locator: String,
+    /// `<owner>/<name>` as the host names the repository now; differs from the locator after a
+    /// rename or a transfer.
+    pub repository: String,
+    pub visibility: Visibility,
+    pub archived: bool,
+    pub default_branch: String,
+}
+
+/// Who can read a repository.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Visibility {
+    Public,
+    Private,
+    Internal,
+}
+
+impl Visibility {
+    /// The variant spelled `wire`, if any.
+    pub fn from_wire(wire: &str) -> Option<Self> {
+        match wire {
+            "public" => Some(Self::Public),
+            "private" => Some(Self::Private),
+            "internal" => Some(Self::Internal),
+            _ => None,
+        }
+    }
+}
+
+/// Why an observation set or its JSON form is refused: where, and what is wrong.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Refusal {
+    pub path: String,
+    pub message: String,
+}
+
+impl Refusal {
+    fn new(path: impl Into<String>, message: impl Into<String>) -> Self {
+        Self {
+            path: path.into(),
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for Refusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.path, self.message)
+    }
+}
+
+/// The JSON form as read: kinds still text, so that a refusal names the field.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireSet {
+    schema: String,
+    observations: Vec<WireObservation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireObservation {
+    id: String,
+    subject: WireEndpoint,
+    assertion: Assertion,
+    source: String,
+    revision: String,
+    collector: String,
+    observed_at: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireEndpoint {
+    kind: String,
+    id: String,
+}
+
+#[derive(Serialize)]
+struct OutSet<'a> {
+    schema: &'static str,
+    observations: &'a [Observation],
+}
+
+impl ObservationSet {
+    /// The set of `observations`, sorted by ID; refused when one is malformed or two share an ID.
+    /// A refusal's path indexes `observations` as given.
+    pub fn new(mut observations: Vec<Observation>) -> Result<Self, Refusal> {
+        let mut seen = BTreeSet::new();
+        for (index, observation) in observations.iter().enumerate() {
+            check(&format!("$.observations[{index}]"), observation)?;
+            if !seen.insert(observation.id.as_str()) {
+                return Err(Refusal::new(
+                    format!("$.observations[{index}].id"),
+                    format!("the ID {} is given twice", observation.id),
+                ));
+            }
+        }
+        observations.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(Self { observations })
+    }
+
+    /// The observations, sorted by ID.
+    pub fn observations(&self) -> &[Observation] {
+        &self.observations
+    }
+
+    /// The JSON form: two-space indented, keys in the order of the record, a final newline.
+    pub fn to_json(&self) -> String {
+        let out = OutSet {
+            schema: SCHEMA,
+            observations: &self.observations,
+        };
+        let mut text = serde_json::to_string_pretty(&out).expect("an observation set serializes");
+        text.push('\n');
+        text
+    }
+
+    /// Reads the JSON form; refuses an unknown key, a malformed value or a duplicate ID. A text
+    /// over the input bound of a declaration file (16 MiB) is refused before it is parsed.
+    pub fn from_json(text: &str) -> Result<Self, Refusal> {
+        if text.len() > MAX_INPUT_BYTES {
+            return Err(Refusal::new(
+                "$",
+                format!("over {MAX_INPUT_BYTES} bytes ({} bytes)", text.len()),
+            ));
+        }
+        let wire: WireSet =
+            serde_json::from_str(text).map_err(|error| Refusal::new("$", error.to_string()))?;
+        if wire.schema != SCHEMA {
+            return Err(Refusal::new(
+                "$.schema",
+                format!("{:?} is not {SCHEMA}", wire.schema),
+            ));
+        }
+        let mut observations = Vec::with_capacity(wire.observations.len());
+        for (index, o) in wire.observations.into_iter().enumerate() {
+            let Some(kind) = EndpointKind::from_wire(&o.subject.kind) else {
+                return Err(Refusal::new(
+                    format!("$.observations[{index}].subject.kind"),
+                    format!("{:?} is not an endpoint kind", o.subject.kind),
+                ));
+            };
+            observations.push(Observation {
+                id: o.id,
+                subject: EndpointRef {
+                    kind,
+                    id: o.subject.id,
+                },
+                assertion: o.assertion,
+                source: o.source,
+                revision: o.revision,
+                collector: o.collector,
+                observed_at: o.observed_at,
+            });
+        }
+        Self::new(observations)
+    }
+}
+
+/// Refuses a malformed field of `observation`, at `path`.
+fn check(path: &str, observation: &Observation) -> Result<(), Refusal> {
+    let refuse = |field: &str, message: String| Err(Refusal::new(format!("{path}.{field}"), message));
+    if !is_id(&observation.id) {
+        return refuse("id", format!("{:?} is not an ID", observation.id));
+    }
+    if !is_id(&observation.subject.id) {
+        return refuse("subject.id", format!("{:?} is not an ID", observation.subject.id));
+    }
+    let Assertion::Repository(repository) = &observation.assertion;
+    if !is_id(&repository.binding) {
+        return refuse(
+            "assertion.binding",
+            format!("{:?} is not an ID", repository.binding),
+        );
+    }
+    if observation.source.is_empty() {
+        return refuse("source", "is empty".to_string());
+    }
+    if !is_commit(&observation.revision) {
+        return refuse(
+            "revision",
+            format!("{:?} is not a 40-hex commit", observation.revision),
+        );
+    }
+    let collector = observation.collector.split_once('@');
+    if !collector.is_some_and(|(name, version)| !name.is_empty() && !version.is_empty()) {
+        return refuse(
+            "collector",
+            format!("{:?} is not <name>@<version>", observation.collector),
+        );
+    }
+    if !is_timestamp(&observation.observed_at) {
+        return refuse(
+            "observed_at",
+            format!(
+                "{:?} is not a UTC time YYYY-MM-DDTHH:MM:SSZ",
+                observation.observed_at
+            ),
+        );
+    }
+    Ok(())
+}
+
+/// Whether `text` is a full Git commit name: 40 lowercase hex digits.
+pub fn is_commit(text: &str) -> bool {
+    text.len() == 40 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Whether `text` is a UTC time `YYYY-MM-DDTHH:MM:SSZ` with fields in range.
+pub fn is_timestamp(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    if bytes.len() != 20 {
+        return false;
+    }
+    let shape = b"0000-00-00T00:00:00Z";
+    let fits = bytes.iter().zip(shape).all(|(b, s)| match s {
+        b'0' => b.is_ascii_digit(),
+        _ => b == s,
+    });
+    if !fits {
+        return false;
+    }
+    let number = |range: std::ops::Range<usize>| -> u32 {
+        text[range].parse().expect("digits")
+    };
+    (1..=12).contains(&number(5..7))
+        && (1..=31).contains(&number(8..10))
+        && number(11..13) < 24
+        && number(14..16) < 60
+        && number(17..19) < 60
+}

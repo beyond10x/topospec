@@ -1,0 +1,22 @@
+[
+  {
+    "id": 90001,
+    "name": "alpha",
+    "full_name": "example-org/alpha",
+    "private": false,
+    "html_url": "https://github.com/example-org/alpha",
+    "archived": false,
+    "visibility": "public",
+    "default_branch": "main"
+  },
+  {
+    "id": 90009,
+    "name": "unbound",
+    "full_name": "example-org/unbound",
+    "private": false,
+    "html_url": "https://github.com/example-org/unbound",
+    "archived": false,
+    "visibility": "public",
+    "default_branch": "main"
+  }
+]
