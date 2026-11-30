@@ -1,0 +1,57 @@
+---
+format: aep.planning-md/3
+id: story:cargo-evidence
+kind: story
+status: proposed
+title: 'M3: Cargo adapter writes pinned build-dependency observations for the slice systems'
+relations:
+- decomposes: epic:m3-observed-topology
+- serves: vision:topospec
+- depends_on: story:slice-fixture
+- depends_on: story:github-inventory
+scope:
+- confidence: cited
+  path: crates/topospec-adapters/src/cargo.rs
+- confidence: cited
+  path: crates/topospec-adapters/tests/cargo.rs
+- confidence: cited
+  path: fixtures/adapters/cargo
+- confidence: cited
+  path: fixtures/b10x/observations/cargo.json
+revision: 5
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":2}}}
+---
+## Epic
+
+Decomposes `epic:m3-observed-topology`.
+
+## Context
+
+Design § 10.2 Cargo adapter: workspace manifests, dependency kinds, feature and target conditions.
+§ 10.3: the observation record. § 6.6: a repository-wide dependency does not imply one for every
+system in it; unattributable artifacts are reported ambiguous. § 16: never execute repository
+scripts during discovery.
+
+## Scope
+
+- Files: `crates/topospec-adapters/src/cargo.rs`, `crates/topospec-adapters/tests/cargo.rs`,
+  `fixtures/adapters/cargo/`, `fixtures/b10x/observations/cargo.json`.
+- `topospec discover --adapter cargo`: reads `Cargo.toml` files (no `cargo` invocation, no build
+  scripts) at the commit the GitHub observation pinned; one `build_depends_on` or
+  `test_depends_on` observation per git or path dependency, with path and locator.
+- Attribution: a dependency that maps to one system is observed for it; one that maps to none is
+  listed `unresolved`; one that maps to more than one is listed `ambiguous`.
+- Dependencies behind a feature or target condition are recorded with the condition and counted
+  as unexamined configurations. Registry dependencies (no git or path source) are recorded as
+  unexamined too: a registry name is not mapped to a system in the slice.
+- A coverage section in `cargo.json`: per slice system, observed or not-observed and why (for
+  example no `Cargo.toml` at the root), and the `unresolved` and `ambiguous` lists.
+- A manifest fixture with a `build.rs` that would write a marker file; the test fails if the
+  marker exists.
+
+## Acceptance
+
+Every observation in the committed `fixtures/b10x/observations/cargo.json` names a commit, path
+and locator that exist in that public repository at that commit, and its coverage section names
+all six slice systems and lists each `unresolved` and `ambiguous` dependency by name.
