@@ -19,7 +19,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 8
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -63,6 +63,10 @@ Owner's defaults, taken:
     Relocate, with its stale-base rule, enters with `story:relocation-change`. Graduate and Deprecate
     inputs, a named layer scheme and the general apply-a-Change base-revision check stay with M7,
     recorded in R14.
+
+13. The nine single-state placeholder lifecycles stay until ESS makes `lifecycle:` optional (ESS story
+    `an-entity-may-be-a-stored-record-without-a-lifecycle`, a source format after ESS 0.99.25); each
+    carries a summary naming that story.
 
 Items 6, 8 and 9 specify the Observation, Policy and Exception nouns only; evaluating observations stays
 with M3 and evaluating policies and exceptions with M4. The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does

@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T03:42:46Z",
+  "actor": "human:operator",
+  "artifact": "story:slice-fixture",
+  "kind": "story",
+  "revision": 7,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fixed in e902d23; tests in 91acacb",
+    "review": "review-result:adversary-slice-fixture",
+    "outcome": "fixed"
+  }
+}

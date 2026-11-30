@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:github-inventory
 kind: story
-status: proposed
+status: active
 title: 'M3: GitHub adapter writes pinned repository observations for the slice systems'
 relations:
 - decomposes: epic:m3-observed-topology
@@ -21,9 +21,10 @@ scope:
   path: fixtures/adapters/github
 - confidence: cited
   path: fixtures/b10x/observations/github.json
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
+- {from: "proposed", to: "active", at: "2026-11-30T03:42:47Z", actor: "human:operator", revision: 5}
 ---
 ## Epic
 
