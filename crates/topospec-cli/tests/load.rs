@@ -82,6 +82,7 @@ fn the_acceptance_codes_each_have_a_fail_fixture() {
         "TS-ALIAS-AMBIGUOUS",
         "TS-ALIAS-CYCLE",
         "TS-ID-CHARS",
+        "TS-FILE",
     ] {
         assert!(
             fixtures().join(format!("fail-{code}.yaml")).is_file(),
@@ -110,6 +111,19 @@ fn digest_prints_one_digest_the_same_for_both_orders() {
     );
     assert_eq!(minimal, digest("pass-reordered.yaml"));
     assert_ne!(minimal, digest("pass-references.yaml"));
+}
+
+/// The acceptance of story `slice-fixture`: the b10x fixture, an ecosystem file and the six system
+/// files it names, validates with exit 0 and no finding. The command reads local files only.
+#[test]
+fn validate_exits_0_on_the_b10x_fixture() {
+    let path = fixtures().join("../b10x/ecosystem.yaml");
+    let output = topospec(&["validate", "--spec", path.to_str().unwrap(), "--digest"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(0), "{stderr}");
+    assert!(stderr.is_empty(), "{stderr}");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(stdout.starts_with("sha256:"), "{stdout}");
 }
 
 #[test]

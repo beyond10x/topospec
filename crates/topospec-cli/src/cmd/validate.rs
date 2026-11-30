@@ -1,13 +1,13 @@
 //! `topospec validate --spec <file> [--digest]`: loads, normalizes and resolves one declaration
-//! file (`docs/format.md`). Exit 0 when it is valid, printing its digest with `--digest`; exit 2
-//! with one `<code> <path>: <message>` line per finding on stderr, sorted; exit 4 when the
-//! output cannot be written (design § 12.2).
+//! file and the system files it names (`docs/format.md`). Exit 0 when it is valid, printing its
+//! digest with `--digest`; exit 2 with one `<code> <path>: <message>` line per finding on stderr,
+//! sorted; exit 4 when the output cannot be written (design § 12.2).
 
-use std::fs::File;
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
+use std::path::Path;
 use std::process::ExitCode;
 
-use topospec_core::load::{MAX_INPUT_BYTES, load_bytes};
+use topospec_core::load::load_file;
 use topospec_core::resolve::resolve;
 
 const USAGE: &str = "usage: topospec validate --spec <file> [--digest]";
@@ -26,15 +26,6 @@ fn to_stderr(text: &str, code: u8) -> ExitCode {
 
 fn usage(problem: &str) -> ExitCode {
     to_stderr(&format!("topospec validate: {problem}\n{USAGE}\n"), 2)
-}
-
-/// The file's bytes, at most one byte past the limit, so an oversized file is never read whole.
-fn read_bounded(path: &str) -> io::Result<Vec<u8>> {
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_INPUT_BYTES as u64 + 1)
-        .read_to_end(&mut bytes)?;
-    Ok(bytes)
 }
 
 pub fn run(args: &[String]) -> ExitCode {
@@ -56,16 +47,7 @@ pub fn run(args: &[String]) -> ExitCode {
         return usage("--spec is required");
     };
 
-    let bytes = match read_bounded(spec) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            return to_stderr(
-                &format!("topospec validate: cannot read {spec}: {error}\n"),
-                2,
-            );
-        }
-    };
-    match load_bytes(&bytes).and_then(|topology| resolve(&topology)) {
+    match load_file(Path::new(spec)).and_then(|topology| resolve(&topology)) {
         Ok(resolved) if digest => {
             let mut stdout = io::stdout().lock();
             let written =

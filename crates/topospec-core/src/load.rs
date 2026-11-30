@@ -3,19 +3,26 @@
 //! The authored form is YAML (`docs/format.md`). The text is parsed into a tree that keeps every
 //! mapping entry, so a key given twice is found (`TS-DUPLICATE-KEY`) rather than silently
 //! dropped; the tree is then read field by field (`TS-SCHEMA`) into a [`Topology`] in canonical
-//! order.
+//! order. An ecosystem file read from disk ([`load_file`]) may name system files: relative paths
+//! of plain names under its own directory, each read with the same bound and merged into one
+//! topology (`TS-FILE` for a path that leaves the directory or a file that cannot be read). File
+//! reading happens here and nowhere else in the core; it is local, never over a network.
 
+use std::collections::BTreeMap;
 use std::fmt;
+use std::fs::File;
+use std::io::{self, Read};
+use std::path::Path;
 
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
 use crate::model::{
     Alias, Binding, BindingKind, Capability, Code, Contract, ContractKind, Diagnostic, Ecosystem,
-    EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, SCHEMA, Stability, System,
-    SystemKind, Topology, canonical_order,
+    EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
+    SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
 };
 
-/// The largest input read, in bytes (16 MiB, design § 22 R11).
+/// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
 
 /// The one finding for an input over [`MAX_INPUT_BYTES`].
@@ -30,6 +37,166 @@ fn too_large() -> Vec<Diagnostic> {
 /// Reads one declaration file from its bytes: over [`MAX_INPUT_BYTES`] is TS-INPUT-SIZE, bytes
 /// that are not UTF-8 are TS-YAML, and the rest is [`load_str`].
 pub fn load_bytes(bytes: &[u8]) -> Result<Topology, Vec<Diagnostic>> {
+    let node = parse_bytes(bytes)?;
+    finish(&node, None)
+}
+
+/// Reads one declaration file's text into a topology in canonical order, or the diagnostics that
+/// refuse it, sorted. A UTF-8 byte order mark at the start is dropped. Text has no directory, so
+/// a `system_files` field is refused (TS-FILE); [`load_file`] reads those.
+pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
+    let node = parse_str(text)?;
+    finish(&node, None)
+}
+
+/// Reads an ecosystem file from disk and every system file it names into one topology in
+/// canonical order, or the diagnostics that refuse them, sorted. A finding in a system file has
+/// the path `$.system_files[<name>]` in place of `$`.
+pub fn load_file(path: &Path) -> Result<Topology, Vec<Diagnostic>> {
+    let bytes = read_bounded(path).map_err(|error| vec![cannot_read("$", &error)])?;
+    let node = parse_bytes(&bytes)?;
+    let base = match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    finish(&node, Some(base))
+}
+
+/// Reads the root document `node`, then the system files it names from `base` (none without a
+/// directory), and merges them.
+fn finish(node: &Node, base: Option<&Path>) -> Result<Topology, Vec<Diagnostic>> {
+    let mut reader = Reader {
+        from_disk: base.is_some(),
+        ..Reader::default()
+    };
+    let root = reader.topology(node);
+    let mut diagnostics = reader.diagnostics;
+    let mut systems = Vec::new();
+    if let (Some(base), Some(root)) = (base, &root) {
+        read_system_files(base, &root.files, &mut systems, &mut diagnostics);
+    }
+    match root.and_then(|root| root.topology) {
+        Some(mut topology) if diagnostics.is_empty() => {
+            topology.systems.extend(systems);
+            canonicalize(&mut topology);
+            Ok(topology)
+        }
+        _ => Err(canonical_order(diagnostics)),
+    }
+}
+
+/// The file's bytes, at most one byte past [`MAX_INPUT_BYTES`], so an oversized file is never
+/// read whole.
+fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    File::open(path)?
+        .take(MAX_INPUT_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+fn cannot_read(path: &str, error: &io::Error) -> Diagnostic {
+    Diagnostic::new(Code::File, path, format!("cannot read the file: {error}"))
+}
+
+/// Why `name` is not a relative path of plain names, if it is not.
+fn path_defect(name: &str) -> Option<&'static str> {
+    if name.starts_with('/') {
+        return Some("a system file is a relative path, not an absolute one");
+    }
+    name.split('/')
+        .any(|part| part.is_empty() || part == "." || part == "..")
+        .then_some(
+            "a system file is a relative path of plain names under the ecosystem file's directory; `..` and `.` are refused",
+        )
+}
+
+/// Reads each system file named in `files` (its path in findings, its name) from `base`: each
+/// name once, under `base` after symbolic links are followed, each within the size bound.
+fn read_system_files(
+    base: &Path,
+    files: &[(String, String)],
+    systems: &mut Vec<System>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let mut named: BTreeMap<&str, (&str, usize)> = BTreeMap::new();
+    for (at, name) in files {
+        named.entry(name).or_insert((at, 0)).1 += 1;
+    }
+    let real_base = match base.canonicalize() {
+        Ok(real) => real,
+        Err(error) => {
+            diagnostics.push(cannot_read("$", &error));
+            return;
+        }
+    };
+    for (name, (at, count)) in named {
+        if count > 1 {
+            diagnostics.push(Diagnostic::new(
+                Code::File,
+                at,
+                format!("the file is named {count} times"),
+            ));
+        }
+        if let Some(defect) = path_defect(name) {
+            diagnostics.push(Diagnostic::new(Code::File, at, defect));
+            continue;
+        }
+        let real = match base.join(name).canonicalize() {
+            Ok(real) => real,
+            Err(error) => {
+                diagnostics.push(cannot_read(at, &error));
+                continue;
+            }
+        };
+        if !real.starts_with(&real_base) {
+            diagnostics.push(Diagnostic::new(
+                Code::File,
+                at,
+                "the file leaves the ecosystem file's directory through a symbolic link",
+            ));
+            continue;
+        }
+        if !real.is_file() {
+            diagnostics.push(Diagnostic::new(
+                Code::File,
+                at,
+                "the file is not a regular file",
+            ));
+            continue;
+        }
+        let read = read_bounded(&real)
+            .map_err(|error| vec![cannot_read("$", &error)])
+            .and_then(|bytes| parse_bytes(&bytes));
+        let node = match read {
+            Ok(node) => node,
+            Err(found) => {
+                diagnostics.extend(rebase(found, at));
+                continue;
+            }
+        };
+        let mut reader = Reader::default();
+        let part = reader.system_file(&node);
+        diagnostics.extend(rebase(reader.diagnostics, at));
+        systems.extend(part.into_iter().flatten());
+    }
+}
+
+/// `diagnostics` of a system file, their root `$` replaced by `at`, the file's place in the
+/// ecosystem file.
+fn rebase(diagnostics: Vec<Diagnostic>, at: &str) -> Vec<Diagnostic> {
+    diagnostics
+        .into_iter()
+        .map(|d| {
+            let rest = d.path.strip_prefix('$').unwrap_or(&d.path);
+            Diagnostic::new(d.code, format!("{at}{rest}"), d.message)
+        })
+        .collect()
+}
+
+/// The YAML tree of one file's bytes: over [`MAX_INPUT_BYTES`] is TS-INPUT-SIZE, bytes that are
+/// not UTF-8 are TS-YAML, and the rest is [`parse_str`].
+fn parse_bytes(bytes: &[u8]) -> Result<Node, Vec<Diagnostic>> {
     if bytes.len() > MAX_INPUT_BYTES {
         return Err(too_large());
     }
@@ -43,12 +210,11 @@ pub fn load_bytes(bytes: &[u8]) -> Result<Topology, Vec<Diagnostic>> {
             ),
         )]
     })?;
-    load_str(text)
+    parse_str(text)
 }
 
-/// Reads one declaration file's text into a topology in canonical order, or the diagnostics that
-/// refuse it, sorted. A UTF-8 byte order mark at the start is dropped.
-pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
+/// The YAML tree of one file's text, without tags and without a key given twice.
+fn parse_str(text: &str) -> Result<Node, Vec<Diagnostic>> {
     if text.len() > MAX_INPUT_BYTES {
         return Err(too_large());
     }
@@ -81,16 +247,7 @@ pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
     if !diagnostics.is_empty() {
         return Err(canonical_order(diagnostics));
     }
-
-    let mut reader = Reader::default();
-    let topology = reader.topology(&node);
-    match topology {
-        Some(mut topology) if reader.diagnostics.is_empty() => {
-            canonicalize(&mut topology);
-            Ok(topology)
-        }
-        _ => Err(canonical_order(reader.diagnostics)),
-    }
+    Ok(node)
 }
 
 /// A YAML tree that keeps every entry of a mapping, duplicates included.
@@ -253,6 +410,15 @@ fn duplicate_keys(node: &Node, path: &str, diagnostics: &mut Vec<Diagnostic>) {
 #[derive(Default)]
 struct Reader {
     diagnostics: Vec<Diagnostic>,
+    /// Whether the document was read from a file on disk, whose directory holds its system files.
+    from_disk: bool,
+}
+
+/// The root document: its topology, without the systems of its system files, and the system
+/// files it names, each as its path in findings and its name.
+struct Root {
+    topology: Option<Topology>,
+    files: Vec<(String, String)>,
 }
 
 /// The entries of one mapping and its path.
@@ -393,29 +559,82 @@ impl Reader {
         }
     }
 
-    fn topology(&mut self, node: &Node) -> Option<Topology> {
-        let top = self.fields(
-            node,
-            "$",
-            &["schema", "ecosystem", "systems", "aliases", "relationships"],
-        )?;
-        // Without the known schema the format is unknown: its finding is the only one.
+    /// The schema of the document `top`. Without the known schema the format is unknown: its
+    /// finding replaces every other finding of the document.
+    fn schema(&mut self, top: &Fields<'_>) -> Option<String> {
         let mut schema_reader = Reader::default();
-        let schema = match schema_reader.required(&top, "schema") {
-            Some(schema) if schema == SCHEMA => schema,
+        match schema_reader.required(top, "schema") {
+            Some(schema) if schema == SCHEMA => Some(schema),
             Some(schema) => {
                 self.diagnostics = vec![Diagnostic::new(
                     Code::Schema,
-                    "$.schema",
+                    top.at("schema"),
                     format!("unsupported schema `{schema}`; this release reads `{SCHEMA}`"),
                 )];
-                return None;
+                None
             }
             None => {
                 self.diagnostics = schema_reader.diagnostics;
-                return None;
+                None
             }
+        }
+    }
+
+    /// The system files the ecosystem file names: each a non-empty string, with its path in
+    /// findings. Text not read from disk names none (TS-FILE).
+    fn system_files(&mut self, top: &Fields<'_>) -> Vec<(String, String)> {
+        let Some(node) = top.get("system_files") else {
+            return Vec::new();
         };
+        let path = top.at("system_files");
+        if !self.from_disk {
+            self.diagnostics.push(Diagnostic::new(
+                Code::File,
+                path,
+                "system files are read only from a file on disk",
+            ));
+            return Vec::new();
+        }
+        let Node::Seq(items) = node else {
+            self.report(path, "expected a list");
+            return Vec::new();
+        };
+        items
+            .iter()
+            .enumerate()
+            .filter_map(|(index, item)| {
+                let name = self.string_value(item, &format!("{path}[{index}]"))?;
+                Some((format!("{path}[{name}]"), name))
+            })
+            .collect()
+    }
+
+    /// A system file: its schema and its systems, nothing else.
+    fn system_file(&mut self, node: &Node) -> Option<Vec<System>> {
+        let top = self.fields(node, "$", &["schema", "systems"])?;
+        self.schema(&top)?;
+        let systems: Vec<Option<System>> = self
+            .list(&top, "systems", true)
+            .into_iter()
+            .map(|(path, item)| self.system(item, &path))
+            .collect();
+        systems.into_iter().collect()
+    }
+
+    fn topology(&mut self, node: &Node) -> Option<Root> {
+        let top = self.fields(
+            node,
+            "$",
+            &[
+                "schema",
+                "ecosystem",
+                "system_files",
+                "systems",
+                "aliases",
+                "relationships",
+            ],
+        )?;
+        let schema = self.schema(&top)?;
 
         let ecosystem = match top.get("ecosystem") {
             Some(node) => self.ecosystem(node, "$.ecosystem"),
@@ -424,8 +643,11 @@ impl Reader {
                 None
             }
         };
+        let files = self.system_files(&top);
+        // An ecosystem file that names system files may hold no systems of its own.
+        let systems_required = top.get("system_files").is_none();
         let systems: Vec<Option<System>> = self
-            .list(&top, "systems", true)
+            .list(&top, "systems", systems_required)
             .into_iter()
             .map(|(path, item)| self.system(item, &path))
             .collect();
@@ -440,13 +662,16 @@ impl Reader {
             .map(|(path, item)| self.relationship(item, &path))
             .collect();
 
-        Some(Topology {
-            schema,
-            ecosystem: ecosystem?,
-            systems: systems.into_iter().collect::<Option<_>>()?,
-            aliases: aliases.into_iter().collect::<Option<_>>()?,
-            relationships: relationships.into_iter().collect::<Option<_>>()?,
-        })
+        let topology = (|| {
+            Some(Topology {
+                schema,
+                ecosystem: ecosystem?,
+                systems: systems.into_iter().collect::<Option<_>>()?,
+                aliases: aliases.into_iter().collect::<Option<_>>()?,
+                relationships: relationships.into_iter().collect::<Option<_>>()?,
+            })
+        })();
+        Some(Root { topology, files })
     }
 
     fn ecosystem(&mut self, node: &Node, path: &str) -> Option<Ecosystem> {
@@ -570,16 +795,35 @@ impl Reader {
     }
 
     fn relationship(&mut self, node: &Node, path: &str) -> Option<Relationship> {
-        let f = self.fields(node, path, &["id", "type", "source", "target"])?;
+        let f = self.fields(
+            node,
+            path,
+            &["id", "type", "source", "target", "status", "justification"],
+        )?;
         let id = self.required(&f, "id");
         let edge_type = self.required_enum(&f, "type", EdgeType::ALL, EdgeType::as_str);
         let source = self.endpoint(&f, "source");
         let target = self.endpoint(&f, "target");
+        let status = match self.optional(&f, "status") {
+            Ok(Some(value)) => self
+                .one_of(
+                    Some(value),
+                    f.at("status"),
+                    RelationshipStatus::ALL,
+                    RelationshipStatus::as_str,
+                )
+                .map(Some)
+                .ok_or(()),
+            other => other.map(|_| None),
+        };
+        let justification = self.optional(&f, "justification");
         Some(Relationship {
             id: id?,
             edge_type: edge_type?,
             source: source?,
             target: target?,
+            status: status.ok()?,
+            justification: justification.ok()?,
         })
     }
 
