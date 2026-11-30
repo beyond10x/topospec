@@ -1,0 +1,21 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.ess-primitives]
+workspace = true
+
+[dependencies.infra-analyze]
+workspace = true
+
+[dependencies.infra-compiler]
+workspace = true
+
+[dependencies.infra-domain]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[package]
+name = "infra-spec"

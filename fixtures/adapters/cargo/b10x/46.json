@@ -1,0 +1,21 @@
+{
+  "tree": [
+    {
+      "path": "Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot-cli/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot-docs/Cargo.toml",
+      "type": "blob"
+    },
+    {
+      "path": "crates/slot/Cargo.toml",
+      "type": "blob"
+    }
+  ],
+  "truncated": false
+}

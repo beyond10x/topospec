@@ -13,7 +13,7 @@ use topospec_adapters::http::{Replay, Response, Transport};
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::model::{EndpointKind, Topology};
 use topospec_core::observe::{
-    Assertion, DependencyAssertion, DependencySource, Observation, ObservationSet,
+    Assertion, Attribution, DependencyAssertion, DependencySource, Observation, ObservationSet,
 };
 
 const OBSERVED_AT: &str = "2026-11-30T12:00:00Z";
@@ -144,7 +144,10 @@ fn a_dependency_on_one_other_system_is_observed_with_path_and_locator() {
         "target.'cfg(unix)'.dependencies.lib-sys",
     );
     assert_eq!(unexamined.conditions, ["target cfg(unix)"]);
-    assert_eq!(unexamined.observation.as_deref(), Some(observations[3].id.as_str()));
+    assert_eq!(
+        unexamined.observation.as_deref(),
+        Some(observations[3].id.as_str())
+    );
 }
 
 /// A dependency that maps to no system is listed `unresolved`, one that maps to several is listed
@@ -165,7 +168,10 @@ fn unresolved_and_ambiguous_dependencies_are_listed_not_observed() {
         "{generated:?}"
     );
     let outside = find(&coverage.unresolved, "dependencies.outside");
-    assert!(outside.reason.contains("leaves the repository"), "{outside:?}");
+    assert!(
+        outside.reason.contains("leaves the repository"),
+        "{outside:?}"
+    );
     assert_eq!(coverage.unresolved.len(), 3, "{:#?}", coverage.unresolved);
 
     // The dependency names a repository bound to two systems.
@@ -220,7 +226,13 @@ fn coverage_names_each_system_and_why_it_was_not_observed() {
         .collect();
     assert_eq!(
         systems.keys().copied().collect::<Vec<_>>(),
-        ["demo:app", "demo:elsewhere", "demo:lib", "demo:pair-a", "demo:pair-b"]
+        [
+            "demo:app",
+            "demo:elsewhere",
+            "demo:lib",
+            "demo:pair-a",
+            "demo:pair-b"
+        ]
     );
 
     let app = systems["demo:app"];
@@ -271,24 +283,28 @@ fn coverage_names_each_system_and_why_it_was_not_observed() {
 #[test]
 fn each_package_binding_is_found_or_not_at_its_pinned_commit() {
     let coverage = run("demo").coverage;
-    let bindings: Vec<(&str, BindingStatus, &str)> = coverage
+    let bindings: Vec<(&str, BindingStatus, Option<&str>)> = coverage
         .bindings
         .iter()
-        .map(|b| (b.binding.as_str(), b.status, b.revision.as_str()))
+        .map(|b| (b.binding.as_str(), b.status, b.revision.as_deref()))
         .collect();
     assert_eq!(
         bindings,
         [
-            ("demo:lib/package/lib-core", BindingStatus::Found, LIB_COMMIT),
+            (
+                "demo:lib/package/lib-core",
+                BindingStatus::Found,
+                Some(LIB_COMMIT)
+            ),
             (
                 "demo:lib/package/lib-gone",
                 BindingStatus::BindingNotFound,
-                LIB_COMMIT
+                Some(LIB_COMMIT)
             ),
             (
                 "demo:lib/package/lib-misnamed",
                 BindingStatus::BindingNotFound,
-                LIB_COMMIT
+                Some(LIB_COMMIT)
             ),
         ]
     );
@@ -352,7 +368,8 @@ fn the_evidence_round_trips_through_its_json_form() {
     assert_eq!(read, evidence);
     assert_eq!(read.to_json(), json);
     for observation in read.observations.observations() {
-        assert_eq!(CONFIDENCE, "exact-manifest");
+        assert_eq!(observation.confidence, CONFIDENCE);
+        assert_eq!(observation.attribution, Attribution::Exact);
         let _ = dependency(observation);
     }
 }
@@ -378,6 +395,75 @@ fn response(status: u16, headers: &[(&str, &str)], body: &str) -> Response {
             .collect(),
         body: body.as_bytes().to_vec(),
     }
+}
+
+/// Answers a URL from `overrides` first, then from the recording.
+struct Overlay {
+    overrides: BTreeMap<String, Response>,
+    replay: Replay,
+}
+
+impl Transport for Overlay {
+    fn get(&mut self, url: &str, accept: &str) -> Result<Response, String> {
+        match self.overrides.get(url) {
+            Some(response) => Ok(response.clone()),
+            None => self.replay.get(url, accept),
+        }
+    }
+}
+
+/// A manifest path holds characters outside the ID alphabet: the observation's ID replaces them
+/// as it does in the locator, and the manifest's URL encodes them.
+#[test]
+fn a_manifest_path_outside_the_id_alphabet_gives_a_valid_id() {
+    let app = "example-org/app/1111111111111111111111111111111111111111";
+    let overrides = BTreeMap::from([
+        (
+            "https://api.github.com/repos/example-org/app/git/trees/1111111111111111111111111111111111111111?recursive=1".to_string(),
+            response(
+                200,
+                &[],
+                r#"{"tree": [{"path": "Cargo.toml", "type": "blob"},
+                    {"path": "odd dir/Cargo.toml", "type": "blob"}], "truncated": false}"#,
+            ),
+        ),
+        (
+            format!("https://raw.githubusercontent.com/{app}/Cargo.toml"),
+            response(200, &[], "[workspace]\nmembers = [\"odd dir\"]\n"),
+        ),
+        (
+            format!("https://raw.githubusercontent.com/{app}/odd%20dir/Cargo.toml"),
+            response(
+                200,
+                &[],
+                "[package]\nname = \"odd\"\n\n[dependencies]\n\
+                 lib-core = { git = \"https://github.com/example-org/lib\" }\n",
+            ),
+        ),
+    ]);
+    let mut transport = Overlay {
+        overrides,
+        replay: Replay::open(&case("demo")).expect("open the recording"),
+    };
+    let evidence = discover(
+        &topology(&case("demo").join("ecosystem.yaml")),
+        &repositories(&case("demo").join("github.json")),
+        &mut transport,
+        OBSERVED_AT,
+    )
+    .expect("discovery succeeds");
+    let ids: Vec<&str> = evidence
+        .observations
+        .observations()
+        .iter()
+        .map(|o| o.id.as_str())
+        .collect();
+    assert_eq!(
+        ids,
+        ["cargo:demo:app/odd-dir/Cargo.toml/dependencies.lib-core"]
+    );
+    let (_, assertion) = dependency(&evidence.observations.observations()[0]);
+    assert_eq!(assertion.path, "odd dir/Cargo.toml");
 }
 
 const TOOL_TREE: &str = "https://api.github.com/repos/example-org/tool/git/trees/5555555555555555555555555555555555555555?recursive=1";
@@ -407,7 +493,10 @@ fn a_rate_limit_ends_the_run() {
     .expect_err("a rate limit is an error");
     assert!(matches!(error, Error::RateLimited { .. }), "{error:?}");
     let message = error.to_string();
-    assert!(message.starts_with("cargo: rate limit reached at "), "{message}");
+    assert!(
+        message.starts_with("cargo: rate limit reached at "),
+        "{message}"
+    );
 }
 
 /// A tree the API cut short cannot show every workspace member: the run fails.
@@ -478,19 +567,30 @@ debug = false
     );
 }
 
-/// The live recording is small and trimmed: no body over 16 KiB, each manifest holds only the
-/// keys the adapter reads.
+/// The live recording is small and trimmed: no body over 16 KiB, and each body, tree or
+/// manifest, is what the trim keeps of it, so it holds only what the adapter reads.
 #[test]
 fn the_b10x_recording_is_small_and_trimmed() {
     let dir = case("b10x");
     let mut manifests = 0;
     for entry in std::fs::read_dir(&dir).expect("read the recording") {
         let path = entry.expect("an entry").path();
+        if path
+            .file_name()
+            .is_some_and(|name| name == "responses.json")
+        {
+            continue;
+        }
         let size = std::fs::metadata(&path).expect("metadata").len();
         assert!(size <= 16 * 1024, "{} is {size} bytes", path.display());
-        if path.extension().is_some_and(|e| e == "txt") {
-            let text = std::fs::read(&path).expect("read the body");
-            assert_eq!(trim_for_recording(&text), text, "{} is not trimmed", path.display());
+        let body = std::fs::read(&path).expect("read the body");
+        assert_eq!(
+            trim_for_recording(&body),
+            body,
+            "{} is not trimmed",
+            path.display()
+        );
+        if body.starts_with(b"#") {
             manifests += 1;
         }
     }

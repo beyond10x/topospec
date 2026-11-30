@@ -1,0 +1,57 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[dependencies.anyhow]
+workspace = true
+
+[dependencies.axum]
+workspace = true
+
+[dependencies.clap]
+workspace = true
+
+[dependencies.futures-util]
+workspace = true
+
+[dependencies.include_dir]
+workspace = true
+
+[dependencies.nix]
+workspace = true
+
+[dependencies.rustix]
+workspace = true
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.sha2]
+workspace = true
+
+[dependencies.signal-hook]
+workspace = true
+
+[dependencies.time]
+workspace = true
+
+[dependencies.tokio]
+workspace = true
+
+[dependencies.tokio-stream]
+workspace = true
+
+[dependencies.toml]
+workspace = true
+
+[dependencies.toml_edit]
+workspace = true
+
+[dependencies.ts-rs]
+workspace = true
+
+[dev-dependencies.tempfile]
+workspace = true
+
+[package]
+name = "b10x-slot"

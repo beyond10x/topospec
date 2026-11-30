@@ -8,7 +8,7 @@ decision record.
 
 ## State
 
-Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); it evaluates the policies of the topology (TS003 to TS005, `docs/policy.md`), printing a `mode: report` finding and exiting 1 on an enforced one, and `topospec validate --strict` fails on any `error` finding; `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); `topospec change validate` applies a relocation-only change in memory at its base revision and prints the post-state digest and the diff (`docs/change.md`); `topospec discover --adapter github` observes each repository binding on GitHub, unauthenticated, and writes `fixtures/b10x/observations/github.json` (`docs/observations.md`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); it evaluates the policies of the topology (TS003 to TS005, `docs/policy.md`), printing a `mode: report` finding and exiting 1 on an enforced one, and `topospec validate --strict` fails on any `error` finding; `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); `topospec change validate` applies a relocation-only change in memory at its base revision and prints the post-state digest and the diff (`docs/change.md`); `topospec discover --adapter github` observes each repository binding on GitHub, unauthenticated, and writes `fixtures/b10x/observations/github.json` (`docs/observations.md`); `topospec discover --adapter cargo` reads the Cargo manifests at the commits those observations pinned, without running anything, and writes the dependencies and their coverage to `fixtures/b10x/observations/cargo.json` (`docs/cargo-evidence.md`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
 
 ## Map
 
@@ -19,6 +19,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
 | `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
 | `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE, TS-CONSUMER-REFERENCE and `topospec change validate` |
+| `docs/observations.md`, `docs/cargo-evidence.md` | what `topospec discover` writes: observations (GitHub) and Cargo evidence with its coverage section |
 | `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
 | `docs/metaspec-pack.md` | topospec as a MetaSpec pack: how to build `metaspec` (tag 0.2.0) and run `pack check` and `docs build` over this repository, the document class and its views (design § 22 R19); the gate does not run MetaSpec |
 | `docs/pack-check.json` | the recorded `metaspec pack check --json` over `ci/pack-manifest.yaml` (`metaspec-pack-check/1`), refreshed by hand when the manifest or the pack changes; no file of the repository is named `metaspec*.json` (R13 (4)) |
@@ -33,7 +34,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
-| `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub), with a replay of recorded responses for the tests |
+| `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub, Cargo), with a replay of recorded responses for the tests |
 | `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff-baseline.sh` chooses the baseline of `task spec-diff` and `spec-diff.sh` compares `spec/` with it and reads `spec/acknowledgements.yaml` in its one layout (design § 22 R20, both tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
 | `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test) |
 

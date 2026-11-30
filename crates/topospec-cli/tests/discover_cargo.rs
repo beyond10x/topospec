@@ -143,7 +143,12 @@ fn the_b10x_coverage_names_every_system_and_build_relationship() {
     let built: Vec<&str> = topology
         .relationships
         .iter()
-        .filter(|r| matches!(r.edge_type, EdgeType::BuildDependsOn | EdgeType::TestDependsOn))
+        .filter(|r| {
+            matches!(
+                r.edge_type,
+                EdgeType::BuildDependsOn | EdgeType::TestDependsOn
+            )
+        })
         .filter(|r| r.source.kind == EndpointKind::System && r.target.kind == EndpointKind::System)
         .map(|r| r.id.as_str())
         .collect();
@@ -170,7 +175,11 @@ fn every_required_field_of_the_ess_observation_is_in_the_cargo_observations() {
         .as_sequence()
         .expect("fields")
         .iter()
-        .filter(|f| !f["type"].as_str().is_some_and(|t| t.starts_with("Optional<")))
+        .filter(|f| {
+            !f["type"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("Optional<"))
+        })
         .map(|f| f["name"].as_str().expect("a field name"))
         .collect();
     assert!(required.contains(&"assertion"), "{required:?}");
@@ -184,8 +193,16 @@ fn every_required_field_of_the_ess_observation_is_in_the_cargo_observations() {
             .copied()
             .filter(|field| observation.get(*field).is_none())
             .collect();
-        assert!(missing.is_empty(), "{} lacks {missing:?}", observation["id"]);
-        assert_eq!(observation["confidence"], "exact-manifest", "{}", observation["id"]);
+        assert!(
+            missing.is_empty(),
+            "{} lacks {missing:?}",
+            observation["id"]
+        );
+        assert_eq!(
+            observation["confidence"], "exact-manifest",
+            "{}",
+            observation["id"]
+        );
         assert_eq!(observation["attribution"], "exact", "{}", observation["id"]);
     }
 }
@@ -200,7 +217,15 @@ fn the_cargo_adapter_without_github_observations_exits_2() {
     let replay = "fixtures/adapters/cargo/demo";
     for args in [
         vec![
-            "discover", "--adapter", "cargo", "--spec", spec, "--output", out, "--replay", replay,
+            "discover",
+            "--adapter",
+            "cargo",
+            "--spec",
+            spec,
+            "--output",
+            out,
+            "--replay",
+            replay,
         ],
         vec![
             "discover",
@@ -232,7 +257,12 @@ fn the_cargo_adapter_without_github_observations_exits_2() {
         ],
     ] {
         let output = topospec(&args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}: {}", stderr(&output));
+        assert_eq!(
+            output.status.code(),
+            Some(2),
+            "{args:?}: {}",
+            stderr(&output)
+        );
         assert!(!Path::new(out).exists(), "{args:?} wrote an output");
     }
 

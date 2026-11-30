@@ -19,7 +19,9 @@
       "source": "https://github.com/example-org/app",
       "revision": "1111111111111111111111111111111111111111",
       "collector": "topospec-github@0.1.0",
-      "observed_at": "2026-11-30T12:00:00Z"
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
     },
     {
       "id": "github:demo:lib/repository",
@@ -39,7 +41,9 @@
       "source": "https://github.com/example-org/lib",
       "revision": "2222222222222222222222222222222222222222",
       "collector": "topospec-github@0.1.0",
-      "observed_at": "2026-11-30T12:00:00Z"
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
     },
     {
       "id": "github:demo:pair-a/repository",
@@ -59,7 +63,9 @@
       "source": "https://github.com/example-org/pair",
       "revision": "3333333333333333333333333333333333333333",
       "collector": "topospec-github@0.1.0",
-      "observed_at": "2026-11-30T12:00:00Z"
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "ambiguous"
     },
     {
       "id": "github:demo:pair-b/repository",
@@ -79,7 +85,9 @@
       "source": "https://github.com/example-org/pair",
       "revision": "3333333333333333333333333333333333333333",
       "collector": "topospec-github@0.1.0",
-      "observed_at": "2026-11-30T12:00:00Z"
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "ambiguous"
     }
   ]
 }

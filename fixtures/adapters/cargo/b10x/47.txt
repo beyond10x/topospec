@@ -1,0 +1,63 @@
+# The keys of this Cargo.toml the Cargo adapter reads; the rest is dropped.
+[workspace]
+members = ["crates/slot", "crates/slot-cli", "crates/slot-docs"]
+
+[workspace.dependencies]
+anyhow = "1"
+include_dir = "0.7"
+serde_json = "1"
+serde_yaml_ng = "0.10"
+sha2 = "0.11"
+signal-hook = "0.3"
+tempfile = "3"
+ts-rs = "11"
+
+[workspace.dependencies.axum]
+default-features = false
+features = ["http1", "tokio", "json", "query"]
+version = "0.8"
+
+[workspace.dependencies.b10x-slot]
+path = "crates/slot"
+
+[workspace.dependencies.clap]
+features = ["derive", "env"]
+version = "4"
+
+[workspace.dependencies.futures-util]
+default-features = false
+version = "0.3"
+
+[workspace.dependencies.nix]
+features = ["fs", "signal", "process", "user", "hostname", "poll"]
+version = "0.30"
+
+[workspace.dependencies.rustix]
+features = ["fs", "process", "stdio"]
+version = "1"
+
+[workspace.dependencies.serde]
+features = ["derive"]
+version = "1"
+
+[workspace.dependencies.time]
+features = ["serde", "formatting", "parsing", "macros"]
+version = "0.3"
+
+[workspace.dependencies.tokio]
+features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util", "signal", "process"]
+version = "1"
+
+[workspace.dependencies.tokio-stream]
+features = ["sync"]
+version = "0.1"
+
+[workspace.dependencies.toml]
+default-features = false
+features = ["parse", "serde"]
+version = "0.9"
+
+[workspace.dependencies.toml_edit]
+default-features = false
+features = ["parse", "display"]
+version = "0.24"
