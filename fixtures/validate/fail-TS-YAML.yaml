@@ -1,0 +1,5 @@
+# Text that is not YAML: an unclosed flow sequence.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems: [

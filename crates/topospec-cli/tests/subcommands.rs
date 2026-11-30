@@ -68,11 +68,6 @@ fn assert_skeleton(name: &str) {
 }
 
 #[test]
-fn validate_is_a_skeleton() {
-    assert_skeleton("validate");
-}
-
-#[test]
 fn graph_is_a_skeleton() {
     assert_skeleton("graph");
 }

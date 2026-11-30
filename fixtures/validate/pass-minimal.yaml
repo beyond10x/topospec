@@ -1,0 +1,45 @@
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+systems:
+  - id: demo:alpha
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Define the nouns
+    bindings:
+      - id: demo:alpha/repository
+        kind: repository
+        locator: https://example.org/demo/alpha
+  - id: demo:beta
+    kind: library
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+      - id: demo:beta/repository
+        kind: repository
+        locator: https://example.org/demo/beta
+      - id: demo:beta/package
+        kind: package
+        locator: beta-core
+  - id: demo:gamma
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+relationships:
+  - id: demo:beta-realizes-alpha
+    type: realizes
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:alpha}
+  - id: demo:gamma-builds-on-beta
+    type: build_depends_on
+    source: {kind: system, id: demo:gamma}
+    target: {kind: system, id: demo:beta}
