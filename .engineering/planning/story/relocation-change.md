@@ -20,7 +20,7 @@ scope:
   path: fixtures/change
 - confidence: cited
   path: spec
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
 ---
@@ -38,7 +38,7 @@ does not alter dependency identity.
 
 - Files: `crates/topospec-core/src/change.rs`, `crates/topospec-cli/src/cmd/change.rs`,
   `crates/topospec-core/tests/change.rs`, `fixtures/change/`.
-- The `relocate` operation of the Change noun: system, from-locator, to-locator, base digest; specified first as an ESS command `RelocateSystem` in `spec/` (design § 22 R13: each change operation enters `spec/` with the story that implements it).
+- The `relocate` operation of the Change noun: system, from-locator, to-locator, base digest; specified first as an ESS command `RelocateSystem` in `spec/` (design § 22 R14: each change operation enters `spec/` with the story that implements it).
 - `topospec change validate --spec <file> --file <change>`: applies the change in memory and
   prints the post-state digest and a diff of bindings.
 - Fixtures: `fixtures/change/pass-relocate-weft.yaml` (a relocation of `b10x:weft` to another
@@ -50,4 +50,4 @@ does not alter dependency identity.
 
 `topospec change validate --spec fixtures/b10x/ecosystem.yaml --file
 fixtures/change/pass-relocate-weft.yaml` exits 0 and its diff names one binding changed, zero
-systems changed and zero edges changed; each `fixtures/change/fail-<code>.yaml` exits 2 printing `<code>`; and `ess specify inspect` on `spec/` resolves the command `RelocateSystem`.
+systems changed and zero edges changed; each `fixtures/change/fail-<code>*.yaml` exits 2 printing `<code>`; `ess specify inspect` on `spec/` resolves the command `RelocateSystem`; and the property test `change::relocation_preserves_identity` passes its 256 cases.

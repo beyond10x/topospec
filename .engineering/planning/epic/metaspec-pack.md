@@ -6,7 +6,7 @@ status: proposed
 title: 'TopoSpec as a MetaSpec pack: layered blocks, KPI catalogue, parts/links document and check tool'
 relations:
 - serves: vision:topospec
-revision: 3
+revision: 4
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 2}
 ---
@@ -51,6 +51,8 @@ Any change in the MetaSpec repository; those are requests to its owner. A studio
 
 ## Acceptance
 
-With `metaspec` built from tag 0.2.0 or a later commit of its default branch, `metaspec pack check
---manifest ci/pack-manifest.yaml --pack . --json` prints `valid: true` and `warnings: []`, `metaspec
-docs build` over it exits 0, and `metaspec render` prints `check ran` for the b10x document.
+The epic is done only when all three hold, each with `metaspec` built from tag 0.2.0: `metaspec docs
+build` over `ci/pack-manifest.yaml` exits 0 (`story:pack-manifest`); after `metaspec trust`, `metaspec
+render` prints `check ran` for the b10x projection and the example document (`story:pack-tool`); and
+`metaspec pack check` over the complete manifest prints `valid: true` and `warnings: []`
+(`docs/metaspec-pack-check.json`, `story:pack-tool`).

@@ -26,7 +26,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -51,7 +51,7 @@ and page per block (ESS domain). `spec/` has one domain, `topospec.topology`, in
   are unchanged; only qualified names and file paths move.
 - `spec/ess-inputs.yaml`, `spec/system.yaml`, both `spec/negative/*/`, and every test and document
   that cites the old path or qualified names (`crates/topospec-core/tests/{model,spec_design}.rs`,
-  `crates/topospec-core/src/model.rs`, `docs/format.md`, design § 22 R13).
+  `crates/topospec-core/src/model.rs`, `docs/format.md`), and design § 22 row R13 recording the split and the block names.
 - Creates `ci/pack-manifest.yaml` (`format: metaspec-pack/1`, `pack: topospec`, `visibility: public`)
   with the `blocks` section (`strip_prefix: topospec.`); later stories add their own sections.
 - `docs/design/metaspec-pack-answers.md`: the MetaSpec owner's answers of 2026-11-30.

@@ -19,7 +19,7 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 ---
@@ -31,7 +31,7 @@ Decomposes `epic:m2-semantic-mvp`. Follows `story:spec-layers` (same files).
 
 ESS hardening technique 8, the design review of `spec/` against design v0.1, recorded as
 `review-result:design-review-spec`: 31 findings, after the review reported a planted defect. This
-story fixes the ones marked NEEDS-CHANGE and records each decision in design § 22 R13, one item per
+story fixes the ones marked NEEDS-CHANGE and records each decision in design § 22 R14, one item per
 finding, citing the finding's message.
 
 ## Scope
@@ -55,14 +55,14 @@ Owner's defaults, taken:
 9. Exception: `scope` is a system or a relationship, never a binding, policy or ecosystem (§ 9.4); a
    `created_revision`.
 10. The ID character set of R11 on the ID types, if ESS can state a pattern; otherwise an ESS-limit
-    note in R13.
+    note in R14.
 11. ESS scenarios in `spec/`: each lifecycle transition, each wrong-state refusal and the refused
     reintroduction; `task spec` runs them with `ess verify conform synthesize` and `ess verify conform
     run` against the ESS reference implementation.
 12. R6's "change operations": each operation enters `spec/` with the story that implements it;
     Relocate, with its stale-base rule, enters with `story:relocation-change`. Graduate and Deprecate
     inputs, a named layer scheme and the general apply-a-Change base-revision check stay with M7,
-    recorded in R13.
+    recorded in R14.
 
 The loader keeps reading the subset it reads today; `docs/format.md` lists the model fields it does
 not read yet.
@@ -71,4 +71,4 @@ not read yet.
 
 `task spec` exits 0, and its output shows `ess specify validate` with no warning and `ess verify
 conform run` with 0 failed scenarios out of at least 14 (7 transitions, 6 wrong-state refusals, 1
-refused reintroduction).
+refused reintroduction), and design § 22 R14 holds one item for each of items 1-12 above.

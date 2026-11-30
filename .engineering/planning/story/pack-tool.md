@@ -13,17 +13,19 @@ scope:
 - confidence: cited
   path: ci/pack-manifest.yaml
 - confidence: cited
+  path: docs/metaspec-pack-check.json
+- confidence: cited
   path: docs/metaspec-pack-render.txt
 - confidence: cited
   path: fixtures/pack
-revision: 3
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:33:44Z", actor: "human:operator", revision: 3}
 ---
 ## Epic
 
 Decomposes `epic:metaspec-pack`. Follows `story:pack-manifest` and `story:conformance-report` (the
-`topospec-check/1` answer).
+`topospec-check/1` answer, TS003 in `check`, the subject rule for a cycle).
 
 ## Context
 
@@ -37,13 +39,18 @@ warnings stand in.
   `args: [check, --format, json, --projection]`, `exit: [0, 1, 3]`, `error: /error`, `valid`, `counts`,
   `kpis: /kpis`, findings from `/violations` (gate from the entry) and `/warnings` (`gate: false`), each
   `subject` a part ID or a derived link ID (`link_when_contains: "->"`), and `not_run`.
-- A second document class `example` over `fixtures/pack/*.yaml`: `fail-TS003.topospec-graph.yaml`, a
-  projection whose authored source has a build cycle between two systems.
-- The render's output summary is committed as `docs/metaspec-pack-render.txt` and recorded as
+- A second document class `example` over `fixtures/pack/*.topospec-graph.yaml`, with the authored
+  sources beside them under `fixtures/pack/src/`: `fail-TS003.topospec-graph.yaml` projects a topology
+  whose systems `example:alpha` and `example:beta` build-depend on each other, so its cycle links are
+  `example:alpha->example:beta:build_depends_on` and `example:beta->example:alpha:build_depends_on`.
+- Refreshes `docs/metaspec-pack-check.json` with `metaspec pack check` over the complete manifest, and
+  commits the render's output summary as `docs/metaspec-pack-render.txt`; both are recorded as
   `test_result` evidence on this story.
 
 ## Acceptance
 
-After `metaspec trust`, `metaspec render --manifest ci/pack-manifest.yaml --pack . --out <dir>` prints
-`check ran` for `fail-TS003.topospec-graph.yaml`, and its page marks a TS003 finding on the link
-`<a>-><b>:build_depends_on` of that cycle.
+With `metaspec` built from tag 0.2.0 and after `metaspec trust`, `metaspec render --manifest
+ci/pack-manifest.yaml --pack . --out <dir>` prints `check ran` for both documents, the b10x projection
+and `fail-TS003.topospec-graph.yaml`, and the latter's page marks one TS003 finding on the link
+`example:alpha->example:beta:build_depends_on`; the refreshed `docs/metaspec-pack-check.json` holds `valid: true`
+and `warnings: []`.

@@ -21,7 +21,7 @@ scope:
   path: docs/metaspec-pack-check.json
 - confidence: cited
   path: docs/metaspec-pack.md
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 ---
@@ -44,10 +44,12 @@ MetaSpec keeps the manifest of each pack it knows in its own repository; until i
   runtime, lineage; `collapse.groups by: layer` for the build view, owner's answer 2).
 - `docs/metaspec-pack.md`: how to build `metaspec` (tag 0.2.0, `cargo install` through slot) and run
   it over topospec; a map row in `AGENTS.md`; a line in `README.md`.
-- The run's output is committed as `docs/metaspec-pack-check.json` and recorded as `test_result`
+- `metaspec pack check` over the manifest as it stands after this story is committed as
+  `docs/metaspec-pack-check.json` (`story:pack-tool` refreshes it), and recorded as `test_result`
   evidence on this story naming the MetaSpec tag. topospec's own gate does not run MetaSpec.
 
 ## Acceptance
 
-`metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json`, with `metaspec` built from tag
-0.2.0, prints `valid: true`, `warnings: []` and one document.
+`metaspec docs build --manifest ci/pack-manifest.yaml --pack . --out <dir>`, with `metaspec` built from
+tag 0.2.0, exits 0 and writes one document page for the b10x projection and one page per block of
+`spec/`.
