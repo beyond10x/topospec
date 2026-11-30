@@ -14,6 +14,7 @@ mod model;
 mod no_network;
 mod observe;
 mod pack_manifest;
+mod pack_manifest_adversary;
 mod policy;
 mod policy_adversary;
 mod project;
