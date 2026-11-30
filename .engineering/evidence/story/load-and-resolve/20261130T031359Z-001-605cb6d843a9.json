@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T03:13:59Z",
+  "actor": "human:operator",
+  "artifact": "story:load-and-resolve",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fixed in b461891, a2fe663 and c658f66; tests in b3d2ffd",
+    "review": "review-result:adversary-load-and-resolve",
+    "outcome": "fixed"
+  }
+}
