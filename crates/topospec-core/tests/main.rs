@@ -1,6 +1,7 @@
 //! The one integration-test binary of `topospec-core`: one module per core module, and the
 //! check that the core reaches no network crate.
 
+mod audit_lane;
 mod change;
 mod conform;
 mod conform_adversary;
