@@ -95,7 +95,7 @@ refuses each of these as an unknown field until a story makes it read them:
 
 | model | fields not read |
 |---|---|
-| `System` | `owns`, `excludes`, `roles`, `domains`, `criticality`, `brand` (`name` is read) |
+| `System` | `owns`, `excludes`, `roles`, `domains`, `criticality`, `brand`, `placeholders` (`name` is read) |
 | `Component` | the entity (`component_id`, `system_id`) |
 | `Relationship` | `optional`, `scope`, `conditions`, `environment`, `version_constraint` |
 | `Contract` | `visibility`, `version_scheme`, `compatibility_policy` |

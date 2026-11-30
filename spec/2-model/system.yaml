@@ -52,6 +52,12 @@ entities:
       - name: brand
         type: Optional<String>
         summary: The presentation identity, such as `weft-systems` (§ 6.3, § 8).
+      - name: placeholders
+        type: List<topospec.shared.SystemField>
+        summary: >-
+          The fields whose value is a placeholder, not an actual assignment (§ 8); empty when
+          every value is established. The KPI `placeholder_value_share` reads it (§ 22 R14 (21),
+          R17).
     relations:
       # A Binding belongs to one System, and a System has many Bindings. One repository that
       # hosts several systems is several Bindings with the same locator; that is the
@@ -211,6 +217,8 @@ commands:
         type: Optional<topospec.shared.Criticality>
       - name: brand
         type: Optional<String>
+      - name: placeholders
+        type: List<topospec.shared.SystemField>
     outcomes:
       - name: introduced
         creates: topospec.system.System
@@ -228,6 +236,7 @@ commands:
           domains: input.domains
           criticality: input.criticality
           brand: input.brand
+          placeholders: input.placeholders
         emits:
           - topospec.system.SystemLifecycleChanged
         payload:
@@ -244,7 +253,9 @@ commands:
         summary: A system holds the ID, or held it and is retired, so nothing was introduced.
 
   # The attributes of a system that change without a lifecycle transition or a change operation
-  # of § 11.2: its name, responsibilities, secondary roles and domains, criticality and brand.
+  # of § 11.2: its name, responsibilities, secondary roles and domains, criticality and brand,
+  # and which of its values are placeholders (§ 8; § 22 R14 (21)): marking a value as settled
+  # changes no value.
   # Kind, purpose, owner, domain and layer change through the operations of § 11.2 (Delegate,
   # Relocate and the like, each with its story, § 22 R14 (12)); the ID never changes (§ 6.2).
   - name: topospec.system.ReviseSystem
@@ -268,6 +279,8 @@ commands:
         type: Optional<topospec.shared.Criticality>
       - name: brand
         type: Optional<String>
+      - name: placeholders
+        type: List<topospec.shared.SystemField>
     outcomes:
       - name: retired
         when_subject_state: Retired
@@ -284,6 +297,7 @@ commands:
           domains: input.domains
           criticality: input.criticality
           brand: input.brand
+          placeholders: input.placeholders
         emits:
           - topospec.system.SystemRevised
         payload:
@@ -533,6 +547,8 @@ views:
         type: Optional<topospec.shared.Criticality>
       - name: brand
         type: Optional<String>
+      - name: placeholders
+        type: List<topospec.shared.SystemField>
     naming:
       wire: system-by-id
       display: System by ID
