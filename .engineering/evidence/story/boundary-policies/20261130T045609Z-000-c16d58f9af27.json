@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T04:56:09Z",
+  "actor": "human:operator",
+  "artifact": "story:boundary-policies",
+  "kind": "story",
+  "revision": 6,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge b2cb8de: fix/boundary-policies",
+    "review": "review-result:adversary-boundary-policies",
+    "outcome": "fixed"
+  }
+}
