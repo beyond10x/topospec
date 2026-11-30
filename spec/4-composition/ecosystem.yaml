@@ -1,0 +1,36 @@
+domain: topospec.ecosystem
+
+summary: >-
+  The ecosystem, the governance scope of related systems (design § 6.1).
+
+naming:
+  wire: ecosystem
+  display: Ecosystem
+
+entities:
+  - name: topospec.ecosystem.Ecosystem
+    naming:
+      summary: A governance scope containing related systems (§ 6.1).
+    identity:
+      name: ecosystem_id
+      type: topospec.shared.EcosystemId
+    fields:
+      - name: schema_version
+        type: String
+        summary: The schema version of the instance, such as `topospec/v0alpha1` (§ 8).
+      - name: policy_refs
+        type: List<topospec.shared.PolicyId>
+    relations:
+      - name: policies
+        kind: references
+        target: topospec.policy.Policy
+        cardinality: many
+        via: policy_refs
+    # The systems an ecosystem contains are its `contains` edges (§ 7), not an ESS relation or
+    # a field (§ 22 R10).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

@@ -7,4 +7,5 @@ summary: >-
   enumeration of design § 7 does not have. It is valid otherwise.
 
 domains:
-  - topospec.topology
+  - topospec.shared
+  - topospec.relationship

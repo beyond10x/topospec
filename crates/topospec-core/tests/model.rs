@@ -13,11 +13,11 @@ use serde::Deserialize;
 const NEGATIVE: &[(&str, &str)] = &[
     (
         "duplicate-entity-name",
-        "[duplicate_declaration] entity topospec.topology.System",
+        "[duplicate_declaration] entity topospec.system.System",
     ),
     (
         "edge-type-outside-enumeration",
-        "compares `type` to `depends_on`, which `topospec.topology.EdgeType` (Text) does not declare as an enum variant",
+        "compares `type` to `depends_on`, which `topospec.shared.EdgeType` (Text) does not declare as an enum variant",
     ),
 ];
 
@@ -75,7 +75,7 @@ fn the_specification_validates() {
     let text = text(&output);
     assert!(output.status.success(), "spec/ is refused:\n{text}");
     assert!(
-        text.contains("topospec v1 — 2 file(s), valid"),
+        text.contains("topospec v1 — 10 file(s), valid"),
         "spec/ does not report itself valid:\n{text}"
     );
 }

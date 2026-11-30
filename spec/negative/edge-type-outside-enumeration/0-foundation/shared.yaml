@@ -1,0 +1,48 @@
+domain: topospec.shared
+
+types:
+  - name: topospec.shared.RelationshipId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.TopologyRef
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.EndpointKind
+    kind: enum
+    variants:
+      - system
+      - capability
+      - contract
+      - component
+      - authority
+      - infrastructure
+      - artifact
+
+  - name: topospec.shared.EndpointRef
+    kind: struct
+    fields:
+      - name: kind
+        type: topospec.shared.EndpointKind
+      - name: id
+        type: topospec.shared.TopologyRef
+
+  # The 14 edge types of design § 7, as spec/0-foundation/shared.yaml declares them.
+  - name: topospec.shared.EdgeType
+    kind: enum
+    variants:
+      - build_depends_on
+      - test_depends_on
+      - uses_contract
+      - requires_capability
+      - provides_capability
+      - realizes
+      - runtime_calls
+      - publishes_event
+      - subscribes_event
+      - deploys_on
+      - contains
+      - governed_by
+      - supersedes
+      - generated_from

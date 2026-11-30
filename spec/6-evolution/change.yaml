@@ -1,0 +1,34 @@
+domain: topospec.change
+
+summary: >-
+  The changes, proposed transitions from one topology revision to another (design § 6.1,
+  § 11.2).
+
+naming:
+  wire: change
+  display: Change
+
+entities:
+  - name: topospec.change.Change
+    naming:
+      summary: >-
+        A proposed transition from one topology revision to another, applied transactionally
+        at an explicit base revision (§ 6.1, § 11.2).
+    identity:
+      name: change_id
+      type: topospec.shared.ChangeId
+    fields:
+      - name: base_revision
+        type: String
+      # JSON in the ESS model for v0.1 (the operations of § 11.2); the Rust checker types them
+      # (§ 22 R10).
+      - name: operations
+        type: List<Json>
+      - name: actor
+        type: topospec.shared.ActorRef
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

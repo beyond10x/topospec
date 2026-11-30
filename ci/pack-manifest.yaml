@@ -1,0 +1,8 @@
+format: metaspec-pack/1
+pack: topospec
+title: topospec
+visibility: public
+
+blocks:
+  path: spec
+  strip_prefix: topospec.

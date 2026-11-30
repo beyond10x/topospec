@@ -1,0 +1,71 @@
+domain: topospec.policy
+
+summary: >-
+  Policies and the exceptions that authorize a deviation from one (design § 6.1, § 9.1, § 9.4).
+
+naming:
+  wire: policy
+  display: Policy
+
+entities:
+  - name: topospec.policy.Policy
+    naming:
+      summary: >-
+        A constraint over entities, edges or transitions (§ 6.1, § 9.1). The Rust checker
+        evaluates its predicate; this specification holds its shape.
+    identity:
+      name: policy_id
+      type: topospec.shared.PolicyId
+    fields:
+      # Scope and predicate are JSON in the ESS model for v0.1; the Rust checker types them,
+      # and its policies TS001-TS017 are built in (§ 22 R10).
+      - name: scope
+        type: Json
+        summary: The scope selector (`select:` in § 9.1).
+      - name: severity
+        type: topospec.shared.Severity
+      - name: predicate
+        type: Json
+        summary: The deterministic predicate (`assert:` in § 9.1).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]
+
+  - name: topospec.policy.Exception
+    naming:
+      summary: >-
+        A time-bounded authorization for a deviation from one policy, narrowly scoped to an
+        edge or a system (§ 6.1, § 9.4). It never suppresses evidence; an expired exception
+        fails strict validation.
+    identity:
+      name: exception_id
+      type: topospec.shared.ExceptionId
+    fields:
+      - name: policy_id
+        type: topospec.shared.PolicyId
+      - name: scope
+        type: topospec.shared.TopologyRef
+        summary: The edge or system the deviation is authorized for (§ 9.4).
+      - name: rationale
+        type: String
+      # UNMAPPED: who approves an exception is open (§ 20 item 8, the owner's); the approval is
+      # held as text until the owner decides what it references.
+      - name: approval
+        type: String
+      - name: expiry
+        type: Timestamp
+    relations:
+      - name: policy
+        kind: references
+        target: topospec.policy.Policy
+        cardinality: one
+        via: policy_id
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

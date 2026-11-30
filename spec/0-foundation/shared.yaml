@@ -1,0 +1,220 @@
+domain: topospec.shared
+
+summary: >-
+  The identifiers, closed sets and endpoint reference the other blocks of TopoSpec use (design
+  § 6, § 7, § 8).
+
+naming:
+  wire: shared
+  display: Shared
+
+types:
+  - name: topospec.shared.SystemId
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        A canonical ecosystem-qualified system ID such as `b10x:weft` (§ 6.2). Immutable within
+        an ecosystem and never reused after retirement.
+
+  - name: topospec.shared.SystemKind
+    kind: enum
+    variants:
+      - specification
+      - library
+      - runtime
+      - service
+      - tool
+      - application
+      - documentation
+      - research
+    naming:
+      summary: >-
+        The primary kind of a system (§ 6.3), a closed set; a new value is a design change
+        (§ 22 R10).
+
+  - name: topospec.shared.DomainId
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        The ID of a domain, such as `infrastructure` (§ 6.3, § 8). Domain is not a noun of the
+        first slice, so no ESS relation carries it (§ 22 R10).
+
+  - name: topospec.shared.Layer
+    kind: enum
+    variants: [semantics, primitives, execution, composition, experience]
+    naming:
+      summary: >-
+        The layer of a system (§ 6.3, § 9.3), a closed set; a new value is a design change
+        (§ 22 R10).
+
+  - name: topospec.shared.OwnerRef
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        A reference to an owner such as `b10x:maintainers` (§ 8). Ownership is not a noun of
+        its own here (out of scope of this specification); the owner is referenced by ID.
+
+  - name: topospec.shared.BindingId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.BindingKind
+    kind: enum
+    variants:
+      - repository
+      - repository_subpath
+      - package
+      - container_image
+      - deployment
+      - documentation_site
+      - source_archive
+    naming:
+      summary: >-
+        The kinds of binding § 6.6 lists, a closed set; a new value is a design change
+        (§ 22 R10).
+
+  - name: topospec.shared.RelationshipId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.TopologyRef
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        A qualified ID of any entity of the topology, such as `b10x:weft` or
+        `b10x:substrate/confined-execution` (§ 6.2, § 8).
+
+  - name: topospec.shared.EndpointKind
+    kind: enum
+    variants:
+      - system
+      - capability
+      - contract
+      - component
+      - authority
+      - infrastructure
+      - artifact
+    naming:
+      summary: >-
+        What an edge endpoint or an observation subject is: the kinds § 7 and § 8 name, a
+        closed set (§ 22 R10).
+
+  - name: topospec.shared.EndpointRef
+    kind: struct
+    fields:
+      - name: kind
+        type: topospec.shared.EndpointKind
+      - name: id
+        type: topospec.shared.TopologyRef
+    naming:
+      summary: >-
+        An endpoint of a relationship, or the subject of an observation: its kind and its
+        qualified ID. No ESS relation carries it, since its target entity depends on its kind;
+        the TopoSpec resolver checks that the ID resolves (TS002, § 22 R10).
+
+  - name: topospec.shared.EdgeType
+    kind: enum
+    variants:
+      - build_depends_on
+      - test_depends_on
+      - uses_contract
+      - requires_capability
+      - provides_capability
+      - realizes
+      - runtime_calls
+      - publishes_event
+      - subscribes_event
+      - deploys_on
+      - contains
+      - governed_by
+      - supersedes
+      - generated_from
+    naming:
+      summary: >-
+        The 14 edge types of the relationship algebra (§ 7), a closed set. Every edge runs from
+        its source to its target.
+
+  - name: topospec.shared.RelationshipStatus
+    kind: enum
+    variants: [proposed, accepted]
+    naming:
+      summary: >-
+        Whether a declared edge is intended yet (§ 8): a proposed edge does not authorize a
+        dependency in strict mode until it is accepted. A closed set (§ 22 R12).
+
+  - name: topospec.shared.CapabilityId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.BoundedContext
+    kind: newtype
+    of: String
+    naming:
+      summary: The bounded context a capability is named in, such as `execution` (§ 8).
+
+  - name: topospec.shared.ContractId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.ContractKind
+    kind: enum
+    variants:
+      - package_api
+      - protocol
+      - service_api
+      - event_schema
+      - specification_schema
+      - cli
+      - plugin_interface
+      - data_format
+    naming:
+      summary: >-
+        The contract kinds § 6.5 lists, a closed set; a new value is a design change (§ 22 R10).
+
+  - name: topospec.shared.Stability
+    kind: enum
+    variants: [internal, unstable, stable]
+    naming:
+      summary: >-
+        The stability of a contract (§ 6.3), a closed set; a new value is a design change
+        (§ 22 R10).
+
+  - name: topospec.shared.PolicyId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.ExceptionId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.ObservationId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.ChangeId
+    kind: newtype
+    of: String
+
+  - name: topospec.shared.ActorRef
+    kind: newtype
+    of: String
+    naming:
+      summary: >-
+        A reference to the actor who proposes a change. Actors are OrgSpec's; TopoSpec
+        references their identities (§ 4).
+
+  - name: topospec.shared.Severity
+    kind: enum
+    variants: [error]
+    naming:
+      summary: >-
+        The severity of a policy: the one value § 9.1 lists. A closed set; a new value is a
+        design change (§ 22 R10).
+
+  - name: topospec.shared.EcosystemId
+    kind: newtype
+    of: String

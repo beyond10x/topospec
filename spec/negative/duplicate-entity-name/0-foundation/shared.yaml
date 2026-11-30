@@ -1,0 +1,6 @@
+domain: topospec.shared
+
+types:
+  - name: topospec.shared.SystemId
+    kind: newtype
+    of: String
