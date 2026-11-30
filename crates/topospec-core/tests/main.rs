@@ -13,6 +13,7 @@ mod no_network;
 mod observe;
 mod policy;
 mod project;
+mod project_adversary;
 mod resolve;
 mod spec_design;
 mod spec_layers_adversary;
