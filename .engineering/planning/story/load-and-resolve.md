@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:load-and-resolve
 kind: story
-status: proposed
+status: active
 title: 'M2: topospec validate loads, normalizes and resolves a topology with deterministic diagnostics'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -24,9 +24,10 @@ scope:
   path: crates/topospec-core/tests/resolve.rs
 - confidence: cited
   path: fixtures/validate
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":3}}}
+- {from: "proposed", to: "active", at: "2026-11-30T02:12:14Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"review_outcome":3}}}
 ---
 ## Epic
 
