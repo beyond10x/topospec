@@ -30,9 +30,32 @@ entities:
         type: Optional<String>
         summary: >-
           Why the edge is declared, such as the manifest line that motivates it (§ 7, § 22 R12).
+      # The attributes § 7 lets an edge carry (§ 22 R14). The Rust checker reads them; the
+      # loader of `topospec/0.1` does not read them yet (docs/format.md).
+      - name: optional
+        type: Optional<Boolean>
+        summary: Whether the source works without the target, such as an optional dependency (§ 7).
+      - name: scope
+        type: Optional<String>
+        summary: Where the edge holds, such as `production` or `test` (§ 7, § 10.3).
+      - name: conditions
+        type: List<topospec.shared.FeatureCondition>
+        summary: The feature conditions the edge holds under; empty when it always holds (§ 7).
+      - name: environment
+        type: Optional<String>
+        summary: The environment the edge holds in, such as a deployment environment (§ 7).
+      - name: version_constraint
+        type: Optional<String>
+        summary: >-
+          The compatible version range the source requires of the target, such as `^1.2`
+          (§ 6.5, § 7).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]

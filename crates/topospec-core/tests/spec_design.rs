@@ -583,3 +583,450 @@ fn a_reference_from_a_lower_to_a_higher_layer_is_found() {
         upward[0]
     );
 }
+
+/// A resolved type reference of the IR as it is written in `spec/`: `Optional<string>`,
+/// `List<topospec.shared.SystemKind>`, `topospec.shared.Visibility`.
+fn render(type_ref: &Value) -> String {
+    match type_ref["kind"].as_str() {
+        Some("primitive" | "declared") => type_ref["name"].as_str().expect("a name").to_string(),
+        Some("optional") => format!("Optional<{}>", render(&type_ref["of"])),
+        Some("list") => format!("List<{}>", render(&type_ref["of"])),
+        other => format!("<{other:?}>"),
+    }
+}
+
+/// The field names of one entity of `spec/`, identity included, each with its rendered type.
+fn field_types(entity: &str) -> std::collections::BTreeMap<String, String> {
+    let ir = inspect(entity);
+    let entity = &ir["entities"];
+    let mut fields: std::collections::BTreeMap<String, String> = entity["fields"]
+        .as_array()
+        .expect("fields")
+        .iter()
+        .map(|f| {
+            (
+                f["name"].as_str().expect("a field name").to_string(),
+                render(&f["type_ref"]),
+            )
+        })
+        .collect();
+    fields.insert(
+        entity["identity"]["name"]
+            .as_str()
+            .expect("an identity")
+            .to_string(),
+        render(&entity["identity"]["type_ref"]),
+    );
+    fields
+}
+
+/// Design § 22 R14, items 2, 3, 6, 7, 8 and 9: the fields the design review found without a
+/// home, each with the type the design gives it (§ 6.3, § 6.4, § 6.5, § 7, § 9.1, § 9.4,
+/// § 10.3). Optional where the design calls the value optional or "where available".
+#[test]
+fn the_fields_the_design_review_found_missing_have_their_types() {
+    let expected: [(&str, &[(&str, &str)]); 8] = [
+        (
+            "relationship.Relationship",
+            &[
+                ("optional", "Optional<boolean>"),
+                ("scope", "Optional<string>"),
+                ("conditions", "List<topospec.shared.FeatureCondition>"),
+                ("environment", "Optional<string>"),
+                ("version_constraint", "Optional<string>"),
+                ("status", "Optional<topospec.shared.RelationshipStatus>"),
+                ("justification", "Optional<string>"),
+            ],
+        ),
+        (
+            "system.System",
+            &[
+                ("name", "Optional<string>"),
+                ("owns", "List<string>"),
+                ("excludes", "List<string>"),
+                ("roles", "List<topospec.shared.SystemKind>"),
+                ("domains", "List<topospec.shared.DomainId>"),
+                ("criticality", "Optional<topospec.shared.Criticality>"),
+                ("brand", "Optional<string>"),
+            ],
+        ),
+        (
+            "system.Component",
+            &[
+                ("component_id", "topospec.shared.ComponentId"),
+                ("system_id", "topospec.shared.SystemId"),
+            ],
+        ),
+        (
+            "observation.Observation",
+            &[
+                ("observed_at", "timestamp"),
+                ("confidence", "string"),
+                ("attribution", "topospec.shared.Attribution"),
+                ("artifact_digest", "Optional<string>"),
+            ],
+        ),
+        (
+            "contract.Contract",
+            &[
+                ("visibility", "topospec.shared.Visibility"),
+                ("version_scheme", "Optional<string>"),
+                ("compatibility_policy", "Optional<string>"),
+            ],
+        ),
+        (
+            "policy.Policy",
+            &[
+                ("mode", "topospec.shared.PolicyMode"),
+                ("explanation", "Optional<string>"),
+            ],
+        ),
+        (
+            "policy.Exception",
+            &[
+                ("scope", "topospec.policy.ExceptionScope"),
+                ("created_revision", "string"),
+            ],
+        ),
+        (
+            "ecosystem.Ecosystem",
+            &[("aliases", "List<topospec.system.Alias>")],
+        ),
+    ];
+    for (noun, fields) in expected {
+        let have = field_types(&format!("topospec.{noun}"));
+        for (field, ty) in fields {
+            assert_eq!(
+                have.get(*field).map(String::as_str),
+                Some(*ty),
+                "{noun}.{field}; the entity has {have:?}"
+            );
+        }
+    }
+}
+
+/// The closed sets design § 22 R14 adds, each the values the design lists: criticality
+/// (§ 6.3), contract visibility (§ 6.5), policy mode (§ 9.1) and observation attribution
+/// (§ 6.6: attributable or "marked ambiguous").
+#[test]
+fn the_closed_sets_of_the_review_hold_the_design_values() {
+    for (name, values) in [
+        (
+            "Criticality",
+            &["exploratory", "supporting", "strategic", "critical"][..],
+        ),
+        ("Visibility", &["public", "internal"][..]),
+        ("PolicyMode", &["report", "enforce"][..]),
+        ("Attribution", &["exact", "ambiguous"][..]),
+    ] {
+        let ir = inspect(&format!("topospec.shared.{name}"));
+        assert_eq!(ir["types"]["body"]["kind"], "enum", "{name} is an enum");
+        assert_eq!(
+            strings(&ir["types"]["body"]["variants"]),
+            values,
+            "{name} is not the design's set"
+        );
+    }
+}
+
+/// An alias is a name and its target (§ 6.2), the two fields the loader reads (docs/format.md).
+#[test]
+fn an_alias_is_a_name_and_a_target() {
+    let ir = inspect("topospec.system.Alias");
+    let body = &ir["types"]["body"];
+    assert_eq!(body["kind"], "struct");
+    let fields: Vec<(String, String)> = body["fields"]
+        .as_array()
+        .expect("fields")
+        .iter()
+        .map(|f| {
+            (
+                f["name"].as_str().expect("a name").to_string(),
+                render(&f["type_ref"]),
+            )
+        })
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            ("name".to_string(), "topospec.shared.AliasName".to_string()),
+            (
+                "target".to_string(),
+                "topospec.shared.TopologyRef".to_string()
+            ),
+        ]
+    );
+}
+
+/// A system owns its components (§ 6.1 Component: "ID, containing system"), as it owns its
+/// bindings, so a `contains` edge and a `component` endpoint name something the model declares.
+#[test]
+fn a_system_owns_its_components() {
+    let ir = inspect("topospec.system.System");
+    let relation = ir["entities"]["relations"]
+        .as_array()
+        .expect("relations")
+        .iter()
+        .find(|r| r["name"] == "components")
+        .cloned()
+        .expect("System has a `components` relation");
+    assert_eq!(relation["kind"], "owns", "{relation}");
+    assert_eq!(
+        relation["target"], "topospec.system.Component",
+        "{relation}"
+    );
+    assert_eq!(relation["cardinality"], "many", "{relation}");
+}
+
+/// § 9.4: an exception is scoped to an edge or a system. The scope is a tagged union of exactly
+/// those two IDs, so a binding (a repository), a policy or an ecosystem cannot be written.
+#[test]
+fn an_exception_scope_is_a_system_or_a_relationship() {
+    let ir = inspect("topospec.policy.ExceptionScope");
+    let body = &ir["types"]["body"];
+    assert_eq!(body["kind"], "union", "{body}");
+    let variants: Vec<(String, String)> = body["variants"]
+        .as_object()
+        .expect("variants")
+        .iter()
+        .map(|(tag, ty)| (tag.clone(), render(ty)))
+        .collect();
+    assert_eq!(
+        variants,
+        [
+            (
+                "relationship".to_string(),
+                "topospec.shared.RelationshipId".to_string()
+            ),
+            ("system".to_string(), "topospec.shared.SystemId".to_string()),
+        ]
+    );
+}
+
+/// § 6.2 and TS001: a system ID is never reused, so IntroduceSystem refuses an ID a system
+/// holds, retired or not. The conformance run below shows the refusal for a retired system.
+#[test]
+fn introduce_system_refuses_an_id_a_system_holds() {
+    let ir = inspect("topospec.system.IntroduceSystem");
+    let refusal = ir["commands"]["outcomes"]
+        .as_array()
+        .expect("outcomes")
+        .iter()
+        .find(|o| o["condition"]["kind"] == "existing_instance")
+        .cloned()
+        .expect("IntroduceSystem has an `existing_instance` outcome");
+    assert_eq!(
+        refusal["error"], "topospec.system.SystemIdTaken",
+        "{refusal}"
+    );
+}
+
+/// The characters of design § 22 R11, `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`.
+const ID_ALPHABET: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:/-";
+
+/// Every ID type holds the character set of § 22 R11 (R14 item 10): its alphabet is exactly the
+/// allowed characters, it is not empty, and it starts with none of the five that may not start
+/// an ID. Read through the chain of newtypes to the one that declares the alphabet.
+#[test]
+fn every_id_type_holds_the_character_set_of_r11() {
+    let ids = [
+        "SystemId",
+        "DomainId",
+        "OwnerRef",
+        "AliasName",
+        "ComponentId",
+        "BindingId",
+        "RelationshipId",
+        "TopologyRef",
+        "CapabilityId",
+        "ContractId",
+        "PolicyId",
+        "ExceptionId",
+        "ObservationId",
+        "ChangeId",
+        "EcosystemId",
+    ];
+    let expected_alphabet: BTreeSet<char> = ID_ALPHABET.chars().collect();
+    let mut expected_invariants = vec![Value::String("value.count >= 1".to_string())];
+    for c in [".", "_", ":", "/", "-"] {
+        expected_invariants.push(serde_json::json!({"not": {"value": {"starts_with": c}}}));
+    }
+    for id in ids {
+        let mut name = format!("topospec.shared.{id}");
+        let body = loop {
+            let ir = inspect(&name);
+            let body = ir["types"]["body"].clone();
+            assert_eq!(body["kind"], "newtype", "{name} is a newtype");
+            if body.get("alphabet").is_some() {
+                break body;
+            }
+            assert_eq!(
+                body["of"]["kind"], "declared",
+                "{id} reaches the primitive {name} without an alphabet"
+            );
+            name = body["of"]["name"].as_str().expect("a name").to_string();
+        };
+        let alphabet: BTreeSet<char> = body["alphabet"]
+            .as_str()
+            .expect("an alphabet")
+            .chars()
+            .collect();
+        assert_eq!(alphabet, expected_alphabet, "{id}: the alphabet of {name}");
+        let invariants = body["invariants"].as_array().expect("invariants");
+        for invariant in &expected_invariants {
+            assert!(
+                invariants.contains(invariant),
+                "{id}: {name} lacks the invariant {invariant}; it has {invariants:?}"
+            );
+        }
+    }
+}
+
+/// ESS story `an-entity-may-be-a-stored-record-without-a-lifecycle`: ESS cannot yet declare an
+/// entity without a lifecycle, so each entity other than System holds one placeholder state
+/// (§ 22 R10 item 9), and the state's summary names the story that removes it (R14 item 13).
+#[test]
+fn each_placeholder_lifecycle_names_the_ess_story_that_removes_it() {
+    const STORY: &str = "an-entity-may-be-a-stored-record-without-a-lifecycle";
+    for entity in [
+        "policy.Policy",
+        "policy.Exception",
+        "system.Binding",
+        "system.Component",
+        "capability.Capability",
+        "contract.Contract",
+        "ecosystem.Ecosystem",
+        "relationship.Relationship",
+        "observation.Observation",
+        "change.Change",
+    ] {
+        let ir = inspect(&format!("topospec.{entity}"));
+        let lifecycle = &ir["entities"]["lifecycle"];
+        assert_eq!(strings(&lifecycle["states"]), ["Declared"], "{entity}");
+        let summary = lifecycle["naming"]["Declared"]["summary"]
+            .as_str()
+            .unwrap_or_default();
+        assert!(
+            summary.contains(STORY),
+            "{entity}: the placeholder state does not name the ESS story: {lifecycle}"
+        );
+    }
+}
+
+/// Run one `ess` command in `spec/`, returning its exit status and its standard output.
+fn ess(args: &[&str]) -> (std::process::ExitStatus, String, String) {
+    let output = Command::new("ess")
+        .current_dir(spec_dir())
+        .args(args)
+        .output()
+        .expect("the `ess` CLI runs (install the release spec/ess-inputs.yaml requires)");
+    (
+        output.status,
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// R14 item 11, as `task spec` runs it: the suite the specification obliges, with the authored
+/// scenarios of `spec/scenarios/`, passes against the ESS reference implementation, and holds
+/// each transition of § 11.1, each wrong-state refusal, the refusal of an ID a system holds and
+/// the refused reintroduction of a retired system's ID.
+#[test]
+fn the_conformance_suite_passes_against_the_reference_implementation() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("spec-conform");
+    std::fs::create_dir_all(&dir).expect("the scratch directory is created");
+    let suite = dir.join("suite.json");
+    let report = dir.join("report.json");
+    let (status, out, err) = ess(&[
+        "verify",
+        "conform",
+        "synthesize",
+        "--path",
+        ".",
+        "--scenarios",
+        "scenarios",
+        "--suite-format",
+        "5",
+        "--strict-requires",
+        "--out",
+        suite.to_str().expect("a UTF-8 path"),
+    ]);
+    assert!(status.success(), "synthesize failed:\n{out}\n{err}");
+    assert!(
+        out.contains(" 0 refusal occurrence(s)"),
+        "synthesize refused an obligation:\n{out}\n{err}"
+    );
+    let (status, out, err) = ess(&[
+        "verify",
+        "conform",
+        "run",
+        "--target",
+        "interpreted",
+        "--path",
+        ".",
+        "--suite",
+        suite.to_str().expect("a UTF-8 path"),
+        "--report-format",
+        "2",
+        "--report-out",
+        report.to_str().expect("a UTF-8 path"),
+        "--strict",
+        "--strict-requires",
+    ]);
+    assert!(status.success(), "the run failed:\n{out}\n{err}");
+    let report: Value = serde_json::from_slice(&std::fs::read(&report).expect("the report reads"))
+        .expect("the report is JSON");
+    assert_eq!(report["counts"]["failed"], 0, "{}", report["counts"]);
+    assert_eq!(report["counts"]["error"], 0, "{}", report["counts"]);
+    assert!(
+        report["counts"]["total"].as_u64().unwrap_or_default() >= 14,
+        "{}",
+        report["counts"]
+    );
+    let passed: BTreeSet<String> = strings(&report["outcomes"]["passed"]).into_iter().collect();
+    let mut required: Vec<String> = [
+        ("incubate", "IncubateSystem", "incubated"),
+        ("validate", "ValidateSystem", "validated"),
+        ("graduate", "GraduateSystem", "graduated"),
+        ("deprecate", "DeprecateSystem", "deprecated"),
+        ("retire", "RetireSystem", "retired"),
+        ("requalify", "RequalifySystem", "requalified"),
+    ]
+    .iter()
+    .map(|(t, c, o)| format!("topospec.system.System/transition/{t}/by/topospec.system.{c}/{o}"))
+    .collect();
+    required.push("topospec.system.IntroduceSystem/outcome/introduced".to_string());
+    for command in [
+        "IncubateSystem",
+        "ValidateSystem",
+        "GraduateSystem",
+        "DeprecateSystem",
+        "RetireSystem",
+        "RequalifySystem",
+    ] {
+        required.push(format!("topospec.system.{command}/outcome/wrong-state"));
+    }
+    required.push("topospec.system.IntroduceSystem/outcome/identity-taken".to_string());
+    required.push("topospec.system/authored/a-retired-system-id-is-not-reintroduced".to_string());
+    let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
+    assert!(
+        missing.is_empty(),
+        "scenarios not passed: {missing:?}\npassed: {passed:?}"
+    );
+}
+
+/// Design § 22 R14 holds one item for each item of the story's scope (story
+/// `spec-review-fixes`), numbered (1) to (13).
+#[test]
+fn the_decision_record_holds_r14_with_one_item_per_scope_item() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/topospec-v0.1.md");
+    let text = std::fs::read_to_string(&path).expect("the design reads");
+    let row = text
+        .lines()
+        .find(|line| line.starts_with("| R14 |"))
+        .expect("§ 22 has a row R14");
+    for n in 1..=13 {
+        assert!(row.contains(&format!("({n})")), "R14 has no item ({n})");
+    }
+    assert!(row.contains("`spec-review-fixes`"), "R14 names its story");
+}

@@ -21,9 +21,11 @@ tasks:
     desc: >-
       The ESS system in spec/ validates with the ess release its ess-inputs.yaml requires, and
       each directory under spec/negative/ is refused for its own defect (the Rust test
-      model::each_negative_example_is_refused_for_its_defect of topospec-core).
+      model::each_negative_example_is_refused_for_its_defect of topospec-core), and its
+      conformance suite passes against the ESS reference implementation (spec:conform).
     cmds:
       - task: spec:validate
+      - task: spec:conform
       - cargo nextest run -p topospec-core --locked -E 'test(=model::the_specification_validates) | test(=model::each_negative_example_is_refused_for_its_defect)'
 
   spec:validate:
@@ -31,6 +33,17 @@ tasks:
     dir: spec
     cmds:
       - ess specify validate --path . --strict-requires
+
+  spec:conform:
+    desc: >-
+      The suite spec/ obliges, with the authored scenarios of spec/scenarios/, synthesized with
+      declared coverage and run against the ESS reference implementation (`--target
+      interpreted`, `--strict`); suite and report are written under target/ess/ (design § 22 R14)
+    dir: spec
+    cmds:
+      - mkdir -p ../target/ess
+      - ess verify conform synthesize --path . --scenarios scenarios --suite-format 5 --strict-requires --out ../target/ess/suite.json
+      - ess verify conform run --target interpreted --path . --suite ../target/ess/suite.json --report-format 2 --report-out ../target/ess/report.json --strict --strict-requires
 
   files:
     desc: The required files exist and CLAUDE.md points to AGENTS.md

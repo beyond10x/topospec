@@ -9,13 +9,33 @@ naming:
   display: Shared
 
 types:
-  - name: topospec.shared.SystemId
+  # The character set of design § 22 R11, `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`: the alphabet holds
+  # the characters, and the invariants refuse the empty text and each character that may not
+  # start an ID. Every ID type of TopoSpec is a newtype of this one (§ 22 R14).
+  - name: topospec.shared.Id
     kind: newtype
     of: String
+    alphabet: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._:/-"
+    invariants:
+      - value.count >= 1
+      - not: {value: {starts_with: "."}}
+      - not: {value: {starts_with: "_"}}
+      - not: {value: {starts_with: ":"}}
+      - not: {value: {starts_with: "/"}}
+      - not: {value: {starts_with: "-"}}
+    naming:
+      summary: >-
+        An ID of TopoSpec: ASCII letters, digits and `._:/-`, starting with a letter or a digit
+        (§ 22 R9, R11). `/` inside an ID scopes it, as in `b10x:substrate/confined-execution`.
+
+  - name: topospec.shared.SystemId
+    kind: newtype
+    of: topospec.shared.Id
     naming:
       summary: >-
         A canonical ecosystem-qualified system ID such as `b10x:weft` (§ 6.2). Immutable within
-        an ecosystem and never reused after retirement.
+        an ecosystem and never reused after retirement. The qualifier before the `:` names the
+        ecosystem the system belongs to (§ 22 R14).
 
   - name: topospec.shared.SystemKind
     kind: enum
@@ -30,12 +50,12 @@ types:
       - research
     naming:
       summary: >-
-        The primary kind of a system (§ 6.3), a closed set; a new value is a design change
-        (§ 22 R10).
+        The primary kind of a system (§ 6.3), and each of its secondary roles; a closed set, a
+        new value is a design change (§ 22 R10, R14).
 
   - name: topospec.shared.DomainId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
     naming:
       summary: >-
         The ID of a domain, such as `infrastructure` (§ 6.3, § 8). Domain is not a noun of the
@@ -49,17 +69,40 @@ types:
         The layer of a system (§ 6.3, § 9.3), a closed set; a new value is a design change
         (§ 22 R10).
 
+  - name: topospec.shared.Criticality
+    kind: enum
+    variants: [exploratory, supporting, strategic, critical]
+    naming:
+      summary: >-
+        The criticality of a system (§ 6.3), the policy-defined classification TS011 reads; a
+        closed set, a new value is a design change (§ 22 R14).
+
   - name: topospec.shared.OwnerRef
     kind: newtype
-    of: String
+    of: topospec.shared.Id
     naming:
       summary: >-
         A reference to an owner such as `b10x:maintainers` (§ 8). Ownership is not a noun of
         its own here (out of scope of this specification); the owner is referenced by ID.
 
+  - name: topospec.shared.AliasName
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        A short name that resolves to a system ID (§ 6.2), such as `weft` for `b10x:weft`.
+
+  - name: topospec.shared.ComponentId
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        The ID of a component, scoped by its containing system, such as
+        `b10x:substrate/sandbox` (§ 6.1, § 6.2).
+
   - name: topospec.shared.BindingId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
 
   - name: topospec.shared.BindingKind
     kind: enum
@@ -78,11 +121,11 @@ types:
 
   - name: topospec.shared.RelationshipId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
 
   - name: topospec.shared.TopologyRef
     kind: newtype
-    of: String
+    of: topospec.shared.Id
     naming:
       summary: >-
         A qualified ID of any entity of the topology, such as `b10x:weft` or
@@ -146,9 +189,18 @@ types:
         Whether a declared edge is intended yet (§ 8): a proposed edge does not authorize a
         dependency in strict mode until it is accepted. A closed set (§ 22 R12).
 
-  - name: topospec.shared.CapabilityId
+  - name: topospec.shared.FeatureCondition
     kind: newtype
     of: String
+    naming:
+      summary: >-
+        A feature condition an edge holds under, such as a Cargo feature or a target (§ 7). Text
+        in the ESS model for v0.1; the constrained expression model of § 7 is the Rust
+        checker's (§ 22 R14).
+
+  - name: topospec.shared.CapabilityId
+    kind: newtype
+    of: topospec.shared.Id
 
   - name: topospec.shared.BoundedContext
     kind: newtype
@@ -158,7 +210,7 @@ types:
 
   - name: topospec.shared.ContractId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
 
   - name: topospec.shared.ContractKind
     kind: enum
@@ -183,21 +235,45 @@ types:
         The stability of a contract (§ 6.3), a closed set; a new value is a design change
         (§ 22 R10).
 
+  - name: topospec.shared.Visibility
+    kind: enum
+    variants: [public, internal]
+    naming:
+      summary: >-
+        Who may use a contract (§ 6.5): anyone, or only inside its declared scope except by an
+        approved exception. A closed set (§ 22 R14).
+
   - name: topospec.shared.PolicyId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
+
+  - name: topospec.shared.PolicyMode
+    kind: enum
+    variants: [report, enforce]
+    naming:
+      summary: >-
+        The enforcement mode of a policy (§ 9.1, § 12.2): a reported finding, or one that fails
+        strict validation. A closed set (§ 22 R14).
 
   - name: topospec.shared.ExceptionId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
 
   - name: topospec.shared.ObservationId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
+
+  - name: topospec.shared.Attribution
+    kind: enum
+    variants: [exact, ambiguous]
+    naming:
+      summary: >-
+        Whether an observation is attributable to its subject or marked ambiguous, as a
+        repository that binds several systems is (§ 6.6). A closed set (§ 22 R14).
 
   - name: topospec.shared.ChangeId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
 
   - name: topospec.shared.ActorRef
     kind: newtype
@@ -217,4 +293,8 @@ types:
 
   - name: topospec.shared.EcosystemId
     kind: newtype
-    of: String
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        The ID of an ecosystem, such as `b10x`: the qualifier of the IDs of its systems
+        (§ 6.2, § 22 R14).

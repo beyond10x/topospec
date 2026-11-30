@@ -27,8 +27,12 @@ entities:
       - name: actor
         type: topospec.shared.ActorRef
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]

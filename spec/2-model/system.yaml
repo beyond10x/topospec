@@ -31,6 +31,27 @@ entities:
         summary: >-
           The layer the layer matrix reads (§ 9.3, TS004); absent for a system that takes no
           part in the layer scheme (§ 6.3).
+      - name: name
+        type: Optional<String>
+        summary: The human name, such as `ESS` (§ 8); it may change, the ID does not (§ 6.2).
+      - name: owns
+        type: List<String>
+        summary: The responsibilities the system owns (§ 6.4), text for humans and agents.
+      - name: excludes
+        type: List<String>
+        summary: The responsibilities the system explicitly does not own (§ 6.4), text.
+      - name: roles
+        type: List<topospec.shared.SystemKind>
+        summary: The secondary roles beside the primary kind (§ 6.3).
+      - name: domains
+        type: List<topospec.shared.DomainId>
+        summary: The additional domains beside the primary domain (§ 6.3).
+      - name: criticality
+        type: Optional<topospec.shared.Criticality>
+        summary: The policy-defined classification TS011 reads (§ 6.3).
+      - name: brand
+        type: Optional<String>
+        summary: The presentation identity, such as `weft-systems` (§ 6.3, § 8).
     relations:
       # A Binding belongs to one System, and a System has many Bindings. One repository that
       # hosts several systems is several Bindings with the same locator; that is the
@@ -38,6 +59,11 @@ entities:
       - name: bindings
         kind: owns
         target: topospec.system.Binding
+        cardinality: many
+        via: system_id
+      - name: components
+        kind: owns
+        target: topospec.system.Component
         cardinality: many
         via: system_id
     # The lifecycle of § 6.3 and § 11.1. The state is the system's one current lifecycle value;
@@ -85,13 +111,57 @@ entities:
         type: String
         summary: Where the binding is, such as a repository URL (§ 8).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]
 
+  - name: topospec.system.Component
+    naming:
+      summary: >-
+        An optional internal unit of a system (§ 6.1): the target of a `contains` edge and a
+        `component` endpoint (§ 7).
+    identity:
+      name: component_id
+      type: topospec.shared.ComponentId
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+        summary: The containing system (§ 6.1).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]
+
+types:
+  - name: topospec.system.Alias
+    kind: struct
+    fields:
+      - name: name
+        type: topospec.shared.AliasName
+      - name: target
+        type: topospec.shared.TopologyRef
+        summary: A system ID, or another alias (§ 6.2).
+    naming:
+      summary: >-
+        A short name that resolves to a system (§ 6.2). Resolution refuses an ambiguous alias and
+        an alias cycle (TS-ALIAS-AMBIGUOUS, TS-ALIAS-CYCLE).
+
 errors:
+  - name: topospec.system.SystemIdTaken
+    summary: >-
+      A system holds the ID, or held it and is retired; an ID is never reused (§ 6.2, TS001).
   - name: topospec.system.SystemStateConflict
     summary: The system is not in a lifecycle state this transition leaves, so nothing moved.
     fields:
@@ -139,6 +209,13 @@ commands:
             system_id: input.system_id
             lifecycle: Experimental
         summary: The system exists and is experimental.
+      # § 6.2: an ID is never reused after retirement. A retired system keeps its row in the
+      # terminal state, so this one refusal answers both an existing and a retired ID
+      # (§ 22 R14; scenarios/a-retired-system-id-is-not-reintroduced.yaml).
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.system.SystemIdTaken
+        summary: A system holds the ID, or held it and is retired, so nothing was introduced.
 
   - name: topospec.system.IncubateSystem
     naming:
@@ -292,3 +369,18 @@ events:
         type: topospec.shared.SystemId
       - name: lifecycle
         type: topospec.system.System.State
+
+# The conformance suite observes a system, and a refused one, through a view of its identity and
+# its state; no design section names this view (§ 22 R14).
+views:
+  - name: topospec.system.SystemById
+    source: topospec.system.System
+    consistency: read_your_writes
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: state
+        type: topospec.system.System.State
+    naming:
+      wire: system-by-id
+      display: System by ID

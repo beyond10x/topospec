@@ -7,6 +7,19 @@ naming:
   wire: policy
   display: Policy
 
+types:
+  - name: topospec.policy.ExceptionScope
+    kind: union
+    tag: kind
+    variants:
+      system: topospec.shared.SystemId
+      relationship: topospec.shared.RelationshipId
+    naming:
+      summary: >-
+        What an exception authorizes a deviation for: one system or one edge (§ 9.4), never a
+        binding, a policy or an ecosystem, so no blanket waiver for a whole repository
+        (§ 22 R14).
+
 entities:
   - name: topospec.policy.Policy
     naming:
@@ -27,11 +40,21 @@ entities:
       - name: predicate
         type: Json
         summary: The deterministic predicate (`assert:` in § 9.1).
+      - name: mode
+        type: topospec.shared.PolicyMode
+        summary: Report or enforce (`mode:` in § 9.1).
+      - name: explanation
+        type: Optional<String>
+        summary: The explanation template a finding of the policy is written with (§ 9.1).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]
 
   - name: topospec.policy.Exception
@@ -47,7 +70,7 @@ entities:
       - name: policy_id
         type: topospec.shared.PolicyId
       - name: scope
-        type: topospec.shared.TopologyRef
+        type: topospec.policy.ExceptionScope
         summary: The edge or system the deviation is authorized for (§ 9.4).
       - name: rationale
         type: String
@@ -55,6 +78,9 @@ entities:
       # held as text until the owner decides what it references.
       - name: approval
         type: String
+      - name: created_revision
+        type: String
+        summary: The topology revision the exception was created at (§ 9.4).
       - name: expiry
         type: Timestamp
     relations:
@@ -64,8 +90,12 @@ entities:
         cardinality: one
         via: policy_id
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
-    # One placeholder state (§ 22 R10).
+    # One placeholder state (§ 22 R10, R14).
     lifecycle:
       initial: Declared
-      states: [Declared]
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
       terminal: [Declared]
