@@ -4,7 +4,7 @@
 //! [`RESULT`], which holds the report and the digest of its sources (every file of `spec/` and
 //! the `ess` release `spec/ess-inputs.yaml` requires). The test step reads that file: it fails
 //! when the digest is not the digest of `spec/` now (a stale result), and the audit's own
-//! assertions read the committed report.
+//! assertions read the committed report and the exit status `ess` gave it.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -20,7 +20,9 @@ pub(crate) const RESULT: &str = "tests/fixtures/mutation-audit.json";
 /// The format of the committed result.
 const FORMAT: &str = "topospec-mutation-audit/1";
 /// The ignored test of the `slow` lane that runs the audit and compares it with [`RESULT`].
-const REGENERATE: &str = "the_committed_mutation_audit_is_a_regeneration_of_spec";
+pub(crate) const REGENERATE: &str = "the_committed_mutation_audit_is_a_regeneration_of_spec";
+/// The task that runs [`REGENERATE`] alone: `task slow` calls it, and the CI lane `slow` runs it.
+pub(crate) const AUDIT_TASK: &str = "slow:audit";
 /// The `ess` subcommand of the audit, spelled in two parts so that the source check below finds
 /// the word only where the audit runs.
 const AUDIT_WORD: &str = concat!("mu", "tate");
@@ -104,9 +106,17 @@ pub(crate) fn committed_report() -> Value {
     committed()["report"].clone()
 }
 
-/// What the audit finds wrong with one `ess` mutation report: a surviving mutant, a `sets:`
-/// entry no view observes (`unobserved_field`), or a report without mutants or scenarios. Empty
-/// when the audit passes.
+/// The verdicts of a mutant the audit accepts; `ess` exits 0 on them (`ess verify conform
+/// mutate --help`). Any other verdict, and a nonzero count of any other key than these and
+/// `mutants`, fails the audit: `survived` (exit 1), `unwitnessed` and `inconclusive` (exit 3),
+/// and a verdict a later `ess` release adds.
+const ACCEPTED_VERDICTS: [&str; 3] = ["killed", "equivalent", "stillborn"];
+
+/// What the audit finds wrong with one `ess` mutation report: a mutant whose verdict is not one
+/// of [`ACCEPTED_VERDICTS`] (a survivor, an unwitnessed or inconclusive mutant), by its count
+/// and by its verdict; no mutant that ran and was not equivalent; a `sets:` entry no view
+/// observes (`unobserved_field`); or a report without mutants or scenarios. Empty when the
+/// audit passes.
 pub(crate) fn findings(report: &Value) -> Vec<String> {
     let mut found = Vec::new();
     let counts = &report["counts"];
@@ -122,6 +132,34 @@ pub(crate) fn findings(report: &Value) -> Vec<String> {
         .collect();
     if !survivors.is_empty() {
         found.push(format!("surviving mutants: {survivors:?}"));
+    }
+    for (key, count) in counts.as_object().into_iter().flatten() {
+        let accepted = key == "mutants" || ACCEPTED_VERDICTS.contains(&key.as_str());
+        if !accepted && key != "survived" && count != 0 {
+            found.push(format!("{key} mutants counted: {counts}"));
+        }
+    }
+    let mut refused: Vec<(String, &str)> = report["mutants"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|m| {
+            m["verdict"] != "survived"
+                && !m["verdict"]
+                    .as_str()
+                    .is_some_and(|v| ACCEPTED_VERDICTS.contains(&v))
+        })
+        .map(|m| (m["verdict"].to_string(), m["id"].as_str().unwrap_or("?")))
+        .collect();
+    refused.sort();
+    if !refused.is_empty() {
+        found.push(format!(
+            "mutants of a verdict the audit refuses: {refused:?}"
+        ));
+    }
+    if counts["killed"].as_u64().unwrap_or(0) == 0 && counts["survived"].as_u64().unwrap_or(0) == 0
+    {
+        found.push(format!("no mutant ran that was not equivalent: {counts}"));
     }
     if counts["mutants"].as_u64().unwrap_or(0) == 0
         || report["baseline"]["scenarios"].as_u64().unwrap_or(0) == 0
@@ -145,6 +183,47 @@ pub(crate) fn findings(report: &Value) -> Vec<String> {
                 ));
             }
         }
+    }
+    found
+}
+
+/// What the audit finds wrong with a whole result: the [`findings`] of its report, and the exit
+/// status of `ess` (`ess_exit`) against it. `ess` exits 0 when nothing is wrong and no selected
+/// site is unavailable, and 3 on an unavailable site among other causes; [`findings`] refuses
+/// every other cause of 3 the report shows (an unwitnessed or inconclusive mutant, no mutant
+/// that ran and was not equivalent, no scenario), so 3 passes only beside at least one entry of
+/// `unavailable_sites`, each with its reason, and 0 only beside none. Any other status, or none
+/// (`ess` killed by a signal, or a result written before the status was recorded), fails.
+pub(crate) fn audit_findings(result: &Value) -> Vec<String> {
+    let report = &result["report"];
+    let mut found = findings(report);
+    let unavailable = report["unavailable_sites"].as_array();
+    let without_reason: Vec<&str> = unavailable
+        .into_iter()
+        .flatten()
+        .filter(|s| s["reason"].as_str().is_none_or(str::is_empty))
+        .map(|s| s["id"].as_str().unwrap_or("?"))
+        .collect();
+    if !without_reason.is_empty() {
+        found.push(format!(
+            "unavailable sites without a reason: {without_reason:?}"
+        ));
+    }
+    let unavailable = unavailable.map_or(0, Vec::len);
+    match (result["ess_exit"].as_i64(), unavailable) {
+        (Some(0), 0) => {}
+        (Some(0), n) => found.push(format!(
+            "ess exited 0 beside {n} unavailable sites, on which it documents exit 3"
+        )),
+        (Some(3), 0) => found.push(
+            "ess exited 3 and the report lists no unavailable site: a cause of 3 the audit does not read"
+                .to_string(),
+        ),
+        (Some(3), _) => {}
+        (other, _) => found.push(format!(
+            "ess exited {other:?} ({}): the audit passes on 0, or on 3 for unavailable sites only",
+            result["ess_exit"]
+        )),
     }
     found
 }
@@ -198,6 +277,7 @@ fn regenerate() -> String {
         "sources_digest": sources_digest(&spec),
         "ess": pin,
         "command": format!("ess {}", args.join(" ")),
+        "ess_exit": output.status.code(),
         "report": report,
     });
     let mut text = serde_json::to_string_pretty(&result).expect("the result serializes");
@@ -205,9 +285,14 @@ fn regenerate() -> String {
     text
 }
 
-/// The `slow` lane: the audit, run now, makes the committed file byte for byte. When it does
-/// not, the file is rewritten with the new result, so that the test step reads it, and the step
-/// fails until the change is committed.
+/// The `slow` lane: the audit, run now, makes the committed file byte for byte, and passes
+/// ([`audit_findings`], with the exit status of `ess`). When the bytes differ, the file in the
+/// working tree is rewritten with the new result and this test fails: `task slow` fails. The
+/// test step reads the working tree, so it reads the new result from then on, committed or
+/// not, and fails on it only where the audit's assertions do (a stale digest no longer, since
+/// the new file carries the digest of `spec/` now). What catches a committed result that is
+/// not a regeneration (a digest pasted from the stale check's failure) is the CI lane `slow`,
+/// which reruns this test on every change of `spec/`, of the result and of this module.
 #[test]
 #[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
 fn the_committed_mutation_audit_is_a_regeneration_of_spec() {
@@ -220,6 +305,9 @@ fn the_committed_mutation_audit_is_a_regeneration_of_spec() {
             "crates/topospec-core/{RESULT} was not the result of the mutation audit of spec/ now; it is rewritten: review and commit it"
         );
     }
+    let result: Value = serde_json::from_str(&fresh).expect("the result is JSON");
+    let found = audit_findings(&result);
+    assert!(found.is_empty(), "the mutation audit fails: {found:?}");
 }
 
 /// The committed result is the audit of `spec/` as it is: its digest is the digest of every
@@ -350,6 +438,107 @@ fn an_unobserved_field_or_an_empty_report_fails_the_audit() {
     assert!(!findings(&json!({})).is_empty());
 }
 
+/// The committed result passes the audit: its report, and the exit status `ess` gave it.
+#[test]
+fn the_committed_mutation_audit_passes() {
+    let found = audit_findings(&committed());
+    assert!(found.is_empty(), "{found:?}");
+}
+
+/// A verdict or a count the audit does not accept fails it, whatever its name: only `killed`,
+/// `equivalent` and `stillborn` mutants pass. A report in which no mutant ran that was not
+/// equivalent (nothing killed) fails it too.
+#[test]
+fn a_verdict_the_audit_does_not_accept_fails_it() {
+    for verdict in ["unwitnessed", "inconclusive", "out_of_scope", "planted"] {
+        let mut report = committed_report();
+        let killed = report["mutants"]
+            .as_array_mut()
+            .expect("the mutants")
+            .iter_mut()
+            .find(|m| m["verdict"] == "killed")
+            .expect("a killed mutant");
+        killed["verdict"] = json!(verdict);
+        assert!(!findings(&report).is_empty(), "a mutant {verdict}");
+
+        let mut report = committed_report();
+        report["counts"][verdict] = json!(1);
+        assert!(!findings(&report).is_empty(), "a count {verdict}");
+    }
+
+    let mut report = committed_report();
+    let killed = report["counts"]["killed"].clone();
+    report["counts"]["killed"] = json!(0);
+    report["counts"]["equivalent"] = killed;
+    for mutant in report["mutants"].as_array_mut().expect("the mutants") {
+        if mutant["verdict"] == "killed" {
+            mutant["verdict"] = json!("equivalent");
+        }
+    }
+    assert!(
+        !findings(&report).is_empty(),
+        "no mutant ran that was not equivalent"
+    );
+}
+
+/// The exit status of `ess` decides with the report: 0 passes on a report with no unavailable
+/// site; 3 passes only when the report lists an unavailable site and shows no other cause of 3
+/// (`ess verify conform mutate --help`); any other status, a missing one, 0 beside an unavailable
+/// site, 3 without one, and an unavailable site without its reason fail.
+#[test]
+fn the_exit_status_of_ess_passes_only_with_its_cause() {
+    let committed = committed();
+    let with = |exit: Value, unavailable: bool| {
+        let mut result = committed.clone();
+        result["ess_exit"] = exit;
+        if !unavailable {
+            result["report"]["unavailable_sites"] = json!([]);
+        }
+        result
+    };
+    assert_eq!(audit_findings(&with(json!(0), false)), Vec::<String>::new());
+    assert_eq!(audit_findings(&with(json!(3), true)), Vec::<String>::new());
+
+    assert!(
+        !audit_findings(&with(json!(3), false)).is_empty(),
+        "3, no cause"
+    );
+    assert!(
+        !audit_findings(&with(json!(0), true)).is_empty(),
+        "0 beside an unavailable site"
+    );
+    for exit in [json!(1), json!(2), json!(4), Value::Null, json!("0")] {
+        assert!(
+            !audit_findings(&with(exit.clone(), true)).is_empty(),
+            "{exit}"
+        );
+        assert!(
+            !audit_findings(&with(exit.clone(), false)).is_empty(),
+            "{exit}"
+        );
+    }
+    let mut missing = with(json!(0), false);
+    missing
+        .as_object_mut()
+        .expect("an object")
+        .remove("ess_exit");
+    assert!(!audit_findings(&missing).is_empty(), "no exit status");
+
+    let mut unwitnessed = with(json!(3), true);
+    unwitnessed["report"]["counts"]["unwitnessed"] = json!(1);
+    assert!(
+        !audit_findings(&unwitnessed).is_empty(),
+        "3 with an unavailable site and an unwitnessed mutant"
+    );
+
+    let mut no_reason = with(json!(3), false);
+    no_reason["report"]["unavailable_sites"] = json!([{"id": "planted"}]);
+    assert!(
+        !audit_findings(&no_reason).is_empty(),
+        "an unavailable site without its reason"
+    );
+}
+
 /// Each line of `text` that is code, not a comment, with its 0-based offset in `text`.
 fn code_lines(text: &str) -> impl Iterator<Item = (usize, &str)> {
     text.split_inclusive('\n')
@@ -436,8 +625,9 @@ fn rust_sources() -> Vec<(String, String)> {
 /// verify conform mutate` process. No command `task check` runs (through every task it calls)
 /// names the audit; the only code that names it is the body of `regenerate` in this module, and
 /// only ignored tests call `regenerate`, which `task check` never runs (R28 (1),
-/// `load_speed::task_slow_runs_the_benchmark_and_task_check_does_not`). `task slow` runs the
-/// audit as a step after the benchmark.
+/// `load_speed::task_slow_runs_the_benchmark_and_task_check_does_not`). The task
+/// [`AUDIT_TASK`] runs the audit alone, as its one step, and nothing else (the CI lane `slow`
+/// runs it, not the benchmark); `task slow` calls it as a step after the benchmark.
 #[test]
 fn task_check_starts_no_mutation_audit_and_task_slow_runs_it() {
     let taskfile = taskfile();
@@ -445,15 +635,22 @@ fn task_check_starts_no_mutation_audit_and_task_slow_runs_it() {
     let named: Vec<&String> = check.iter().filter(|l| names_the_audit(l)).collect();
     assert!(named.is_empty(), "task check runs the audit: {named:?}");
 
-    let (slow, _) = task_parts(&taskfile, "slow");
+    let (audit, called) = task_parts(&taskfile, AUDIT_TASK);
+    assert!(called.is_empty(), "task {AUDIT_TASK} calls {called:?}");
+    assert!(
+        matches!(audit.as_slice(), [line] if line.contains("cargo nextest run")
+            && line.contains("--run-ignored only")
+            && line.contains(&format!("-E 'test(=mutation_audit::{REGENERATE})'"))),
+        "task {AUDIT_TASK} runs {REGENERATE} alone: {audit:?}"
+    );
+
+    let slow = taskfile["tasks"]["slow"]["cmds"]
+        .as_sequence()
+        .expect("the cmds of task slow");
     let step = slow
         .iter()
-        .position(|line| {
-            line.contains("cargo nextest run")
-                && line.contains("--run-ignored only")
-                && line.contains(&format!("test(=mutation_audit::{REGENERATE})"))
-        })
-        .unwrap_or_else(|| panic!("task slow runs {REGENERATE}: {slow:?}"));
+        .position(|cmd| cmd["task"].as_str() == Some(AUDIT_TASK))
+        .unwrap_or_else(|| panic!("task slow calls {AUDIT_TASK}: {slow:?}"));
     assert!(step > 0, "the audit runs after the benchmark: {slow:?}");
 
     let this = "crates/topospec-core/tests/mutation_audit.rs";

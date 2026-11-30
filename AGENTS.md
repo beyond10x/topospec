@@ -46,7 +46,8 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
 | `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub, Cargo), with a replay of recorded responses for the tests |
 | `ci/` | `prose-paths.txt`, the one list of planning and prose paths, whose lines `!<path>` name the files a test reads and `!<pattern>` the trees the tests read (`crates/`, `fixtures/`, `spec/`), never prose (design § 22 R27; a test derives the files from the Rust sources and fails on one missing, and each pattern must match a file); `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff-baseline.sh` chooses the baseline of `task spec-diff` and `spec-diff.sh` compares `spec/` with it and reads `spec/acknowledgements.yaml` in its one layout (design § 22 R20, both tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test); `task slow`: the slow lane, never run by `task check`, first the § 16 benchmark (`crates/topospec-core/tests/load_speed.rs`, design § 22 R5, R28), then the ESS mutation audit of `spec/`, compared with the committed result the test step reads (`crates/topospec-core/tests/mutation_audit.rs`, R29) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test); `task slow`: the slow lane, never run by `task check`, first the § 16 benchmark (`crates/topospec-core/tests/load_speed.rs`, design § 22 R5, R28), then `task slow:audit`, the ESS mutation audit of `spec/`, compared with the committed result the test step reads (`crates/topospec-core/tests/mutation_audit.rs`, R29) |
+| `.github/workflows/` | `check.yml`, the `check` job: the gate of every pull request and push to `main`; `slow.yml`, the CI lane `slow`: `task slow:audit` on a change of `spec/`, the committed audit result or its test, not a required check (design § 22 R29 (5), tested in `crates/topospec-core/tests/audit_lane.rs`) |
 
 ## Owns
 
@@ -72,8 +73,8 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 - Builds and tests go through [`slot`](https://github.com/beyond10x/slot). The test step ends
   within 2 minutes and no test runs over 60 s. The § 16 performance benchmark runs in a `slow`
   lane, never in the test step; so does the ESS mutation audit, whose committed result the test
-  step holds to `spec/` (§ 22 R29): after a change of `spec/`, run `task slow` and commit the
-  result.
+  step holds to `spec/` (§ 22 R29): after a change of `spec/`, run `task slow:audit` and commit the
+  result. The CI lane `slow` reruns it and fails when the committed file is not its result.
 - **Pure core.** Model, resolver, graph and policy do no network IO (§ 12.1). Adapters do.
 - **Fixtures** describe public repositories only. Anything about non-public repositories waits
   for the owner's decision (§ 22 R2).

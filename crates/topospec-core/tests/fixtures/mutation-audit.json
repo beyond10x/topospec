@@ -1,6 +1,7 @@
 {
   "command": "ess verify conform mutate --path . --target interpreted --scenarios scenarios --strict-requires --format json",
   "ess": "0.99.22",
+  "ess_exit": 3,
   "format": "topospec-mutation-audit/1",
   "report": {
     "baseline": {

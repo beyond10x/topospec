@@ -150,9 +150,16 @@ tasks:
       The slow lane, never run by task check (design § 22 R5, R28), one step after another: the
       benchmark of design § 16, validate of 1,000 systems and 20,000 relationships within 5 s in the
       test profile, printing the time of each phase (crates/topospec-core/tests/load_speed.rs); then
-      the ESS mutation audit of spec/, compared byte for byte with the committed result the test
-      step reads, which it rewrites when they differ (crates/topospec-core/tests/mutation_audit.rs,
-      design § 22 R29).
+      the ESS mutation audit of spec/ (slow:audit).
     cmds:
       - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture -E 'test(=load_speed::validate_of_1000_systems_and_20000_relationships_ends_within_5_s)'
+      - task: slow:audit
+
+  slow:audit:
+    desc: >-
+      The ESS mutation audit of spec/, compared byte for byte with the committed result the test
+      step reads, which it rewrites when they differ, and held to the audit's assertions with the
+      exit status of ess (crates/topospec-core/tests/mutation_audit.rs, design § 22 R29). task
+      slow calls it; the CI lane slow (.github/workflows/slow.yml) runs it alone.
+    cmds:
       - cargo nextest run -p topospec-core --locked --run-ignored only -E 'test(=mutation_audit::the_committed_mutation_audit_is_a_regeneration_of_spec)'
