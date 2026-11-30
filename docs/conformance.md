@@ -153,4 +153,6 @@ The `check` job of `.github/workflows/check.yml` runs `task topology:check`, rep
 fixtures/b10x/observations/*.json --format json`, without `--strict`, its answer written to
 `target/topology/check.json` and uploaded as the artifact `topospec-check`. PASS, FAIL and UNKNOWN
 (exit 0, 1, 3) pass the step; exit 2 or 4, or a failed build, fail it. Today the answer is
-UNKNOWN. `task check` runs the same task.
+UNKNOWN. The upload runs when the check step ran, passed or failed, and not when it was skipped
+or the run was cancelled; a missing answer fails it. `task check` runs the same task, right after
+`task topology:validate` and before any of its tasks builds, as the forge does.

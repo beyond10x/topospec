@@ -41,7 +41,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
 | `crates/topospec-adapters/` | the discovery adapters and their network IO (GitHub, Cargo), with a replay of recorded responses for the tests |
 | `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `spec-diff-baseline.sh` chooses the baseline of `task spec-diff` and `spec-diff.sh` compares `spec/` with it and reads `spec/acknowledgements.yaml` in its one layout (design § 22 R20, both tested in `crates/topospec-core/tests/spec_diff.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy, the tests (120 s step, 60 s per test) and the boundary checks of the b10x fixture the `check` job also runs as its own steps: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25 |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the boundary checks of the b10x fixture the `check` job also runs as its own steps, in the same order before anything builds: `topology:validate` (`validate --strict`) and `topology:check` (`check`, report-only), design § 22 R25; then the ESS specification (`spec`), its diff against the baseline (`spec-diff`, R20), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 
