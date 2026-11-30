@@ -38,6 +38,7 @@ fn relocation(base: &str, system: &str, from: &str, to: &str) -> Change {
             from: from.to_string(),
             to: to.to_string(),
         })],
+        approvals: Vec::new(),
     }
 }
 
@@ -264,11 +265,14 @@ fn topology_of(n: usize, edges: &[(usize, Vec<usize>)], kinds: &[usize]) -> Topo
             purpose: None,
             system_lifecycle: None,
             assessments: Vec::new(),
+            approval_rules: Vec::new(),
         },
         systems,
         aliases: Vec::new(),
         relationships,
         policies: Vec::new(),
+        exceptions: Vec::new(),
+        approvals: Vec::new(),
     }
 }
 
@@ -416,11 +420,14 @@ fn generated(systems: &[SystemGen], edges: &[EdgeGen], policies: &[(bool, usize)
             purpose: None,
             system_lifecycle: None,
             assessments: Vec::new(),
+            approval_rules: Vec::new(),
         },
         systems: declared,
         aliases,
         relationships,
         policies,
+        exceptions: Vec::new(),
+        approvals: Vec::new(),
     }
 }
 

@@ -6,17 +6,21 @@
 //! findings, `TS-STALE-BASE`, or `TS002` for an operation that names what the topology does not
 //! hold. Otherwise the post-state's lines are printed on stderr as `topospec validate` prints them
 //! (`policy::check`: TS003 lines, then policy findings in `evaluate` order; then the findings of
-//! `lifecycle::check`), then each `TS-LIFECYCLE-TRANSITION` in order of operation, then each
-//! `TS-CONSUMER-REFERENCE`; the run exits 1 when there is a cycle, an enforced finding, a
-//! lifecycle finding, an undeclared transition or a consumer reference, else 0. Either way it prints `post-state <digest>` and the diff on stdout: the digest
-//! identifies the post-state, not its verdict (design § 22 R18 (10)). Exit 4 when the output cannot
-//! be written (design § 12.2).
+//! `lifecycle::check` and the TS015 findings of `approval::exceptions`), then each
+//! `TS-LIFECYCLE-TRANSITION` in order of operation, then each TS013 of `approval::change` in order
+//! of operation, then each `TS-CONSUMER-REFERENCE`; the run exits 1 when there is a cycle, an
+//! enforced finding, a lifecycle finding, an undeclared transition, an operation without its
+//! approval (TS013) or a consumer reference, else 0; a TS015 finding is printed and does not fail
+//! it, as without `--strict`. Either way it prints `post-state <digest>` and the diff on stdout:
+//! the digest identifies the post-state, not its verdict (design § 22 R18 (10)). Exit 4 when the
+//! output cannot be written (design § 12.2).
 
 use std::fmt::Display;
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use topospec_core::approval;
 use topospec_core::change::{self, apply};
 use topospec_core::graph::LocalPredicates;
 use topospec_core::lifecycle;
@@ -89,15 +93,21 @@ pub fn run(args: &[String]) -> ExitCode {
 
     let checked = check(&applied.resolved, &LocalPredicates);
     let states = lifecycle::check(&applied.resolved);
+    let now = super::validate::now();
+    let exceptions = approval::exceptions(&applied.resolved, now);
+    let approvals = approval::change(&resolved, &change, now);
     let failed = checked.failed(false)
         || !states.is_empty()
         || !applied.transitions.is_empty()
+        || !approvals.is_empty()
         || !applied.references.is_empty();
     let text = format!(
-        "{}{}{}{}",
+        "{}{}{}{}{}{}",
         checked.lines(),
         lines(&states),
+        lines(&exceptions),
         lines(&applied.transitions),
+        lines(&approvals),
         lines(&applied.references)
     );
     let mut stderr = io::stderr().lock();

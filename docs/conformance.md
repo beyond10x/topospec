@@ -37,7 +37,9 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
   ([`cargo-evidence.md`](cargo-evidence.md)), whose coverage section is read too. Two files that
   hold one observation ID are refused.
 - `--strict`: every `error` finding of a policy is a violation, as in `topospec validate --strict`,
-  and a `proposed` relationship authorizes no dependency (design § 8).
+  a `proposed` relationship authorizes no dependency (design § 8), and the exceptions are checked
+  as `topospec validate --strict` checks them (TS015, below). Without `--strict` no exception is
+  checked.
 - `--format`: `text` (the default) or `json`.
 
 Exit codes: 0 PASS, 1 FAIL, 3 UNKNOWN; 2 bad arguments, a file that does not load or resolve,
@@ -60,7 +62,13 @@ validate`'s.
 1. What `topospec validate` checks, through the same function (`policy::check`): the built-in
    TS003 of the build projection ([`graph.md`](graph.md)) and the policies of the topology
    ([`policy.md`](policy.md)).
-2. With observations, the comparison (TS006) and the evidence (TS017) below. Without observations
+2. With `--strict`, the exceptions, through the same function as `topospec validate --strict`
+   (`approval::exceptions`, [`policy.md`](policy.md) "TS015"), at the time of the run: an
+   exception that has expired (`expired-exception`) and each approval its rule requires that it
+   lacks (`unapproved-exception`), each a violation of the rule `TS015` (design § 9.4: "Expired
+   exceptions fail strict validation"; § 22 R31 (11)). The rule runs when the topology declares an
+   exception, and only then has a count.
+3. With observations, the comparison (TS006) and the evidence (TS017) below. Without observations
    neither runs: both are listed in `not_run`, and the verdict is UNKNOWN unless there is a
    violation.
 
@@ -102,14 +110,16 @@ Missing observations never prove a relationship absent: only evidence that is wh
 ## Verdict
 
 - FAIL: a violation. Violations are the built-in TS003 cycles, the `error` findings of `mode:
-  enforce` policies (of every policy with `--strict`), `unexpected-edge` and
-  `missing-required-edge`.
+  enforce` policies (of every policy with `--strict`), the TS015 findings with `--strict`,
+  `unexpected-edge` and `missing-required-edge`.
 - UNKNOWN: no violation, and a TS017 finding or a rule in `not_run`. Every declared system has
   to be observed with whole evidence for a run to pass: zero violations under incomplete coverage
   is no success (§ 10.5, § 18.2).
 - PASS: neither. A `mode: report` finding without `--strict` is a warning and does not change the
   verdict.
-- PASS_WITH_EXCEPTIONS is not given: this version reads no exceptions (§ 9.4).
+- PASS_WITH_EXCEPTIONS is not given: exceptions are read, and with `--strict` checked (TS015), but
+  no exception is applied to a finding yet (§ 9.4, § 10.4 step 6), so none turns a violation into
+  a pass.
 
 An undeclared dependency behind an `unexamined`, `unresolved` or `ambiguous` entry is not seen;
 `incomplete-coverage` keeps such a run UNKNOWN (R23 (10)). The KPIs that would count those
@@ -132,7 +142,7 @@ The JSON form, two-space indented, keys in this order, a final newline:
 | `verdict` | `PASS`, `FAIL`, `UNKNOWN` (`PASS_WITH_EXCEPTIONS` is reserved) |
 | `valid` | false only when there is a violation |
 | `revision` | the digest of the topology, as `topospec validate --digest` prints it |
-| `counts` | per rule that ran, its number of findings: `TS003` (built-in), each policy ID, and `TS006` and `TS017` with observations |
+| `counts` | per rule that ran, its number of findings: `TS003` (built-in), each policy ID, `TS015` with `--strict` over a topology that declares an exception, and `TS006` and `TS017` with observations |
 | `violations` | the findings that fail the run, `gate: true` |
 | `warnings` | every other finding, `gate: false` |
 | `not_run` | the rules that did not run: `TS006` and `TS017` without observations |
@@ -142,21 +152,22 @@ A finding has, in this order:
 
 | key | value |
 |---|---|
-| `rule` | the policy ID, or the code of a built-in check (`TS003`, `TS006`, `TS017`) |
+| `rule` | the policy ID, or the code of a built-in check (`TS003`, `TS015`, `TS006`, `TS017`) |
 | `code` | the § 9.2 code |
-| `type` | `build-cycle` (TS003), `layer-violation` (TS004), `reach-violation` (TS005), or one of the comparison's types above |
+| `type` | `build-cycle` (TS003), `layer-violation` (TS004), `reach-violation` (TS005), `expired-exception` or `unapproved-exception` (TS015), or one of the comparison's types above |
 | `gate` | true for a violation |
-| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's nearest selected system, where its witness path starts; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system) |
+| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's nearest selected system, where its witness path starts; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system); a TS015 finding, the system of the exception's scope, or the link ID of the relationship of its scope |
 | `message` | one line of explanation |
-| `entities` | the systems or nodes the finding names |
-| `expected` | what the topology says |
-| `observed` | what was found |
-| `evidence` | the relationship or observation IDs it rests on, in byte order |
+| `entities` | the systems or nodes the finding names; for TS015 the systems the exception affects |
+| `expected` | what the topology says; for TS015 `an expiry after the time of the run`, or `an approval by <owner> at the exception's digest <digest>` |
+| `observed` | what was found; for TS015 `expired at <expiry>` or `no such approval` |
+| `evidence` | the relationship or observation IDs it rests on, in byte order; for TS015 the exception's ID |
 | `fingerprint` | `sha256:` and the hex digest of the JSON array `[rule, type, subject, entities, expected, observed]` |
 
 The fingerprint holds no time, no evidence ID and no message, so it is the same for a run over the
 same facts in another order or observed at another time. Findings come in this order: the built-in
-TS003 cycles and the policy findings in the order `topospec validate` prints them, then the
+TS003 cycles and the policy findings in the order `topospec validate` prints them, then with
+`--strict` the TS015 findings in the order `topospec validate` prints them, then the
 comparison's, by code, rule and message; none is sorted as text.
 
 An exit 2 prints `{"error": "<text>"}` on stdout in the JSON form, and `topospec check: <text>`

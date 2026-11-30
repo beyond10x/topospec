@@ -2,6 +2,8 @@
 //! list (`prose_paths`), the negative fixtures (`negative`) and the
 //! subcommands the `topospec` command registers.
 
+mod approval;
+mod approval_adversary;
 mod change;
 mod change_adversary;
 mod conform;

@@ -19,10 +19,11 @@ use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
 use crate::change::{Change, Operation, Relocation, Transition};
 use crate::model::{
-    Alias, Assessment, AssessmentKind, Binding, BindingKind, Capability, Code, Contract,
-    ContractKind, DeclaredState, DeclaredTransition, Diagnostic, Ecosystem, EdgeType, EndpointKind,
-    EndpointRef, Layer, Relationship, RelationshipStatus, SCHEMA, Stability, System, SystemKind,
-    SystemLifecycle, Topology, canonical_order,
+    Alias, Approval, ApprovalRule, ApprovalSubject, ApprovalSubjectKind, Approver, ApproverRole,
+    Assessment, AssessmentKind, Binding, BindingKind, Capability, Code, Contract, ContractKind,
+    DeclaredState, DeclaredTransition, Diagnostic, Ecosystem, EdgeType, EndpointKind, EndpointRef,
+    Exception, ExceptionScope, ExceptionScopeKind, Layer, Relationship, RelationshipStatus, SCHEMA,
+    Stability, System, SystemKind, SystemLifecycle, Topology, canonical_order,
 };
 use crate::policy::{
     GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
@@ -1052,6 +1053,8 @@ impl Reader {
                 "aliases",
                 "relationships",
                 "policies",
+                "exceptions",
+                "approvals",
             ],
         )?;
         let schema = self.schema(&top)?;
@@ -1083,6 +1086,16 @@ impl Reader {
             .map(|(path, item)| self.relationship(item, &path))
             .collect();
         let policies = self.policies(&top, false);
+        let exceptions: Vec<Option<Exception>> = self
+            .list(&top, "exceptions", false)
+            .into_iter()
+            .map(|(path, item)| self.exception(item, &path))
+            .collect();
+        let approvals: Vec<Option<Approval>> = self
+            .list(&top, "approvals", false)
+            .into_iter()
+            .map(|(path, item)| self.approval(item, &path, &[ApprovalSubjectKind::Exception]))
+            .collect();
 
         let topology = (|| {
             Some(Topology {
@@ -1092,6 +1105,8 @@ impl Reader {
                 aliases: aliases.into_iter().collect::<Option<_>>()?,
                 relationships: relationships.into_iter().collect::<Option<_>>()?,
                 policies: policies?,
+                exceptions: exceptions.into_iter().collect::<Option<_>>()?,
+                approvals: approvals.into_iter().collect::<Option<_>>()?,
             })
         })();
         Some(Root {
@@ -1292,7 +1307,14 @@ impl Reader {
         let f = self.fields(
             node,
             path,
-            &["id", "name", "purpose", "system_lifecycle", "assessments"],
+            &[
+                "id",
+                "name",
+                "purpose",
+                "system_lifecycle",
+                "assessments",
+                "approval_rules",
+            ],
         )?;
         let id = self.required(&f, "id");
         let name = self.optional(&f, "name");
@@ -1317,12 +1339,26 @@ impl Reader {
                 "assessment",
             );
         }
+        let rules: Vec<Option<ApprovalRule>> = self
+            .list(&f, "approval_rules", false)
+            .into_iter()
+            .map(|(path, item)| self.approval_rule(item, &path))
+            .collect();
+        let rules: Option<Vec<ApprovalRule>> = rules.into_iter().collect();
+        let rules = rules.filter(|rules| {
+            self.unique(
+                rules.iter().map(|r| r.subject.as_str()),
+                &f.at("approval_rules"),
+                "approval rule for",
+            )
+        });
         Some(Ecosystem {
             id: id?,
             name: name.ok()?,
             purpose: purpose.ok()?,
             system_lifecycle: system_lifecycle.ok()?,
             assessments: kinds?,
+            approval_rules: rules?,
         })
     }
 
@@ -1530,6 +1566,164 @@ impl Reader {
         })
     }
 
+    /// An approval rule (design § 22 R31): the subject kind it governs and at least one approver,
+    /// each `{role: owner_of_each_affected_system}` or `{owner: <owner>}`.
+    fn approval_rule(&mut self, node: &Node, path: &str) -> Option<ApprovalRule> {
+        let f = self.fields(node, path, &["subject", "approvers"])?;
+        let subject = self.required_enum(
+            &f,
+            "subject",
+            ApprovalSubjectKind::ALL,
+            ApprovalSubjectKind::as_str,
+        );
+        let items = self.list(&f, "approvers", true);
+        if items.is_empty() && matches!(f.get("approvers"), Some(Node::Seq(_))) {
+            self.report(f.at("approvers"), "must not be empty");
+        }
+        let approvers: Vec<Option<Approver>> = items
+            .into_iter()
+            .map(|(path, item)| self.approver(item, &path))
+            .collect();
+        let approvers: Vec<Approver> = approvers.into_iter().collect::<Option<_>>()?;
+        if approvers.is_empty() {
+            return None;
+        }
+        Some(ApprovalRule {
+            subject: subject?,
+            approvers,
+        })
+    }
+
+    fn approver(&mut self, node: &Node, path: &str) -> Option<Approver> {
+        let f = self.fields(node, path, &["role", "owner"])?;
+        match (f.get("role"), f.get("owner")) {
+            (Some(_), None) => {
+                let role = self.required(&f, "role");
+                self.one_of(role, f.at("role"), ApproverRole::ALL, ApproverRole::as_str)
+                    .map(|role| Approver::Role { role })
+            }
+            (None, Some(_)) => self
+                .required_id(&f, "owner")
+                .map(|owner| Approver::Owner { owner }),
+            _ => {
+                self.report(path, "exactly one of `role` and `owner` is required");
+                None
+            }
+        }
+    }
+
+    /// A time `YYYY-MM-DDTHH:MM:SSZ` at `key`, required.
+    fn time(&mut self, fields: &Fields<'_>, key: &str) -> Option<String> {
+        let value = self.required(fields, key)?;
+        if crate::approval::parse_time(&value).is_none() {
+            self.report(
+                fields.at(key),
+                format!("`{value}` is not a UTC time `YYYY-MM-DDTHH:MM:SSZ`"),
+            );
+            return None;
+        }
+        Some(value)
+    }
+
+    /// An exception (§ 9.4, design § 22 R31): the policy it deviates from, its scope, the
+    /// rationale, the IDs of its approvals, the revision it was created at and its expiry.
+    fn exception(&mut self, node: &Node, path: &str) -> Option<Exception> {
+        let f = self.fields(
+            node,
+            path,
+            &[
+                "id",
+                "policy_id",
+                "scope",
+                "rationale",
+                "approval",
+                "created_revision",
+                "expiry",
+            ],
+        )?;
+        let id = self.required(&f, "id");
+        let policy_id = self.required(&f, "policy_id");
+        let scope = match f.get("scope") {
+            Some(node) => {
+                let at = f.at("scope");
+                self.fields(node, &at, &["kind", "id"]).and_then(|s| {
+                    let kind = self.required_enum(
+                        &s,
+                        "kind",
+                        ExceptionScopeKind::ALL,
+                        ExceptionScopeKind::as_str,
+                    );
+                    let id = self.required(&s, "id");
+                    Some(ExceptionScope {
+                        kind: kind?,
+                        id: id?,
+                    })
+                })
+            }
+            None => {
+                self.report(f.at("scope"), "required field is missing");
+                None
+            }
+        };
+        let rationale = self.required(&f, "rationale");
+        let approval = self.strings(&f, "approval");
+        let created_revision = self.required(&f, "created_revision");
+        let expiry = self.time(&f, "expiry");
+        Some(Exception {
+            id: id?,
+            policy_id: policy_id?,
+            scope: scope?,
+            rationale: rationale?,
+            approval: approval?,
+            created_revision: created_revision?,
+            expiry: expiry?,
+        })
+    }
+
+    /// An approval (design § 22 R31) whose subject is of one of the kinds `subjects`: an
+    /// exception's in the topology, a change's transitions or other operations in a change file.
+    fn approval(
+        &mut self,
+        node: &Node,
+        path: &str,
+        subjects: &[ApprovalSubjectKind],
+    ) -> Option<Approval> {
+        let f = self.fields(
+            node,
+            path,
+            &["id", "approver", "subject", "revision", "approved_at"],
+        )?;
+        let id = self.required_id(&f, "id");
+        let approver = self.required_id(&f, "approver");
+        let subject = match f.get("subject") {
+            Some(node) => {
+                let at = f.at("subject");
+                self.fields(node, &at, &["kind", "id"]).and_then(|s| {
+                    let kind = self.required(&s, "kind");
+                    let kind = self.one_of(kind, s.at("kind"), subjects, |k| k.as_str());
+                    let id = self.required_id(&s, "id");
+                    Some(ApprovalSubject {
+                        kind: kind?,
+                        id: id?,
+                    })
+                })
+            }
+            None => {
+                self.report(f.at("subject"), "required field is missing");
+                None
+            }
+        };
+        let revision = self.required(&f, "revision");
+        let approved_at = self.time(&f, "approved_at");
+        Some(Approval {
+            id: id?,
+            approver: approver?,
+            subject: subject?,
+            revision: revision?,
+            approved_at: approved_at?,
+        })
+    }
+
     fn system(&mut self, node: &Node, path: &str) -> Option<System> {
         let f = self.fields(
             node,
@@ -1730,7 +1924,7 @@ impl Reader {
         let f = self.fields(
             node,
             "$.change",
-            &["id", "base_revision", "actor", "operations"],
+            &["id", "base_revision", "actor", "operations", "approvals"],
         )?;
         let id = self.required_id(&f, "id");
         let base_revision = self.required(&f, "base_revision");
@@ -1744,11 +1938,40 @@ impl Reader {
             .map(|(path, item)| self.operation(item, &path))
             .collect();
         let operations: Option<Vec<Operation>> = operations.into_iter().collect();
+        let approvals: Vec<Option<Approval>> = self
+            .list(&f, "approvals", false)
+            .into_iter()
+            .map(|(path, item)| {
+                self.approval(
+                    item,
+                    &path,
+                    &[ApprovalSubjectKind::Transition, ApprovalSubjectKind::Change],
+                )
+            })
+            .collect();
+        let approvals: Option<Vec<Approval>> = approvals.into_iter().collect();
+        let approvals = approvals.filter(|list| {
+            let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+            for approval in list {
+                *counts.entry(&approval.id).or_default() += 1;
+            }
+            let mut unique = true;
+            for (id, count) in counts.into_iter().filter(|(_, n)| *n > 1) {
+                self.diagnostics.push(Diagnostic::new(
+                    Code::DuplicateId,
+                    format!("{}[{id}]", f.at("approvals")),
+                    format!("ID `{id}` is declared {count} times"),
+                ));
+                unique = false;
+            }
+            unique
+        });
         Some(Change {
             id: id?,
             base_revision: base_revision?,
             actor: actor?,
             operations: operations?,
+            approvals: approvals?,
         })
     }
 
@@ -1857,6 +2080,17 @@ fn canonicalize(topology: &mut Topology) {
         kind.readings.sort();
     }
     sort(&mut ecosystem.assessments, |k| &k.name);
+    for rule in &mut ecosystem.approval_rules {
+        rule.approvers.sort();
+        rule.approvers.dedup();
+    }
+    ecosystem.approval_rules.sort_by_key(|rule| rule.subject);
+    for exception in &mut topology.exceptions {
+        exception.approval.sort();
+        exception.approval.dedup();
+    }
+    sort(&mut topology.exceptions, |e| &e.id);
+    sort(&mut topology.approvals, |a| &a.id);
     sort(&mut topology.systems, |s| &s.id);
     sort(&mut topology.aliases, |a| &a.name);
     sort(&mut topology.relationships, |r| &r.id);

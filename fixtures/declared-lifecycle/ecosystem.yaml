@@ -2,7 +2,10 @@
 # "Declared lifecycle", design § 22 R30): eight states, two of them (`graduation-candidate`,
 # `maintained`) not among the six default states of § 6.3, eleven transitions, the
 # organization a system belongs to in each state, and the assessment `graduation` with three
-# readings. Neutral names: no system here is a real one.
+# readings. Each transition is approved by the owner of the system that moves and by the steward,
+# the organization a graduated system belongs to (design § 22 R31): this topology is the register
+# a system graduates through, and the approval of its last step is held with the change. Neutral
+# names: no system here is a real one.
 schema: topospec/0.1
 ecosystem:
   id: demo
@@ -36,6 +39,9 @@ ecosystem:
       - {from: deprecated, to: retired, requirements: [no consumer still requires it]}
   assessments:
     - {name: graduation, readings: [true, false, later]}
+  approval_rules:
+    - subject: transition
+      approvers: [{role: owner_of_each_affected_system}, {owner: demo:stewards}]
 system_files:
   - systems/incubator.yaml
   - systems/steward.yaml

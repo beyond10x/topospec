@@ -3,7 +3,7 @@
 schema: topospec/0.1
 change:
   id: b10x:relocate-weft-example
-  base_revision: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  base_revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
   actor: b10x:maintainers
   operations:
     - op: relocate

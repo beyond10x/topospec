@@ -22,8 +22,8 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
 | `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
 | `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
-| `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
-| `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE, TS-CONSUMER-REFERENCE and `topospec change validate` |
+| `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict`; exceptions, approvals, the approval rules of an ecosystem and TS015 (design § 22 R31) |
+| `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE, TS-CONSUMER-REFERENCE and `topospec change validate`; the approvals of a change and TS013 (design § 22 R31) |
 | `docs/observations.md`, `docs/cargo-evidence.md` | what `topospec discover` writes: observations (GitHub) and Cargo evidence with its coverage section |
 | `docs/conformance.md` | `topospec check`: the comparison with observations, the verdicts, the findings and their fingerprints, and the answer `topospec-check/1` (design § 22 R23) |
 | `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
@@ -42,6 +42,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, its three reviewed policies under `policies/`, and the pinned commits and placeholders in its `README.md` |
 | `fixtures/negative/` | `upward-build-edge/`: the b10x fixture with one appended `build_depends_on` from a semantics system to an execution system, which `topospec validate --strict` and `topospec check --strict` refuse with TS004 (`crates/topospec-cli/tests/negative.rs`, design § 22 R25) |
 | `fixtures/declared-lifecycle/` | an ecosystem that declares its own system lifecycle (eight states, eleven transitions, the organization per state) and the assessment `graduation`, its systems in three system files, and `changes/graduate-delta.yaml`, a declared transition; `crates/topospec-cli/tests/lifecycle.rs` runs it and one copy per rule (`docs/format.md` "Declared lifecycle", design § 22 R30) |
+| `fixtures/approval/` | `ecosystem.yaml`, the topology its change cases are written against; `fail-TS015-<case>.yaml` and `fail-TS013-<case>.yaml`, an exception or a change without the approval its rule requires or an expired exception, each with its `pass-` twin that differs in one value; `crates/topospec-cli/tests/approval.rs` runs them (`docs/policy.md` "Exceptions and approvals", design § 22 R31) |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |

@@ -1031,6 +1031,7 @@ fn every_id_type_holds_the_character_set_of_r11() {
         "ContractId",
         "PolicyId",
         "ExceptionId",
+        "ApprovalId",
         "ObservationId",
         "ChangeId",
         "EcosystemId",
@@ -1080,6 +1081,7 @@ fn each_placeholder_lifecycle_names_the_ess_story_that_removes_it() {
     for entity in [
         "policy.Policy",
         "policy.Exception",
+        "policy.Approval",
         "system.Binding",
         "system.Component",
         "capability.Capability",
@@ -1304,6 +1306,12 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
     ] {
         required.push(format!("topospec.ecosystem/authored/{scenario}"));
     }
+    // The approval record of design § 22 R31 and the authored scenario that covers what synthesis
+    // cannot witness of its unions.
+    for outcome in ["recorded", "identity-taken"] {
+        required.push(format!("topospec.policy.RecordApproval/outcome/{outcome}"));
+    }
+    required.push("topospec.policy/authored/a-graduation-is-approved-by-the-owner".to_string());
     let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
     assert!(
         missing.is_empty(),

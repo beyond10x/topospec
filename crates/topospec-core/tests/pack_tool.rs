@@ -16,6 +16,9 @@ use topospec_core::graph::LocalPredicates;
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::project::GraphDocument;
 
+/// The time of a run, 2026-11-30T12:00:00Z; it matters only under `--strict` with exceptions.
+const NOW: i64 = 1_796_040_000;
+
 fn repo() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
@@ -106,7 +109,7 @@ fn documents(class: &Yaml) -> Vec<String> {
 fn answer(spec: &str) -> (Report, Json) {
     let resolved = load_and_resolve_file(&repo().join(spec))
         .unwrap_or_else(|d| panic!("{spec} loads and resolves: {d:?}"));
-    let report = check(&resolved, None, false, &LocalPredicates);
+    let report = check(&resolved, None, false, &LocalPredicates, NOW);
     let json = serde_json::from_str(&report.to_json()).expect("the answer is JSON");
     (report, json)
 }
