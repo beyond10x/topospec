@@ -13,6 +13,7 @@ mod load_adversary;
 mod model;
 mod no_network;
 mod observe;
+mod pack_manifest;
 mod policy;
 mod policy_adversary;
 mod project;

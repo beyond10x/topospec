@@ -17,6 +17,9 @@ The first ecosystem described with it is beyond10x itself, starting with its pub
 ([`docs/format.md`](docs/format.md)); the other subcommands do nothing yet. Read
 [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md).
 
+[MetaSpec](https://github.com/beyond10x/metaspec) reads topospec as a specification pack; how to
+build it and render topospec's docs site is in [`docs/metaspec-pack.md`](docs/metaspec-pack.md).
+
 ## Checks
 
 ```console

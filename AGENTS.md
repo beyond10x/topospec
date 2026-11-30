@@ -20,6 +20,9 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
 | `docs/change.md` | change files, the operation `relocate`, TS-STALE-BASE and `topospec change validate` |
 | `docs/kpis.md` | the KPI catalogue of the pack: one section per KPI, the `reads` forms and the gate rule (design § 22 R17) |
+| `docs/metaspec-pack.md` | topospec as a MetaSpec pack: how to build `metaspec` (tag 0.2.0) and run `pack check` and `docs build` over this repository, the document class and its views (design § 22 R19); the gate does not run MetaSpec |
+| `docs/pack-check.json` | the recorded `metaspec pack check --json` over `ci/pack-manifest.yaml` (`metaspec-pack-check/1`), refreshed by hand when the manifest or the pack changes; no file of the repository is named `metaspec*.json` (R13 (4)) |
+| `ci/pack-manifest.yaml` | the draft MetaSpec pack manifest, read with `--manifest`: `blocks` (the blocks of `spec/`, R13), `kpis` (`kpis/catalogue.yaml`, R17), `documents` (the class `ecosystem` over `fixtures/b10x/generated/*.yaml`, one view per edge family, R19); held by `crates/topospec-core/tests/spec_design.rs`, `kpis.rs` and `pack_manifest.rs` |
 | `kpis/catalogue.yaml` | the KPI catalogue `topospec-kpis/1` that MetaSpec reads through the `kpis` section of `ci/pack-manifest.yaml` |
 | `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1), a MetaSpec pack: one block per domain in a numbered layer directory, `<n>-<layer>/<block>.yaml`, a block referencing only its own or lower layers (design § 22 R13); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
 | `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
@@ -30,7 +33,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
-| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (§ 22 R13) |
+| `ci/` | `prose-paths.txt`, the one list of planning and prose paths; `prose-only.sh` decides from it whether the `check` job of a pull request skips the build and the tests (tested in `crates/topospec-cli/tests/prose_paths.rs`); `pack-manifest.yaml`, the draft MetaSpec pack manifest (its own row) |
 | `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
