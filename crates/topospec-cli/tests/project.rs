@@ -95,31 +95,43 @@ fn parts_links_refuses_an_invalid_spec_with_its_findings_and_exit_2() {
     }
 }
 
-/// The source path is the `--spec` argument as given: run from another directory with another
-/// path to the same file, only that line differs.
+/// The projection does not depend on how `--spec` names the file: a relative path, a `./`-prefixed
+/// one and an absolute one, from the repository's root and from other directories, write the same
+/// bytes, the committed file. No output holds the absolute path or the argument; the source is the
+/// digest `topospec validate --digest` prints.
 #[test]
-fn the_source_path_is_the_spec_argument_as_given() {
-    let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
-        .args([
-            "graph",
-            "--spec",
-            "b10x/ecosystem.yaml",
-            "--format",
-            "parts-links",
-        ])
-        .current_dir(root().join("fixtures"))
+fn the_projection_does_not_depend_on_how_the_spec_is_given() {
+    let root = root().canonicalize().expect("the repository's root");
+    let absolute = root.join("fixtures/b10x/ecosystem.yaml");
+    let absolute = absolute.to_str().expect("a UTF-8 path");
+    let committed = std::fs::read(root.join("fixtures/b10x/generated/b10x.topospec-graph.yaml"))
+        .expect("committed projection");
+    let digest = Command::new(env!("CARGO_BIN_EXE_topospec"))
+        .args(["validate", "--spec", absolute, "--digest"])
         .output()
-        .expect("run topospec");
-    assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
-    let committed =
-        std::fs::read_to_string(root().join("fixtures/b10x/generated/b10x.topospec-graph.yaml"))
-            .expect("committed projection");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stdout),
-        committed.replacen(
-            "  path: fixtures/b10x/ecosystem.yaml\n",
-            "  path: b10x/ecosystem.yaml\n",
-            1
-        )
-    );
+        .expect("run topospec validate");
+    assert_eq!(digest.status.code(), Some(0), "stderr: {}", stderr(&digest));
+    let digest = String::from_utf8(digest.stdout).expect("UTF-8 digest");
+    let source = format!("\nsource:\n  digest: {}parts:\n", digest);
+    for (dir, spec) in [
+        ("", "fixtures/b10x/ecosystem.yaml"),
+        ("", "./fixtures/b10x/ecosystem.yaml"),
+        ("", absolute),
+        ("fixtures", "b10x/ecosystem.yaml"),
+        ("fixtures/b10x", "./ecosystem.yaml"),
+        ("crates", absolute),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
+            .args(["graph", "--spec", spec, "--format", "parts-links"])
+            .current_dir(root.join(dir))
+            .output()
+            .expect("run topospec");
+        assert_eq!(output.status.code(), Some(0), "stderr: {}", stderr(&output));
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(!text.contains(&*root.to_string_lossy()), "{dir} {spec}");
+        assert!(!text.contains("ecosystem.yaml"), "{dir} {spec}");
+        assert!(text.contains(&source), "{dir} {spec}: {text}");
+        assert_eq!(text, String::from_utf8_lossy(&committed), "{dir} {spec}");
+        assert_eq!(output.stdout, committed, "{dir} {spec}");
+    }
 }

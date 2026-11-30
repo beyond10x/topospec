@@ -36,11 +36,10 @@ pub struct GraphDocument {
     pub links: Vec<Link>,
 }
 
-/// The authored topology a projection was made from.
+/// The authored topology a projection was made from, by what identifies it, not by the path it
+/// was read from, so the bytes do not depend on how or where the file was named.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Source {
-    /// The path of the ecosystem file as it was given.
-    pub path: String,
     /// The digest of the merged topology, as `topospec validate --digest` prints it.
     pub digest: String,
 }
@@ -52,6 +51,17 @@ pub enum Part {
     System(SystemPart),
     Capability(CapabilityPart),
     Contract(ContractPart),
+}
+
+impl Part {
+    /// The endpoint kind that names this part.
+    pub fn kind(&self) -> EndpointKind {
+        match self {
+            Self::System(_) => EndpointKind::System,
+            Self::Capability(_) => EndpointKind::Capability,
+            Self::Contract(_) => EndpointKind::Contract,
+        }
+    }
 }
 
 /// The fields of a system (§ 6.1, § 6.3); its capabilities and contracts are parts of their own.
@@ -87,7 +97,9 @@ pub struct ContractPart {
     pub reference: String,
 }
 
-/// A link: one relationship, its ends as plain IDs.
+/// A link: one relationship and its ends. An end that names a part of its own endpoint kind (a
+/// system end after its aliases) is that part's ID; every other end is `<kind> <id>`, as
+/// `docs/graph.md` labels a node, which holds a space and so is the key of no part.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Link {
     pub from: String,
@@ -101,8 +113,8 @@ pub struct Link {
 }
 
 impl GraphDocument {
-    /// The projection of `resolved`, whose ecosystem file was given as `source_path`.
-    pub fn project(resolved: &Resolved, source_path: &str) -> Self {
+    /// The projection of `resolved`. It holds no path of the file it was read from.
+    pub fn project(resolved: &Resolved) -> Self {
         let topology = &resolved.topology;
         let mut parts = BTreeMap::new();
         for system in &topology.systems {
@@ -141,9 +153,13 @@ impl GraphDocument {
             }
         }
         let end = |end: &EndpointRef| -> String {
-            match end.kind {
-                EndpointKind::System => resolved.aliases.get(&end.id).unwrap_or(&end.id).clone(),
-                _ => end.id.clone(),
+            let id = match end.kind {
+                EndpointKind::System => resolved.aliases.get(&end.id).unwrap_or(&end.id),
+                _ => &end.id,
+            };
+            match parts.get(id) {
+                Some(part) if part.kind() == end.kind => id.clone(),
+                _ => format!("{} {}", end.kind, end.id),
             }
         };
         let mut links: Vec<Link> = topology
@@ -167,7 +183,6 @@ impl GraphDocument {
                 .unwrap_or_else(|| topology.ecosystem.id.clone()),
             summary: topology.ecosystem.purpose.clone(),
             source: Source {
-                path: source_path.to_string(),
                 digest: topology.digest(),
             },
             parts,

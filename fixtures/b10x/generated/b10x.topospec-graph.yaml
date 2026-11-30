@@ -2,7 +2,6 @@ format: topospec-graph/1
 ecosystem: beyond10x
 summary: Incubate and graduate specification-native systems
 source:
-  path: fixtures/b10x/ecosystem.yaml
   digest: sha256:b9da4165c380edc96aeab1eeb5270497695956d3f30872751746cd48e6623ec1
 parts:
   b10x:cloudspec:

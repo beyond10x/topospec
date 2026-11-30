@@ -93,7 +93,7 @@ pub fn run(args: &[String]) -> ExitCode {
     };
     let rendering = match view {
         Some(view) => Projection::view(&resolved, view).mermaid(),
-        None => GraphDocument::project(&resolved, spec).to_yaml(),
+        None => GraphDocument::project(&resolved).to_yaml(),
     };
     let mut stdout = io::stdout().lock();
     match stdout

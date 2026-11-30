@@ -36,7 +36,7 @@ fn an_end_of_another_specification_is_no_part_even_when_a_part_has_its_id() {
         build_cycles(&resolved, &LocalPredicates).is_empty(),
         "TS003 finds no cycle here"
     );
-    let document = GraphDocument::project(&resolved, "demo.yaml");
+    let document = GraphDocument::project(&resolved);
     let outside = |kind: EndpointKind| {
         matches!(
             kind,
