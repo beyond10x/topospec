@@ -3,6 +3,7 @@
 //! subcommands the `topospec` command registers.
 
 mod change;
+mod change_adversary;
 mod conform;
 mod graph;
 mod graph_adversary;
