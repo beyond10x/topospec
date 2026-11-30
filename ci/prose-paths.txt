@@ -1,2 +1,6 @@
 .engineering/*
 *.md
+!docs/design/topospec-v0.1.md
+!docs/format.md
+!docs/kpis.md
+!docs/metaspec-pack.md

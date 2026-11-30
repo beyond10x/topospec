@@ -54,9 +54,298 @@ fn a_planning_and_prose_only_set_skips_the_build() {
             ".engineering/planning/stories/x.md",
             ".engineering/project.yaml",
             "README.md",
-            "docs/design/topospec-v0.1.md",
+            "docs/design/no-test-reads-this.md",
         ]),
         Some(0)
+    );
+}
+
+/// Story `prose-read-by-tests`: a pull request that changes only a Markdown file a test reads
+/// runs the tests that read it; a planning file alone still skips them.
+#[test]
+fn a_markdown_file_a_test_reads_runs_the_build() {
+    for path in [
+        "docs/kpis.md",
+        "docs/format.md",
+        "docs/metaspec-pack.md",
+        "docs/design/topospec-v0.1.md",
+    ] {
+        assert_eq!(prose_only(&[path]), Some(1), "{path}");
+        assert_eq!(
+            prose_only(&["README.md", path]),
+            Some(1),
+            "README.md and {path}"
+        );
+    }
+    assert_eq!(
+        prose_only(&[".engineering/planning/story/load-speed.md"]),
+        Some(0)
+    );
+}
+
+/// The Rust sources whose string literals are searched for the files the tests read: every `.rs`
+/// file under `crates/` except this module, whose Markdown literals are inputs of the classifier
+/// and files of its fixture repositories, never files it reads.
+fn rust_sources(root: &std::path::Path) -> Vec<(PathBuf, String)> {
+    let this = root.join("crates/topospec-cli/tests/prose_paths.rs");
+    let mut sources = Vec::new();
+    let mut dirs = vec![root.join("crates")];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("read a directory under crates/") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                if path.file_name().is_some_and(|n| n != "target") {
+                    dirs.push(path);
+                }
+            } else if path.extension().is_some_and(|e| e == "rs") && path != this {
+                let text = std::fs::read_to_string(&path).expect("a Rust source reads");
+                sources.push((path, text));
+            }
+        }
+    }
+    sources.sort();
+    sources
+}
+
+/// The contents of the string literals of the Rust source `text` (plain, byte and raw strings),
+/// without comments and character literals. Escapes are left as written.
+fn string_literals(text: &str) -> Vec<&str> {
+    let b = text.as_bytes();
+    let ident = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i..].starts_with(b"//") {
+            while i < b.len() && b[i] != b'\n' {
+                i += 1;
+            }
+        } else if b[i..].starts_with(b"/*") {
+            let mut depth = 0;
+            while i < b.len() {
+                if b[i..].starts_with(b"/*") {
+                    depth += 1;
+                    i += 2;
+                } else if b[i..].starts_with(b"*/") {
+                    depth -= 1;
+                    i += 2;
+                    if depth == 0 {
+                        break;
+                    }
+                } else {
+                    i += 1;
+                }
+            }
+        } else if b[i] == b'\'' {
+            if b.get(i + 1) == Some(&b'\\') {
+                i += 3;
+                while i < b.len() && b[i] != b'\'' {
+                    i += 1;
+                }
+                i += 1;
+            } else {
+                let width = text[i + 1..].chars().next().map_or(1, char::len_utf8);
+                if b.get(i + 1 + width) == Some(&b'\'') {
+                    i += 2 + width;
+                } else {
+                    i += 1;
+                }
+            }
+        } else if b[i] == b'"' {
+            let start = i + 1;
+            i = start;
+            while i < b.len() && b[i] != b'"' {
+                i += if b[i] == b'\\' { 2 } else { 1 };
+            }
+            found.push(&text[start..i.min(b.len())]);
+            i += 1;
+        } else if b[i] == b'r'
+            && (i == 0 || !ident(b[i - 1]) || (b[i - 1] == b'b' && (i == 1 || !ident(b[i - 2]))))
+            && {
+                let hashes = b[i + 1..].iter().take_while(|&&c| c == b'#').count();
+                b.get(i + 1 + hashes) == Some(&b'"')
+            }
+        {
+            let hashes = b[i + 1..].iter().take_while(|&&c| c == b'#').count();
+            let start = i + 2 + hashes;
+            let mut close = String::from("\"");
+            close.push_str(&"#".repeat(hashes));
+            let end = text[start..].find(&close).map_or(b.len(), |at| start + at);
+            found.push(&text[start..end]);
+            i = end + close.len();
+        } else {
+            i += 1;
+        }
+    }
+    found
+}
+
+/// The files under `root` that the Rust `sources` name in a string literal: each run of path
+/// characters of a literal, without a leading `/`, `./` or `../`, that is a file under `root`
+/// (`"../../docs/format.md"` joined to a crate directory names `docs/format.md`).
+fn files_named(root: &std::path::Path, sources: &[(PathBuf, String)]) -> Vec<String> {
+    let mut files = std::collections::BTreeSet::new();
+    for (_, text) in sources {
+        for literal in string_literals(text) {
+            let path_char = |c: char| c.is_ascii_alphanumeric() || "._/-".contains(c);
+            for token in literal.split(|c: char| !path_char(c)) {
+                let mut token = token;
+                loop {
+                    let stripped = token
+                        .strip_prefix("../")
+                        .or_else(|| token.strip_prefix("./"))
+                        .or_else(|| token.strip_prefix('/'));
+                    match stripped {
+                        Some(rest) => token = rest,
+                        None => break,
+                    }
+                }
+                if !token.is_empty() && root.join(token).is_file() {
+                    files.insert(token.to_string());
+                }
+            }
+        }
+    }
+    files.into_iter().collect()
+}
+
+/// The exit code of `sh ci/prose-only.sh` under `root` with the one path `path` on stdin.
+fn prose_only_in(root: &std::path::Path, path: &str) -> Option<i32> {
+    let mut child = Command::new("sh")
+        .arg(root.join("ci/prose-only.sh"))
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("run sh ci/prose-only.sh");
+    child
+        .stdin
+        .take()
+        .expect("stdin")
+        .write_all(format!("{path}\n").as_bytes())
+        .expect("write the path");
+    let output = child.wait_with_output().expect("wait for ci/prose-only.sh");
+    output.status.code()
+}
+
+/// The files the Rust `sources` name that `ci/prose-only.sh` under `root` calls prose: a pull
+/// request that changes only one of them would skip the tests that read it.
+fn prose_files_read(root: &std::path::Path, sources: &[(PathBuf, String)]) -> Vec<String> {
+    files_named(root, sources)
+        .into_iter()
+        .filter(|file| prose_only_in(root, file) != Some(1))
+        .collect()
+}
+
+/// The paths of the `!<path>` lines of `ci/prose-paths.txt`: the files a pattern of the list
+/// matches that are not prose, because a test reads them.
+fn not_prose_lines() -> Vec<String> {
+    std::fs::read_to_string(repo_root().join("ci/prose-paths.txt"))
+        .expect("read ci/prose-paths.txt")
+        .lines()
+        .filter_map(|line| line.strip_prefix('!'))
+        .map(str::to_string)
+        .collect()
+}
+
+#[test]
+fn no_file_a_test_reads_is_prose() {
+    let root = repo_root();
+    let sources = rust_sources(&root);
+    assert!(
+        sources.len() > 50,
+        "the Rust sources under crates/ were not found: {}",
+        sources.len()
+    );
+    let named = files_named(&root, &sources);
+    for read in [
+        "docs/kpis.md",
+        "docs/format.md",
+        "docs/metaspec-pack.md",
+        "docs/design/topospec-v0.1.md",
+    ] {
+        assert!(
+            named.iter().any(|n| n == read),
+            "the derivation misses {read}, which a test reads: {named:?}"
+        );
+    }
+    assert_eq!(
+        prose_files_read(&root, &sources),
+        Vec::<String>::new(),
+        "a pull request that changes only one of these files skips the tests that read it: add \
+         a line `!<path>` to ci/prose-paths.txt"
+    );
+    let stale: Vec<String> = not_prose_lines()
+        .into_iter()
+        .filter(|line| !named.contains(line))
+        .collect();
+    assert_eq!(
+        stale,
+        Vec::<String>::new(),
+        "lines `!<path>` of ci/prose-paths.txt that name no file a test reads"
+    );
+}
+
+#[test]
+fn a_list_of_only_not_prose_lines_is_refused() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-only-bang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("ci")).expect("ci/ of the fixture tree");
+    std::fs::copy(
+        repo_root().join("ci/prose-only.sh"),
+        dir.join("ci/prose-only.sh"),
+    )
+    .expect("copy the classifier");
+    std::fs::write(dir.join("ci/prose-paths.txt"), "!docs/kpis.md\n\n").expect("write the list");
+    let code = prose_only_in(&dir, "docs/x.md");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(code, Some(2), "a list without a pattern decides nothing");
+}
+
+#[test]
+fn the_derivation_finds_a_planted_test_that_reads_a_prose_file() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-planted-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let real = repo_root();
+    for file in ["ci/prose-only.sh", "ci/prose-paths.txt"] {
+        std::fs::create_dir_all(dir.join("ci")).expect("ci/ of the planted tree");
+        std::fs::copy(real.join(file), dir.join(file)).expect("copy the classifier");
+    }
+    for file in [
+        "docs/planted.md",
+        "docs/raw.md",
+        "docs/design/up.md",
+        "docs/commented.md",
+        "docs/kpis.md",
+        "crates/x/tests/data.yaml",
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, "x\n").expect("write a planted file");
+    }
+    let planted = concat!(
+        "// \"docs/commented.md\" in a comment is not a read\n",
+        "/* \"docs/commented.md\" /* nested */ \"docs/commented.md\" */\n",
+        "#[test]\n",
+        "fn reads<'a>() {\n",
+        "    let quote = '\"';\n",
+        "    let page = std::fs::read_to_string(repo().join(\"docs/planted.md\")).unwrap();\n",
+        "    let raw = std::fs::read_to_string(repo().join(r#\"docs/raw.md\"#)).unwrap();\n",
+        "    let up = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"../../docs/design/up.md\");\n",
+        "    let kpis = std::fs::read_to_string(repo().join(\"docs/kpis.md\")).unwrap();\n",
+        "    let data = std::fs::read_to_string(\"crates/x/tests/data.yaml\").unwrap();\n",
+        "}\n",
+    );
+    let sources = vec![(PathBuf::from("planted.rs"), planted.to_string())];
+    let found = prose_files_read(&dir, &sources);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        found,
+        vec!["docs/design/up.md", "docs/planted.md", "docs/raw.md"],
+        "a planted test that reads a Markdown file the classifier calls prose is found; a file \
+         of a `!` line (docs/kpis.md), a code file and a path in a comment are not"
     );
 }
 

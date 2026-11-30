@@ -1,8 +1,9 @@
 #!/bin/sh
 # Reads changed paths on stdin, one per line. Exits 0 when at least one path was given and every
 # path matches a pattern of prose-paths.txt (beside this script, shell `case` glob syntax, one
-# per line): a pull request changing only such paths skips the build and the tests. Exits 1
-# otherwise, 2 when the pattern list is missing or empty.
+# per line) and no line `!<pattern>` of it: a pull request changing only such paths skips the
+# build and the tests. A line `!<pattern>` names files a test reads, which are never prose.
+# Exits 1 otherwise, 2 when the pattern list is missing or holds no pattern.
 set -eu
 
 list="$(dirname -- "$0")/prose-paths.txt"
@@ -11,11 +12,14 @@ if [ ! -r "$list" ]; then
   exit 2
 fi
 
-set --
-while IFS= read -r pattern || [ -n "$pattern" ]; do
-  if [ -n "$pattern" ]; then set -- "$@" "$pattern"; fi
+patterns=0
+while IFS= read -r line || [ -n "$line" ]; do
+  case $line in
+    '' | '!'*) ;;
+    *) patterns=$((patterns + 1)) ;;
+  esac
 done < "$list"
-if [ "$#" -eq 0 ]; then
+if [ "$patterns" -eq 0 ]; then
   echo "prose-only: no pattern in $list" >&2
   exit 2
 fi
@@ -25,11 +29,27 @@ while IFS= read -r path || [ -n "$path" ]; do
   if [ -z "$path" ]; then continue; fi
   count=$((count + 1))
   matched=no
-  for pattern do
-    case $path in
-      $pattern) matched=yes; break ;;
+  read_by_tests=no
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in
+      '') ;;
+      '!'*)
+        pattern=${line#!}
+        case $path in
+          $pattern) read_by_tests=yes ;;
+        esac
+        ;;
+      *)
+        case $path in
+          $line) matched=yes ;;
+        esac
+        ;;
     esac
-  done
+  done < "$list"
+  if [ "$read_by_tests" = yes ]; then
+    echo "prose-only: $path is read by the tests"
+    exit 1
+  fi
   if [ "$matched" = no ]; then
     echo "prose-only: $path is not a planning or prose path"
     exit 1
