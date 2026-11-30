@@ -373,13 +373,46 @@ fn strings(value: &Value) -> Vec<&str> {
         .collect()
 }
 
+/// The parts of a group's result that the one run over every class holds once (R29 (7)), as
+/// JSON pointers: every group's value is the first group's. The format of a report is not one:
+/// `ess` writes `/3` for a run whose classes leave no site unmutated and `/8` for one that does
+/// (R29 (10)).
+pub(crate) const SHARED: [&str; 7] = [
+    "/sources_digest",
+    "/ess",
+    "/offered_classes",
+    "/report/spec_digest",
+    "/report/specification",
+    "/report/implementation",
+    "/report/baseline",
+];
+
+/// The `--class` values of `command`, in order, and the command without them.
+fn class_options(command: &str) -> (Vec<&str>, String) {
+    let mut classes = Vec::new();
+    let mut rest = Vec::new();
+    let mut words = command.split(' ');
+    while let Some(word) = words.next() {
+        if word == "--class" {
+            classes.push(words.next().unwrap_or(""));
+        } else {
+            rest.push(word);
+        }
+    }
+    (classes, rest.join(" "))
+}
+
 /// What is wrong with the grouping of the committed results `results` (each by the name of its
 /// file) against `groups`: a file of no group or a group without its file; a result of another
 /// format, of another group, or whose classes are not its group's; results that do not agree on
-/// the classes `mutate` offers, or list none; an offered class in no group or in two, a class of
-/// a group that is not offered; a group of more than [`MAX_MUTANTS`] mutants, by its count or
-/// by its list; a mutant or a site of a class outside its group; and the [`audit_findings`] of
-/// each result. Empty when the grouping holds.
+/// a part of [`SHARED`] (the classes `mutate` offers among them) or on their command without its
+/// `--class` options, or that list no offered class; a command whose `--class` options are not
+/// its group's classes in order, each once; an offered class in no group or in two, a class of a
+/// group that is not offered; a group of more than [`MAX_MUTANTS`] mutants, by its count or by
+/// its list; counts that are not the tally of the group's list (its length, each verdict); a
+/// mutant, an unmutated or an unavailable site whose ID is listed twice, in one group or in two;
+/// a mutant or a site of a class outside its group; and the [`audit_findings`] of each result.
+/// Empty when the grouping holds.
 pub(crate) fn grouping_findings(results: &[(String, Value)], groups: &[Group]) -> Vec<String> {
     let mut found = Vec::new();
     for (name, _) in results {
@@ -390,7 +423,9 @@ pub(crate) fn grouping_findings(results: &[(String, Value)], groups: &[Group]) -
         }
     }
     let mut offered: Option<Vec<&str>> = None;
+    let mut first: Option<(&str, String)> = None;
     let mut holders: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    let mut listings: BTreeMap<(&str, &str), Vec<&str>> = BTreeMap::new();
     for group in groups {
         let Some((_, result)) = results.iter().find(|(name, _)| name == group.name) else {
             found.push(format!(
@@ -417,23 +452,86 @@ pub(crate) fn grouping_findings(results: &[(String, Value)], groups: &[Group]) -
         for class in &classes {
             holders.entry(class).or_default().push(name);
         }
-        let listed = strings(&result["offered_classes"]);
-        match &offered {
-            None => offered = Some(listed),
-            Some(first) if *first != listed => found.push(format!(
-                "{name}: offered classes {listed:?}, another group's {first:?}"
-            )),
-            Some(_) => {}
+        if offered.is_none() {
+            offered = Some(strings(&result["offered_classes"]));
+        }
+        let (ran, options) = class_options(result["command"].as_str().unwrap_or(""));
+        if ran != group.classes {
+            found.push(format!(
+                "{name}: the command runs the classes {ran:?}, the group runs {:?}",
+                group.classes
+            ));
+        }
+        match &first {
+            None => first = Some((name, options)),
+            Some((other, theirs)) => {
+                if *theirs != options {
+                    found.push(format!(
+                        "{name}: command without its classes {options:?}, another group's ({other}) {theirs:?}"
+                    ));
+                }
+                let (_, theirs) = results
+                    .iter()
+                    .find(|(n, _)| n == other)
+                    .expect("the first group's result");
+                for pointer in SHARED {
+                    let (mine, theirs) = (result.pointer(pointer), theirs.pointer(pointer));
+                    if mine != theirs {
+                        found.push(format!(
+                            "{name}: {pointer} {}, another group's ({other}) {}",
+                            mine.unwrap_or(&Value::Null),
+                            theirs.unwrap_or(&Value::Null)
+                        ));
+                    }
+                }
+            }
         }
         let report = &result["report"];
         let counted = report["counts"]["mutants"].as_u64().unwrap_or(u64::MAX);
-        let mutants = report["mutants"].as_array().map_or(0, Vec::len);
+        let list = report["mutants"].as_array().map_or(&[][..], Vec::as_slice);
+        let mutants = list.len();
         if counted > MAX_MUTANTS as u64 || mutants > MAX_MUTANTS {
             found.push(format!(
                 "{name}: {counted} mutants counted, {mutants} listed, more than {MAX_MUTANTS}"
             ));
         }
+        if counted != mutants as u64 {
+            found.push(format!(
+                "{name}: {counted} mutants counted, {mutants} listed"
+            ));
+        }
+        let mut tally: BTreeMap<&str, u64> = BTreeMap::new();
+        for mutant in list {
+            *tally
+                .entry(mutant["verdict"].as_str().unwrap_or("?"))
+                .or_default() += 1;
+        }
+        let mut verdicts: Vec<&str> = report["counts"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(key, _)| key.as_str())
+            .filter(|key| *key != "mutants")
+            .chain(tally.keys().copied())
+            .collect();
+        verdicts.sort_unstable();
+        verdicts.dedup();
+        for verdict in verdicts {
+            let count = &report["counts"][verdict];
+            let held = tally.get(verdict).copied().unwrap_or(0);
+            if count.as_u64() != Some(held) {
+                found.push(format!(
+                    "{name}: counts {verdict} {count}, the list holds {held}"
+                ));
+            }
+        }
         for key in ["mutants", "unmutated_sites", "unavailable_sites"] {
+            for item in report[key].as_array().into_iter().flatten() {
+                listings
+                    .entry((key, item["id"].as_str().unwrap_or("?")))
+                    .or_default()
+                    .push(name);
+            }
             let foreign: Vec<&str> = report[key]
                 .as_array()
                 .into_iter()
@@ -447,6 +545,14 @@ pub(crate) fn grouping_findings(results: &[(String, Value)], groups: &[Group]) -
         }
         for finding in audit_findings(result) {
             found.push(format!("{name}: {finding}"));
+        }
+    }
+    for ((key, id), groups) in &listings {
+        if groups.len() > 1 {
+            found.push(format!(
+                "{key} {id} is listed {} times, in the groups {groups:?}",
+                groups.len()
+            ));
         }
     }
     let offered = offered.unwrap_or_default();
@@ -757,6 +863,120 @@ fn a_broken_grouping_fails_the_acceptance() {
 
     let results = planted(first, |r| r["ess_exit"] = json!(1));
     assert!(names(&grouping_findings(&results, &GROUPS), "ess exited"));
+}
+
+/// The groups are the one run over every class (R29 (7)), so each part of a result that run
+/// holds once agrees across the groups ([`SHARED`]), each mutant and site is listed once over
+/// all groups, a group's counts are the tally of its list, and its command runs exactly its
+/// classes with the other groups' options. Each way of breaking one of them fails the grouping.
+#[test]
+fn a_group_that_is_not_part_of_the_one_run_fails_the_acceptance() {
+    assert!(grouping_findings(&committed_results(), &GROUPS).is_empty());
+    let first = GROUPS[0].name;
+    let fails_in = |name: &str, change: &dyn Fn(&mut Value), part: &str| {
+        let results = planted(name, change);
+        let found = grouping_findings(&results, &GROUPS);
+        assert!(names(&found, part), "{part}: {found:#?}");
+    };
+    let fails = |change: &dyn Fn(&mut Value), part: &str| fails_in(first, change, part);
+
+    for pointer in SHARED {
+        fails_in(
+            GROUPS[1].name,
+            &|r| *r.pointer_mut(pointer).expect("a shared part") = json!("planted"),
+            &format!("{pointer} \"planted\", another group's"),
+        );
+    }
+
+    for key in ["mutants", "unmutated_sites", "unavailable_sites"] {
+        let (_, holder) = committed_results()
+            .into_iter()
+            .find(|(_, r)| r["report"][key].as_array().is_some_and(|l| !l.is_empty()))
+            .expect("a group lists one");
+        let item = holder["report"][key][0].clone();
+        let id = item["id"].as_str().expect("an id").to_string();
+        let mut results = committed_results();
+        for (_, result) in &mut results {
+            if result["group"] == holder["group"] {
+                let list = result["report"][key].as_array_mut().expect("the list");
+                list.push(item.clone());
+            }
+        }
+        let found = grouping_findings(&results, &GROUPS);
+        assert!(
+            names(&found, &format!("{key} {id} is listed 2 times")),
+            "{found:#?}"
+        );
+    }
+    let mut results = committed_results();
+    let (_, other) = results
+        .iter()
+        .find(|(n, _)| n == GROUPS[1].name)
+        .expect("a second group")
+        .clone();
+    let theirs = other["report"]["mutants"][0].clone();
+    let (_, result) = results
+        .iter_mut()
+        .find(|(n, _)| n == first)
+        .expect("the first group");
+    result["report"]["mutants"][0]["id"] = theirs["id"].clone();
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "is listed 2 times"
+    ));
+
+    fails(
+        &|r| r["report"]["counts"]["mutants"] = json!(1),
+        "1 mutants counted",
+    );
+    fails(
+        &|r| {
+            let killed = r["report"]["counts"]["killed"].as_u64().expect("killed");
+            r["report"]["counts"]["killed"] = json!(killed - 1);
+            r["report"]["counts"]["equivalent"] = json!(1);
+        },
+        "counts equivalent 1, the list holds 0",
+    );
+    fails(
+        &|r| r["report"]["mutants"][0]["verdict"] = json!("equivalent"),
+        "the list holds 1",
+    );
+
+    let group = &GROUPS[0];
+    let option = |class: &str| format!(" --class {class}");
+    fails(
+        &|r| {
+            let command = r["command"].as_str().expect("the command");
+            r["command"] = json!(format!("{command}{}", option(GROUPS[1].classes[0])));
+        },
+        "the group runs",
+    );
+    fails(
+        &|r| {
+            let command = r["command"].as_str().expect("the command");
+            r["command"] = json!(format!("{command}{}", option(group.classes[0])));
+        },
+        "the group runs",
+    );
+    fails(
+        &|r| {
+            let command = r["command"].as_str().expect("the command");
+            let swapped = command
+                .replace(&option(group.classes[0]), " --class @")
+                .replace(&option(group.classes[1]), &option(group.classes[0]))
+                .replace(" --class @", &option(group.classes[1]));
+            r["command"] = json!(swapped);
+        },
+        "the group runs",
+    );
+    fails(
+        &|r| {
+            let command = r["command"].as_str().expect("the command");
+            r["command"] = json!(command.replace(" --strict-requires", ""));
+        },
+        "another group's",
+    );
+    fails(&|r| r["command"] = json!(null), "the group runs");
 }
 
 /// The groups of [`GROUPS`] hold each class once; the help text's class list is read from the

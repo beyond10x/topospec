@@ -11,6 +11,12 @@ on:
       - crates/topospec-core/tests/fixtures/mutation-audit/outcomes.json
       - crates/topospec-core/tests/mutation_audit.rs
       - .github/workflows/slow.yml
+      - Taskfile.yml
+      - .config/nextest.toml
+      - rust-toolchain.toml
+      - Cargo.lock
+      - Cargo.toml
+      - 'crates/*/Cargo.toml'
   pull_request:
     paths:
       - 'spec/**'
@@ -20,6 +26,12 @@ on:
       - crates/topospec-core/tests/fixtures/mutation-audit/outcomes.json
       - crates/topospec-core/tests/mutation_audit.rs
       - .github/workflows/slow.yml
+      - Taskfile.yml
+      - .config/nextest.toml
+      - rust-toolchain.toml
+      - Cargo.lock
+      - Cargo.toml
+      - 'crates/*/Cargo.toml'
   workflow_dispatch:
 
 permissions:
