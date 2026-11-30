@@ -11,7 +11,10 @@
 //! ```
 //!
 //! The test here runs the command of each transcript from the repository root and compares the
-//! whole transcript with what it printed, so the page cannot drift from the command.
+//! whole transcript with what it printed, so the page cannot drift from the command. The command
+//! line must be words of a fixed safe set of characters separated by single spaces, so the test
+//! runs what a shell runs from the page; and the `file=` blocks of the page must be these
+//! transcripts, each once, so the page shows nothing the test does not hold.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -51,20 +54,62 @@ fn transcripts(root: &Path) -> Vec<(String, String)> {
     found
 }
 
-/// The arguments of the transcript `text`: its first line, `$ topospec ` and words separated by
-/// single spaces, which a shell passes as they are written.
+/// A character of a word of a command line. A word of these characters means nothing else to a
+/// shell: no quote, escape, comment, glob, expansion, operator, grouping or white space other than
+/// the single space between words.
+fn is_word_character(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.' | '/' | '=' | ':' | ',' | '+')
+}
+
+/// The arguments of the transcript `text`, named `name`. Its first line is the command line, in
+/// the one grammar a shell passes word for word: `$ topospec`, then one or more words, each
+/// preceded by a single space and made of `is_word_character` only. Any other line is refused
+/// with the file and line.
 fn arguments<'a>(name: &str, text: &'a str) -> Vec<&'a str> {
-    let first = text.lines().next().unwrap_or_default();
-    let rest = first.strip_prefix("$ topospec ").unwrap_or_else(|| {
-        panic!("{name}: the first line is not `$ topospec <arguments>`: {first:?}")
+    let first = text.split('\n').next().unwrap_or_default();
+    let words: Option<Vec<&str>> = first.strip_prefix("$ topospec ").and_then(|rest| {
+        let words: Vec<&str> = rest.split(' ').collect();
+        words
+            .iter()
+            .all(|word| !word.is_empty() && word.chars().all(is_word_character))
+            .then_some(words)
     });
-    assert!(
-        !rest.contains([
-            '\'', '"', '\\', '*', '?', '[', '$', '~', '`', '|', '&', ';', '<', '>'
-        ]),
-        "{name}: the command line holds a character a shell would interpret: {first:?}"
+    words.unwrap_or_else(|| {
+        panic!(
+            "{TRANSCRIPTS}/{name}:1: the command line is not `$ topospec` and words of \
+             [A-Za-z0-9-_./=:,+] separated by single spaces: {first:?}"
+        )
+    })
+}
+
+/// The `file=<path>` targets of the code blocks of the page `page`, sorted: every word of the page
+/// that starts with `file=`, the form `website/src/remark-include-file.ts` fills a block from.
+fn included(page: &str) -> Vec<&str> {
+    let mut found: Vec<&str> = page
+        .split_whitespace()
+        .filter_map(|word| word.strip_prefix("file="))
+        .collect();
+    found.sort_unstable();
+    found
+}
+
+/// The page that shows the transcripts, relative to the repository root.
+const PAGE: &str = "website/getting-started.md";
+
+#[test]
+fn the_getting_started_page_includes_each_transcript_once_and_nothing_else() {
+    let root = repo_root();
+    let page =
+        std::fs::read_to_string(root.join(PAGE)).unwrap_or_else(|e| panic!("read {PAGE}: {e}"));
+    let expected: Vec<String> = transcripts(&root)
+        .into_iter()
+        .map(|(name, _)| format!("getting-started/{name}"))
+        .collect();
+    assert_eq!(
+        included(&page),
+        expected,
+        "the `file=` blocks of {PAGE} are not the transcripts under {TRANSCRIPTS}, each once"
     );
-    rest.split(' ').collect()
 }
 
 /// The transcript of running `topospec` with `args` in `root`, in the form of the committed files.
