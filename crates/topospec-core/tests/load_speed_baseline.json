@@ -1,11 +1,11 @@
 {
   "format": "topospec-load-speed-baseline/1",
-  "commit": "d1d9337",
+  "commit": "241a7fd",
   "toolchain": "1.99.1",
   "profile": "test, unoptimized, debug assertions on",
   "margin_percent": 1,
   "topologies": {
-    "clean": {"allocations": 7210217, "bytes": 545697058, "allocations_min": 7210217, "bytes_min": 545697058, "runs": 6, "wall_seconds": 2.333},
-    "upward": {"allocations": 7211742, "bytes": 556626124, "allocations_min": 7211742, "bytes_min": 556626124, "runs": 6, "wall_seconds": 2.488}
+    "clean": {"allocations": 7212218, "bytes": 546649910, "allocations_min": 7212218, "bytes_min": 546649910, "runs": 6, "wall_seconds": 2.298},
+    "upward": {"allocations": 7213744, "bytes": 557602262, "allocations_min": 7213744, "bytes_min": 557602262, "runs": 6, "wall_seconds": 2.459}
   }
 }
