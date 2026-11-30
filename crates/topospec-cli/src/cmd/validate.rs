@@ -7,8 +7,7 @@ use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
-use topospec_core::load::load_file;
-use topospec_core::resolve::resolve;
+use topospec_core::load::load_and_resolve_file;
 
 const USAGE: &str = "usage: topospec validate --spec <file> [--digest]";
 
@@ -47,7 +46,7 @@ pub fn run(args: &[String]) -> ExitCode {
         return usage("--spec is required");
     };
 
-    match load_file(Path::new(spec)).and_then(|topology| resolve(&topology)) {
+    match load_and_resolve_file(Path::new(spec)) {
         Ok(resolved) if digest => {
             let mut stdout = io::stdout().lock();
             let written =

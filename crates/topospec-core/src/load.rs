@@ -21,9 +21,17 @@ use crate::model::{
     EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
     SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
 };
+use crate::resolve::{Resolved, resolve};
 
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
+
+/// The most system files one ecosystem file names (design § 22 R12).
+pub const MAX_SYSTEM_FILES: usize = 1024;
+
+/// The most bytes read from all files together, the ecosystem file included (64 MiB, design
+/// § 22 R12).
+pub const MAX_TOTAL_BYTES: usize = 64 * 1024 * 1024;
 
 /// The one finding for an input over [`MAX_INPUT_BYTES`].
 fn too_large() -> Vec<Diagnostic> {
@@ -38,7 +46,7 @@ fn too_large() -> Vec<Diagnostic> {
 /// that are not UTF-8 are TS-YAML, and the rest is [`load_str`].
 pub fn load_bytes(bytes: &[u8]) -> Result<Topology, Vec<Diagnostic>> {
     let node = parse_bytes(bytes)?;
-    finish(&node, None)
+    finish(&node, None).map(|(topology, _)| topology)
 }
 
 /// Reads one declaration file's text into a topology in canonical order, or the diagnostics that
@@ -46,25 +54,76 @@ pub fn load_bytes(bytes: &[u8]) -> Result<Topology, Vec<Diagnostic>> {
 /// a `system_files` field is refused (TS-FILE); [`load_file`] reads those.
 pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
     let node = parse_str(text)?;
-    finish(&node, None)
+    finish(&node, None).map(|(topology, _)| topology)
 }
 
 /// Reads an ecosystem file from disk and every system file it names into one topology in
 /// canonical order, or the diagnostics that refuse them, sorted. A finding in a system file has
 /// the path `$.system_files[<name>]` in place of `$`.
 pub fn load_file(path: &Path) -> Result<Topology, Vec<Diagnostic>> {
-    let bytes = read_bounded(path).map_err(|error| vec![cannot_read("$", &error)])?;
+    load_file_with_origins(path).map(|(topology, _)| topology)
+}
+
+/// [`load_file`], then [`resolve`]: a resolver finding about anything a system file declares (a
+/// system, its bindings, capabilities and contracts) has the path `$.system_files[<name>]` in
+/// place of `$`, as a loader finding there has.
+pub fn load_and_resolve_file(path: &Path) -> Result<Resolved, Vec<Diagnostic>> {
+    let (topology, origins) = load_file_with_origins(path)?;
+    resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))
+}
+
+/// The system file each system came from, by system ID, as its path in findings
+/// (`$.system_files[<name>]`). Where one ID is declared in several files, the first file by name.
+#[derive(Debug, Default)]
+struct Origins {
+    systems: BTreeMap<String, String>,
+}
+
+impl Origins {
+    /// `diagnostics` with each path under `$.systems[<id>]` of a system from a system file
+    /// rewritten to start at that file, sorted again.
+    fn locate(&self, diagnostics: Vec<Diagnostic>) -> Vec<Diagnostic> {
+        const SYSTEMS: &str = "$.systems[";
+        let located = diagnostics.into_iter().map(|d| {
+            let Some(rest) = d.path.strip_prefix(SYSTEMS) else {
+                return d;
+            };
+            let origin = self
+                .systems
+                .iter()
+                .filter(|(id, _)| {
+                    rest.strip_prefix(id.as_str())
+                        .is_some_and(|after| after.starts_with(']'))
+                })
+                .max_by_key(|(id, _)| id.len());
+            match origin {
+                Some((_, at)) => {
+                    Diagnostic::new(d.code, format!("{at}{}", &d.path[1..]), d.message)
+                }
+                None => d,
+            }
+        });
+        canonical_order(located.collect())
+    }
+}
+
+fn load_file_with_origins(path: &Path) -> Result<(Topology, Origins), Vec<Diagnostic>> {
+    let bytes =
+        read_bounded(path, MAX_INPUT_BYTES).map_err(|error| vec![cannot_read("$", &error)])?;
     let node = parse_bytes(&bytes)?;
     let base = match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     };
-    finish(&node, Some(base))
+    finish(&node, Some((base, bytes.len())))
 }
 
-/// Reads the root document `node`, then the system files it names from `base` (none without a
-/// directory), and merges them.
-fn finish(node: &Node, base: Option<&Path>) -> Result<Topology, Vec<Diagnostic>> {
+/// Reads the root document `node`, then the system files it names from the directory `base`
+/// with the bytes already read (none without a directory), and merges them.
+fn finish(
+    node: &Node,
+    base: Option<(&Path, usize)>,
+) -> Result<(Topology, Origins), Vec<Diagnostic>> {
     let mut reader = Reader {
         from_disk: base.is_some(),
         ..Reader::default()
@@ -72,25 +131,32 @@ fn finish(node: &Node, base: Option<&Path>) -> Result<Topology, Vec<Diagnostic>>
     let root = reader.topology(node);
     let mut diagnostics = reader.diagnostics;
     let mut systems = Vec::new();
-    if let (Some(base), Some(root)) = (base, &root) {
-        read_system_files(base, &root.files, &mut systems, &mut diagnostics);
+    let mut origins = Origins::default();
+    if let (Some((base, read)), Some(root)) = (base, &root) {
+        let files = SystemFiles {
+            base,
+            read,
+            systems: &mut systems,
+            origins: &mut origins,
+            diagnostics: &mut diagnostics,
+        };
+        files.read(&root.files);
     }
     match root.and_then(|root| root.topology) {
         Some(mut topology) if diagnostics.is_empty() => {
             topology.systems.extend(systems);
             canonicalize(&mut topology);
-            Ok(topology)
+            Ok((topology, origins))
         }
         _ => Err(canonical_order(diagnostics)),
     }
 }
 
-/// The file's bytes, at most one byte past [`MAX_INPUT_BYTES`], so an oversized file is never
-/// read whole.
-fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
+/// The file's bytes, at most one byte past `limit`, so a file over it is never read whole.
+fn read_bounded(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     File::open(path)?
-        .take(MAX_INPUT_BYTES as u64 + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)?;
     Ok(bytes)
 }
@@ -111,74 +177,133 @@ fn path_defect(name: &str) -> Option<&'static str> {
         )
 }
 
-/// Reads each system file named in `files` (its path in findings, its name) from `base`: each
-/// name once, under `base` after symbolic links are followed, each within the size bound.
-fn read_system_files(
-    base: &Path,
-    files: &[(String, String)],
-    systems: &mut Vec<System>,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let mut named: BTreeMap<&str, (&str, usize)> = BTreeMap::new();
-    for (at, name) in files {
-        named.entry(name).or_insert((at, 0)).1 += 1;
-    }
-    let real_base = match base.canonicalize() {
-        Ok(real) => real,
-        Err(error) => {
-            diagnostics.push(cannot_read("$", &error));
+/// The system files of one ecosystem file in its directory `base`, `read` bytes already read.
+struct SystemFiles<'a> {
+    base: &'a Path,
+    read: usize,
+    systems: &'a mut Vec<System>,
+    origins: &'a mut Origins,
+    diagnostics: &'a mut Vec<Diagnostic>,
+}
+
+impl SystemFiles<'_> {
+    /// Reads each system file named in `files` (its path in findings, its name): at most
+    /// [`MAX_SYSTEM_FILES`], each name once, under `base` after symbolic links are followed, each
+    /// within [`MAX_INPUT_BYTES`] and all within [`MAX_TOTAL_BYTES`]. Every file is read before
+    /// any is parsed, so input over the bounds is never parsed.
+    fn read(mut self, files: &[(String, String)]) {
+        if files.len() > MAX_SYSTEM_FILES {
+            self.diagnostics.push(Diagnostic::new(
+                Code::InputSize,
+                "$.system_files",
+                format!(
+                    "{} system files are named; at most {MAX_SYSTEM_FILES} are read",
+                    files.len()
+                ),
+            ));
             return;
         }
-    };
-    for (name, (at, count)) in named {
-        if count > 1 {
-            diagnostics.push(Diagnostic::new(
-                Code::File,
-                at,
-                format!("the file is named {count} times"),
-            ));
+        let mut named: BTreeMap<&str, (&str, usize)> = BTreeMap::new();
+        for (at, name) in files {
+            named.entry(name).or_insert((at, 0)).1 += 1;
         }
-        if let Some(defect) = path_defect(name) {
-            diagnostics.push(Diagnostic::new(Code::File, at, defect));
-            continue;
-        }
-        let real = match base.join(name).canonicalize() {
+        let real_base = match self.base.canonicalize() {
             Ok(real) => real,
             Err(error) => {
-                diagnostics.push(cannot_read(at, &error));
-                continue;
+                self.diagnostics.push(cannot_read("$", &error));
+                return;
             }
         };
-        if !real.starts_with(&real_base) {
-            diagnostics.push(Diagnostic::new(
+        let mut contents: Vec<(&str, Vec<u8>)> = Vec::new();
+        for (name, (at, count)) in named {
+            if count > 1 {
+                self.diagnostics.push(Diagnostic::new(
+                    Code::File,
+                    at,
+                    format!("the file is named {count} times"),
+                ));
+            }
+            match self.bytes(&real_base, name, at) {
+                Some(Ok(bytes)) => contents.push((at, bytes)),
+                Some(Err(())) => return,
+                None => {}
+            }
+        }
+        for (at, bytes) in contents {
+            let node = match parse_bytes(&bytes) {
+                Ok(node) => node,
+                Err(found) => {
+                    self.diagnostics.extend(rebase(found, at));
+                    continue;
+                }
+            };
+            let mut reader = Reader::default();
+            let part = reader.system_file(&node);
+            self.diagnostics.extend(rebase(reader.diagnostics, at));
+            for system in part.into_iter().flatten() {
+                self.origins
+                    .systems
+                    .entry(system.id.clone())
+                    .or_insert_with(|| at.to_string());
+                self.systems.push(system);
+            }
+        }
+    }
+
+    /// The bytes of the system file `name` (at `at` in findings): `None` with a finding where it
+    /// is not read, `Some(Err(()))` with a finding where the files read so far are over
+    /// [`MAX_TOTAL_BYTES`], and no further file is read.
+    fn bytes(&mut self, real_base: &Path, name: &str, at: &str) -> Option<Result<Vec<u8>, ()>> {
+        if let Some(defect) = path_defect(name) {
+            self.diagnostics
+                .push(Diagnostic::new(Code::File, at, defect));
+            return None;
+        }
+        let real = match self.base.join(name).canonicalize() {
+            Ok(real) => real,
+            Err(error) => {
+                self.diagnostics.push(cannot_read(at, &error));
+                return None;
+            }
+        };
+        if !real.starts_with(real_base) {
+            self.diagnostics.push(Diagnostic::new(
                 Code::File,
                 at,
                 "the file leaves the ecosystem file's directory through a symbolic link",
             ));
-            continue;
+            return None;
         }
         if !real.is_file() {
-            diagnostics.push(Diagnostic::new(
+            self.diagnostics.push(Diagnostic::new(
                 Code::File,
                 at,
                 "the file is not a regular file",
             ));
-            continue;
+            return None;
         }
-        let read = read_bounded(&real)
-            .map_err(|error| vec![cannot_read("$", &error)])
-            .and_then(|bytes| parse_bytes(&bytes));
-        let node = match read {
-            Ok(node) => node,
-            Err(found) => {
-                diagnostics.extend(rebase(found, at));
-                continue;
+        let left = MAX_TOTAL_BYTES.saturating_sub(self.read);
+        let bytes = match read_bounded(&real, MAX_INPUT_BYTES.min(left)) {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.diagnostics.push(cannot_read(at, &error));
+                return None;
             }
         };
-        let mut reader = Reader::default();
-        let part = reader.system_file(&node);
-        diagnostics.extend(rebase(reader.diagnostics, at));
-        systems.extend(part.into_iter().flatten());
+        if bytes.len() > MAX_INPUT_BYTES {
+            self.diagnostics.extend(rebase(too_large(), at));
+            return None;
+        }
+        self.read += bytes.len();
+        if self.read > MAX_TOTAL_BYTES {
+            self.diagnostics.push(Diagnostic::new(
+                Code::InputSize,
+                at,
+                format!("the files read are over {MAX_TOTAL_BYTES} bytes (64 MiB) together"),
+            ));
+            return Some(Err(()));
+        }
+        Some(Ok(bytes))
     }
 }
 

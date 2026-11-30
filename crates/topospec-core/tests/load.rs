@@ -5,7 +5,10 @@
 use std::path::{Path, PathBuf};
 
 use proptest::prelude::*;
-use topospec_core::load::{MAX_INPUT_BYTES, load_bytes, load_file, load_str};
+use topospec_core::load::{
+    MAX_INPUT_BYTES, MAX_SYSTEM_FILES, MAX_TOTAL_BYTES, load_and_resolve_file, load_bytes,
+    load_file, load_str,
+};
 use topospec_core::model::{Code, Diagnostic, RelationshipStatus, Topology};
 use topospec_core::resolve::resolve;
 
@@ -880,15 +883,86 @@ fn an_id_declared_in_two_files_is_ts001() {
             ("two.yaml", &ALPHA.replace("kind: library", "kind: tool")),
         ],
     );
-    let topology = loaded(&root.join("ecosystem.yaml"));
-    let lines: Vec<String> = resolve(&topology)
-        .expect_err("refused")
-        .iter()
-        .map(Diagnostic::to_string)
-        .collect();
+    assert_eq!(
+        resolve_refused(&root.join("ecosystem.yaml")),
+        ["TS001 $.system_files[one.yaml].systems[demo:alpha]: ID `demo:alpha` is declared 2 times"]
+    );
+}
+
+/// The rendered findings of loading and resolving `path`, which must be refused.
+fn resolve_refused(path: &Path) -> Vec<String> {
+    match load_and_resolve_file(path) {
+        Ok(resolved) => panic!("accepted: {:?}", resolved.topology),
+        Err(diagnostics) => diagnostics.iter().map(Diagnostic::to_string).collect(),
+    }
+}
+
+/// A resolver finding about anything a system file declares (the system, its bindings,
+/// capabilities and contracts) names that file; a finding about the ecosystem file's own
+/// declarations keeps `$`.
+#[test]
+fn a_resolver_finding_in_a_system_file_names_the_file() {
+    let bad = ALPHA.replace(
+        "    purpose: Read the nouns\n",
+        "    purpose: Read the nouns\n    bindings:\n      - {id: demo:alpha/x#1, kind: package, locator: x}\n      - {id: demo:beta, kind: package, locator: y}\n",
+    );
+    let root = tree(
+        "resolver-origin",
+        &[
+            (
+                "ecosystem.yaml",
+                &format!(
+                    "{}  - id: demo:gamma\n    kind: tool\n    domain: bad domain\n    lifecycle: experimental\n    owner: demo:maintainers\n    purpose: Own\n",
+                    ecosystem(&["systems/alpha.yaml", "systems/beta.yaml"], "systems:\n")
+                ),
+            ),
+            ("systems/alpha.yaml", &bad),
+            ("systems/beta.yaml", BETA),
+        ],
+    );
+    let lines = resolve_refused(&root.join("ecosystem.yaml"));
     assert_eq!(
         lines,
-        ["TS001 $.systems[demo:alpha]: ID `demo:alpha` is declared 2 times"]
+        [
+            "TS-ID-CHARS $.system_files[systems/alpha.yaml].systems[demo:alpha].bindings[demo:alpha/x#1].id: ID `demo:alpha/x#1` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`",
+            "TS-ID-CHARS $.systems[demo:gamma].domain: ID `bad domain` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`",
+            "TS001 $.system_files[systems/alpha.yaml].systems[demo:alpha].bindings[demo:beta]: ID `demo:beta` is declared 2 times",
+        ]
+    );
+}
+
+/// Design § 22 R12 (6): at most 1,024 system files. Over that none is read.
+#[test]
+fn more_than_1024_system_files_is_ts_input_size() {
+    assert_eq!(MAX_SYSTEM_FILES, 1024);
+    let names: Vec<String> = (0..=MAX_SYSTEM_FILES)
+        .map(|n| format!("s{n}.yaml"))
+        .collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let root = tree("too-many", &[("ecosystem.yaml", &ecosystem(&names, ""))]);
+    assert_eq!(
+        refused_file(&root.join("ecosystem.yaml")),
+        ["TS-INPUT-SIZE $.system_files: 1025 system files are named; at most 1024 are read"]
+    );
+}
+
+/// Design § 22 R12 (6): the files read are at most 64 MiB together, the ecosystem file included.
+/// The file that crosses the bound is named, it is read at most one byte past the bound, and no
+/// file is parsed.
+#[test]
+fn more_than_64_mib_summed_is_ts_input_size() {
+    assert_eq!(MAX_TOTAL_BYTES, 64 * 1024 * 1024);
+    let fifteen = format!("{ALPHA}#{}", "x".repeat(15 * 1024 * 1024));
+    let names = ["a.yaml", "b.yaml", "c.yaml", "d.yaml", "e.yaml"];
+    let eco = ecosystem(&names, "");
+    let mut files = vec![("ecosystem.yaml", eco.as_str())];
+    files.extend(names.iter().map(|n| (*n, fifteen.as_str())));
+    let root = tree("too-large-summed", &files);
+    assert_eq!(
+        refused_file(&root.join("ecosystem.yaml")),
+        [format!(
+            "TS-INPUT-SIZE $.system_files[e.yaml]: the files read are over {MAX_TOTAL_BYTES} bytes (64 MiB) together"
+        )]
     );
 }
 
@@ -940,7 +1014,27 @@ fn the_b10x_fixture_loads_and_resolves() {
             system.id
         );
     }
-    assert!(!topology.relationships.is_empty());
+    let edges: Vec<(&str, &str, &str)> = topology
+        .relationships
+        .iter()
+        .map(|r| {
+            (
+                r.source.id.as_str(),
+                r.edge_type.as_str(),
+                r.target.id.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        edges,
+        [
+            ("b10x:cloudspec", "build_depends_on", "b10x:ess"),
+            ("b10x:cortex", "generated_from", "b10x:ess"),
+            ("b10x:substrate", "generated_from", "b10x:ess"),
+            ("b10x:weft", "build_depends_on", "b10x:substrate"),
+            ("b10x:weft", "generated_from", "b10x:ess"),
+        ]
+    );
     for r in &topology.relationships {
         assert_eq!(r.status, Some(RelationshipStatus::Proposed), "{}", r.id);
         assert!(r.justification.is_some(), "{}", r.id);

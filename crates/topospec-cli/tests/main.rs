@@ -15,3 +15,4 @@ mod policy;
 mod prose_paths;
 mod resolve;
 mod subcommands;
+mod system_files_adversary;
