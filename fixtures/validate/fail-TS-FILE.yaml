@@ -1,0 +1,6 @@
+# A system file named by a path that leaves the ecosystem file's directory.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+system_files:
+  - ../b10x/systems/ess.yaml

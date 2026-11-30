@@ -1,8 +1,10 @@
 # The declaration format `topospec/0.1`
 
-`topospec validate --spec <file>` reads one YAML file in this format. The design is
-[`design/topospec-v0.1.md`](design/topospec-v0.1.md) § 6 to § 8; the typed model is the ESS system
-in [`../spec/`](../spec/). Fixtures: [`../fixtures/validate/`](../fixtures/validate/).
+`topospec validate --spec <file>` reads one YAML file in this format, the ecosystem file, and the
+system files it names. The design is [`design/topospec-v0.1.md`](design/topospec-v0.1.md) § 6 to
+§ 8; the typed model is the ESS system in [`../spec/`](../spec/). Fixtures:
+[`../fixtures/validate/`](../fixtures/validate/) and the b10x instance
+[`../fixtures/b10x/`](../fixtures/b10x/).
 
 ## Shape
 
@@ -12,7 +14,9 @@ ecosystem:                           # required
   id: demo                           # required
   name: Demo                         # optional
   purpose: An example                # optional
-systems:                             # required, a list (may be empty)
+system_files:                        # optional, a list; see "System files"
+  - systems/gamma.yaml
+systems:                             # a list (may be empty); required without system_files
   - id: demo:alpha                   # required
     name: Alpha                      # optional
     kind: library                    # required, closed set (§ 6.3)
@@ -34,6 +38,8 @@ relationships:                       # optional
     type: build_depends_on           # closed set, the 14 edge types of § 7
     source: {kind: system, id: demo:beta}
     target: {kind: system, id: demo:alpha}
+    status: proposed                 # optional, closed set: proposed, accepted (§ 8)
+    justification: beta/Cargo.toml line 9 names alpha   # optional
 ```
 
 - The file is UTF-8, at most 16 MiB (16,777,216 bytes); a byte order mark at its start is
@@ -56,6 +62,44 @@ relationships:                       # optional
   not resolved.
 - `owner` and `domain` are references to things this version does not declare; they are not
   resolved.
+- A relationship's `status` says whether the edge is intended yet: a `proposed` edge does not
+  authorize a dependency in strict mode until it is `accepted` (design § 8). Its `justification`
+  is text, such as the manifest line that motivates the edge. Both are optional and stay absent
+  when absent (design § 22 R12; `Relationship` and `RelationshipStatus` in `spec/`).
+- A Cargo package binding has the ID `<system>/package/<package name>` and, as its locator, the
+  URL of its `Cargo.toml` at a pinned commit:
+  `https://github.com/<owner>/<repository>/blob/<commit>/<path>/Cargo.toml` (design § 22 R12).
+  `topospec validate` does not check that the locator exists.
+
+## System files
+
+Design § 22 R12. `system_files` belongs to the authored document, not to the ESS model in
+`spec/`. An ecosystem file may name system files in `system_files`. A system file holds `schema` (the same
+value) and `systems`, nothing else:
+
+```yaml
+schema: topospec/0.1
+systems:
+  - id: demo:gamma
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+```
+
+- A name is a relative path of plain names, separated by `/`, under the ecosystem file's
+  directory. An absolute path, a `..` or `.` part and an empty part are refused (`TS-FILE`), and so
+  is a name that reaches a file outside that directory through a symbolic link, a name that is not
+  a regular file (a directory, a pipe, a device), a file that cannot be read, and a name given
+  twice. Text that is not read from a file (no directory) names no system
+  files.
+- Each file is bounded on its own: at most 16 MiB, UTF-8, no tag, no key given twice. A file over
+  the bound is not parsed.
+- The systems of every file join the systems of the ecosystem file. IDs are unique across all of
+  them (`TS001`).
+- A finding in a system file has the path `$.system_files[<name>]` in place of `$`, for example
+  `TS-SCHEMA $.system_files[systems/gamma.yaml].systems[demo:gamma].colour: unknown field`.
 
 ## Canonical form and digest
 
@@ -63,7 +107,9 @@ The file is read into the typed model, then every list is sorted by its ID (alia
 target), absent lists become empty lists and absent optional fields stay absent. The canonical form
 is that model as JSON with object keys in byte order and no whitespace. `--digest` prints
 `sha256:<hex>` of it on stdout; two files that differ only in the order of their lists and keys
-have one digest.
+have one digest. With system files the canonical form is that of the merged topology: it covers
+the content of every file read, and neither the order of `system_files` nor which file declares a
+system changes it. A topology split over files and the same topology in one file have one digest.
 
 ## Diagnostics
 
@@ -76,7 +122,8 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 
 | code | finding |
 |---|---|
-| `TS-INPUT-SIZE` | the file is over 16 MiB; it is not parsed (design § 22 R11) |
+| `TS-INPUT-SIZE` | a file is over 16 MiB; it is not parsed (design § 22 R11) |
+| `TS-FILE` | a file cannot be read, or a system file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice; or text that is not a file names system files |
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |
@@ -89,4 +136,5 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 Each code has its `fixtures/validate/fail-<code>.yaml`, except `TS-INPUT-SIZE`: a 16 MiB file is
 not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-YAML` or
 `TS-DUPLICATE-KEY` findings is read no further. An unknown `schema` is the
-only finding reported for its file. `TS-SCHEMA` findings stop the run before the resolver.
+only finding reported for its file. `TS-SCHEMA` findings stop the run before the resolver. The
+findings of every file read come out together, sorted.

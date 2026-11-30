@@ -160,6 +160,15 @@ closed_enum! {
 }
 
 closed_enum! {
+    /// Whether a declared relationship is intended yet (§ 8): a proposed edge does not authorize
+    /// a dependency in strict mode until it is accepted.
+    RelationshipStatus {
+        Proposed => "proposed",
+        Accepted => "accepted",
+    }
+}
+
+closed_enum! {
     /// The stable code of a diagnostic. Each code has a `fixtures/validate/fail-<code>.yaml`.
     Code {
         DuplicateKey => "TS-DUPLICATE-KEY",
@@ -171,10 +180,12 @@ closed_enum! {
         AliasCycle => "TS-ALIAS-CYCLE",
         IdChars => "TS-ID-CHARS",
         InputSize => "TS-INPUT-SIZE",
+        File => "TS-FILE",
     }
 }
 
-/// A topology read from one declaration file, in canonical order: every list sorted by its key.
+/// A topology read from one declaration file and the system files it names, in canonical order:
+/// every list sorted by its key. Which file declared what is not part of it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Topology {
     pub schema: String,
@@ -243,7 +254,8 @@ pub struct Alias {
     pub target: String,
 }
 
-/// A typed directed edge (§ 7).
+/// A typed directed edge (§ 7), with its status and the justification that motivates it (§ 7,
+/// § 8).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Relationship {
     pub id: String,
@@ -251,6 +263,10 @@ pub struct Relationship {
     pub edge_type: EdgeType,
     pub source: EndpointRef,
     pub target: EndpointRef,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub status: Option<RelationshipStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub justification: Option<String>,
 }
 
 /// An endpoint of a relationship: its kind and its ID (§ 22 R10).
