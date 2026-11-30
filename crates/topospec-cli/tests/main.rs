@@ -11,6 +11,7 @@ mod graph;
 mod graph_adversary;
 mod layout;
 mod lifecycle;
+mod lifecycle_adversary;
 mod load;
 mod load_adversary;
 mod model;

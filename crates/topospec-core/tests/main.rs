@@ -5,6 +5,7 @@ mod audit_lane;
 mod change;
 mod conform;
 mod conform_adversary;
+mod declared_lifecycle_adversary;
 mod graph;
 mod graph_adversary;
 mod kpis;
