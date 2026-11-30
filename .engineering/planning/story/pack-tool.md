@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:pack-tool
 kind: story
-status: proposed
+status: active
 title: 'Pack: the manifest''s tool section and a render that draws a finding'
 relations:
 - decomposes: epic:metaspec-pack
@@ -18,9 +18,10 @@ scope:
   path: docs/pack-check.json
 - confidence: cited
   path: fixtures/pack
-revision: 9
+revision: 10
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:33:44Z", actor: "human:operator", revision: 3}
+- {from: "proposed", to: "active", at: "2026-11-30T07:14:11Z", actor: "human:operator", revision: 10, decided_on: {"recorded":{"review_outcome":5}}}
 ---
 ## Epic
 

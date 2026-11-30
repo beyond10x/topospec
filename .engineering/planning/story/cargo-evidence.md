@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:cargo-evidence
 kind: story
-status: active
+status: implemented
 title: 'M3: Cargo adapter writes pinned build-dependency observations for the slice systems'
 relations:
 - decomposes: epic:m3-observed-topology
@@ -18,10 +18,11 @@ scope:
   path: fixtures/adapters/cargo
 - confidence: cited
   path: fixtures/b10x/observations/cargo.json
-revision: 8
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":2}}}
 - {from: "proposed", to: "active", at: "2026-11-30T06:10:35Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"review_outcome":3}}}
+- {from: "active", to: "implemented", at: "2026-11-30T07:13:27Z", actor: "human:operator", revision: 9, decided_on: {"recorded":{"test_result":1,"review_outcome":4}}}
 ---
 ## Epic
 

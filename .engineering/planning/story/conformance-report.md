@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:conformance-report
 kind: story
-status: active
+status: implemented
 title: 'M4: topospec check compares intent and observations and prints a verdict with fingerprinted findings'
 relations:
 - decomposes: epic:m4-boundary-governance
@@ -23,10 +23,11 @@ scope:
   path: fixtures/conform
 - confidence: cited
   path: kpis/catalogue.yaml
-revision: 12
+revision: 13
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4}
 - {from: "proposed", to: "active", at: "2026-11-30T06:37:55Z", actor: "human:operator", revision: 12, decided_on: {"recorded":{"review_outcome":13}}}
+- {from: "active", to: "implemented", at: "2026-11-30T07:16:08Z", actor: "human:operator", revision: 13, decided_on: {"recorded":{"test_result":1,"review_outcome":14}}}
 ---
 ## Epic
 
