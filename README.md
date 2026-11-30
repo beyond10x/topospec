@@ -21,9 +21,24 @@ node in the graph.
 
 The first ecosystem described with it is beyond10x itself, starting with its public repositories.
 
-**Status:** under construction. The Rust workspace and its checks exist; `topospec validate` checks one declaration file
-([`docs/format.md`](docs/format.md)); the other subcommands do nothing yet. Read
-[`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md).
+**Status:** the format `topospec/0.1` and its command line, documented at
+[beyond10x.github.io/topospec](https://beyond10x.github.io/topospec/). The subcommands:
+- `topospec validate` loads and resolves a declaration file and the files it names
+  ([`docs/format.md`](docs/format.md)), then runs the build-cycle check, the topology's policies
+  ([`docs/policy.md`](docs/policy.md)) and the lifecycle checks.
+- `topospec check` checks a declaration as `validate` does and compares it with observations; the
+  verdict is PASS, FAIL or UNKNOWN ([`docs/conformance.md`](docs/conformance.md)).
+- `topospec graph` prints the build view as Mermaid or the `topospec-graph/1` projection of the
+  whole topology ([`docs/graph.md`](docs/graph.md), [`docs/projection.md`](docs/projection.md)).
+- `topospec change validate` applies a change file to a topology in memory and checks the result
+  ([`docs/change.md`](docs/change.md)).
+- `topospec discover` observes the repositories of a topology on GitHub (`--adapter github`) or
+  reads their Cargo manifests (`--adapter cargo`), live or from a recording
+  ([`docs/observations.md`](docs/observations.md), [`docs/cargo-evidence.md`](docs/cargo-evidence.md)).
+- `topospec approval digest` prints the revision an approval of an exception or of a change must
+  name ([`docs/policy.md`](docs/policy.md)).
+
+The design is [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md).
 
 [MetaSpec](https://github.com/beyond10x/metaspec) reads topospec as a specification pack; how to
 build it and render topospec's docs site is in [`docs/metaspec-pack.md`](docs/metaspec-pack.md).
