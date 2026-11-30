@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:load-speed
 kind: story
-status: active
+status: implemented
 title: 'M2: validate of 1,000 systems and 20,000 relationships within 5 s'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -18,10 +18,11 @@ scope:
   path: crates/topospec-core/tests/load_speed.rs
 - confidence: cited
   path: crates/topospec-core/tests/main.rs
-revision: 10
+revision: 11
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:29:12Z", actor: "human:operator", revision: 8}
 - {from: "proposed", to: "active", at: "2026-11-30T08:29:12Z", actor: "human:operator", revision: 9}
+- {from: "active", to: "implemented", at: "2026-11-30T09:31:39Z", actor: "human:operator", revision: 11, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 
