@@ -678,7 +678,7 @@ fn the_fields_the_design_review_found_missing_have_their_types() {
             "policy.Policy",
             &[
                 ("mode", "topospec.shared.PolicyMode"),
-                ("explanation", "Optional<string>"),
+                ("explanation", "string"),
             ],
         ),
         (
@@ -690,7 +690,11 @@ fn the_fields_the_design_review_found_missing_have_their_types() {
         ),
         (
             "ecosystem.Ecosystem",
-            &[("aliases", "List<topospec.system.Alias>")],
+            &[
+                ("aliases", "List<topospec.system.Alias>"),
+                ("name", "Optional<string>"),
+                ("purpose", "Optional<string>"),
+            ],
         ),
     ];
     for (noun, fields) in expected {
@@ -819,6 +823,147 @@ fn introduce_system_refuses_an_id_a_system_holds() {
         refusal["error"], "topospec.system.SystemIdTaken",
         "{refusal}"
     );
+}
+
+/// The fields of the System entity, its identity left out.
+fn system_fields() -> BTreeSet<String> {
+    let mut fields = field_names("topospec.system.System");
+    fields.remove("system_id");
+    fields
+}
+
+/// The names of a list of `{name, ...}` objects of the IR.
+fn names(value: &Value) -> BTreeSet<String> {
+    value
+        .as_array()
+        .expect("an array")
+        .iter()
+        .map(|v| v["name"].as_str().expect("a name").to_string())
+        .collect()
+}
+
+/// The targets a command outcome's `sets:` writes.
+fn set_targets(outcome: &Value) -> BTreeSet<String> {
+    outcome["sets"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|s| s["target"].as_str().expect("a target").to_string())
+        .collect()
+}
+
+/// The outcome `name` of `command`.
+fn outcome(command: &Value, name: &str) -> Value {
+    command["commands"]["outcomes"]
+        .as_array()
+        .expect("outcomes")
+        .iter()
+        .find(|o| o["name"] == name)
+        .cloned()
+        .unwrap_or_else(|| panic!("no outcome {name}: {command}"))
+}
+
+/// Design § 22 R14 (15): a system's authored attributes are reachable. IntroduceSystem takes
+/// and sets every field of a system, so no field is left without a value it was given.
+#[test]
+fn introduce_system_sets_every_field_of_a_system() {
+    let fields = system_fields();
+    let ir = inspect("topospec.system.IntroduceSystem");
+    let mut input = names(&ir["commands"]["input"]);
+    assert!(input.remove("system_id"), "{input:?}");
+    assert_eq!(
+        input, fields,
+        "IntroduceSystem takes every field of a system"
+    );
+    assert_eq!(
+        set_targets(&outcome(&ir, "introduced")),
+        fields,
+        "IntroduceSystem sets every field of a system"
+    );
+}
+
+/// The fields ReviseSystem changes (R14 (16)): the mutable ones. Kind, purpose, owner, domain
+/// and layer change through the operations of § 11.2 (Delegate, Relocate and the like), and the
+/// ID never.
+const MUTABLE: [&str; 7] = [
+    "name",
+    "owns",
+    "excludes",
+    "roles",
+    "domains",
+    "criticality",
+    "brand",
+];
+
+/// Design § 22 R14 (16): ReviseSystem changes the mutable fields of a system in every state but
+/// retired, never its ID; a retired system is refused unchanged.
+#[test]
+fn revise_system_changes_the_mutable_fields_in_every_state_but_retired() {
+    let ir = inspect("topospec.system.ReviseSystem");
+    let mut input = names(&ir["commands"]["input"]);
+    assert!(input.remove("system_id"), "{input:?}");
+    let mutable: BTreeSet<String> = MUTABLE.iter().map(|f| f.to_string()).collect();
+    assert_eq!(input, mutable, "ReviseSystem takes the mutable fields");
+    assert!(
+        mutable.is_subset(&system_fields()),
+        "each mutable field is a field of a system"
+    );
+    let revised = outcome(&ir, "revised");
+    assert_eq!(revised["subject"]["effect"], "updates", "{revised}");
+    assert_eq!(
+        revised["subject"]["entity"], "topospec.system.System",
+        "{revised}"
+    );
+    assert_eq!(
+        set_targets(&revised),
+        mutable,
+        "ReviseSystem sets exactly the mutable fields"
+    );
+    let refused = outcome(&ir, "retired");
+    assert_eq!(
+        refused["error"], "topospec.system.SystemStateConflict",
+        "{refused}"
+    );
+    assert!(
+        refused.to_string().contains("Retired"),
+        "the refusal is guarded by the Retired state: {refused}"
+    );
+    assert!(
+        !revised.to_string().contains("Retired"),
+        "the revision is not taken in the Retired state: {revised}"
+    );
+}
+
+/// Design § 22 R14 (15): the conformance suite observes every field of a system that a command
+/// sets, so `SystemById` publishes the identity, the state and every field.
+#[test]
+fn system_by_id_publishes_every_field_of_a_system() {
+    let ir = inspect("topospec.system.SystemById");
+    let mut published = names(&ir["views"]["fields"]);
+    assert!(published.remove("system_id"), "{published:?}");
+    assert!(published.remove("state"), "{published:?}");
+    assert_eq!(published, system_fields());
+}
+
+/// Design § 22 R14 (20): every authored scenario under `spec/scenarios/` is listed in
+/// `spec/ess-inputs.yaml`, and every listed one exists.
+#[test]
+fn every_authored_scenario_is_listed_in_the_ess_inputs() {
+    let mut on_disk: Vec<String> = std::fs::read_dir(spec_dir().join("scenarios"))
+        .expect("spec/scenarios/ exists")
+        .map(|e| {
+            format!(
+                "scenarios/{}",
+                e.expect("an entry").file_name().to_string_lossy()
+            )
+        })
+        .collect();
+    on_disk.sort();
+    let inputs = yaml(&spec_dir().join("ess-inputs.yaml"));
+    let mut listed = texts(&inputs["scenarios"], "scenarios");
+    listed.sort();
+    assert!(!on_disk.is_empty(), "spec/scenarios/ holds a scenario");
+    assert_eq!(listed, on_disk);
 }
 
 /// The characters of design § 22 R11, `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`.
@@ -1007,7 +1152,12 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
         required.push(format!("topospec.system.{command}/outcome/wrong-state"));
     }
     required.push("topospec.system.IntroduceSystem/outcome/identity-taken".to_string());
+    required.push("topospec.system.ReviseSystem/outcome/revised".to_string());
+    required.push("topospec.system.ReviseSystem/outcome/retired".to_string());
     required.push("topospec.system/authored/a-retired-system-id-is-not-reintroduced".to_string());
+    required.push(
+        "topospec.system/authored/a-system-is-revised-in-every-state-but-retired".to_string(),
+    );
     let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
     assert!(
         missing.is_empty(),
@@ -1016,7 +1166,7 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
 }
 
 /// Design § 22 R14 holds one item for each item of the story's scope (story
-/// `spec-review-fixes`), numbered (1) to (13).
+/// `spec-review-fixes`), numbered (1) to (13), and one for each decision of its fixes, (14) to (20).
 #[test]
 fn the_decision_record_holds_r14_with_one_item_per_scope_item() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/design/topospec-v0.1.md");
@@ -1025,7 +1175,7 @@ fn the_decision_record_holds_r14_with_one_item_per_scope_item() {
         .lines()
         .find(|line| line.starts_with("| R14 |"))
         .expect("§ 22 has a row R14");
-    for n in 1..=13 {
+    for n in 1..=20 {
         assert!(row.contains(&format!("({n})")), "R14 has no item ({n})");
     }
     assert!(row.contains("`spec-review-fixes`"), "R14 names its story");

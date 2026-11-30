@@ -1,0 +1,18 @@
+# A declared system whose ID does not carry the qualifier of its ecosystem: `demo` declares
+# `other:gamma`, which would be a system of the ecosystem `other` (design § 22 R14).
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+  - id: other:gamma
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns

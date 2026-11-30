@@ -8,6 +8,8 @@ naming:
   display: Policy
 
 types:
+  # A union, not two Optional fields with relations: a relation from this block (layer 1) to
+  # System or Relationship would reference a higher layer (§ 22 R13 (5), R14 (17)).
   - name: topospec.policy.ExceptionScope
     kind: union
     tag: kind
@@ -44,8 +46,10 @@ entities:
         type: topospec.shared.PolicyMode
         summary: Report or enforce (`mode:` in § 9.1).
       - name: explanation
-        type: Optional<String>
-        summary: The explanation template a finding of the policy is written with (§ 9.1).
+        type: String
+        summary: >-
+          The explanation template, the reviewed reason of the policy (§ 9.1); required, as the
+          loader reads it (§ 22 R15).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
     # One placeholder state (§ 22 R10, R14).
     lifecycle:

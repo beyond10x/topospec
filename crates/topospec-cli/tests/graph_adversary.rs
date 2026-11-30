@@ -52,8 +52,8 @@ fn ids_with_every_allowed_punctuation_render_as_quoted_labels() {
     let spec = format!(
         "{HEAD}systems:\n{}{}relationships:\n{}",
         system("demo:a.b_c/d-e"),
-        system("end"),
-        edge("demo:x", "end", "demo:a.b_c/d-e")
+        system("demo:end"),
+        edge("demo:x", "demo:end", "demo:a.b_c/d-e")
     );
     let root = tree("punctuation", &[("ecosystem.yaml", &spec)]);
     let path = root.join("ecosystem.yaml");
@@ -69,7 +69,7 @@ fn ids_with_every_allowed_punctuation_render_as_quoted_labels() {
     assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
     assert_eq!(
         text(&output.stdout),
-        "flowchart LR\n    n0[\"demo:a.b_c/d-e\"]\n    n1[\"end\"]\n    n1 --> n0\n"
+        "flowchart LR\n    n0[\"demo:a.b_c/d-e\"]\n    n1[\"demo:end\"]\n    n1 --> n0\n"
     );
 }
 
