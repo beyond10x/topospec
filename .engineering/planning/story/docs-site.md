@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:docs-site
 kind: story
-status: active
+status: implemented
 title: 'Docs: a public documentation site built and checked on every pull request'
 relations:
 - serves: vision:topospec
@@ -16,10 +16,11 @@ scope:
   path: crates/topospec-cli/tests
 - confidence: cited
   path: website
-revision: 16
+revision: 17
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T09:28:41Z", actor: "human:operator", revision: 15}
 - {from: "proposed", to: "active", at: "2026-11-30T09:28:42Z", actor: "human:operator", revision: 16}
+- {from: "active", to: "implemented", at: "2026-11-30T10:26:14Z", actor: "human:operator", revision: 17, decided_on: {"recorded":{"test_result":1,"review_outcome":1}}}
 ---
 ## Outcome
 
