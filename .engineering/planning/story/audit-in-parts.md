@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:audit-in-parts
 kind: story
-status: proposed
+status: active
 title: The mutation audit runs in groups, each within 60 s
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -23,9 +23,10 @@ scope:
   path: crates/topospec-core/tests/mutation_audit_adversary.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T11:33:55Z", actor: "human:operator", revision: 6}
+- {from: "proposed", to: "active", at: "2026-11-30T11:41:11Z", actor: "human:operator", revision: 7}
 ---
 ## Outcome
 
