@@ -49,30 +49,13 @@ tasks:
   spec-diff:
     desc: >-
       A breaking or unknown change of spec/ against its baseline fails until spec/acknowledgements.yaml
-      acknowledges it with a reason (ci/spec-diff.sh, design § 22 R20). Baseline: the newest tag
-      reachable from HEAD; before the first release, the merge base of HEAD with the target branch,
-      origin/$GITHUB_BASE_REF on a pull request in CI, else $SPEC_DIFF_TARGET or origin/main. Its
-      spec/ is written into target/spec-baseline/; a baseline without spec/ passes.
+      acknowledges it with a reason (ci/spec-diff.sh, design § 22 R20). ci/spec-diff-baseline.sh
+      chooses the baseline: the newest release tag (digits <major>.<minor>.<patch>) reachable from
+      HEAD; before the first release, the merge base of HEAD with origin/$GITHUB_BASE_REF on a pull
+      request in CI, else with $SPEC_DIFF_TARGET, else with origin/main. Its spec/ is written into
+      target/spec-baseline/; a baseline without spec/ passes.
     cmds:
-      - silent: true
-        cmd: |
-          if base=$(git describe --tags --abbrev=0 HEAD 2>/dev/null); then
-            echo "spec-diff: baseline: the newest release tag $base"
-          else
-            target=${SPEC_DIFF_TARGET:-}
-            if [ -z "$target" ] && [ -n "${GITHUB_BASE_REF:-}" ]; then target="origin/$GITHUB_BASE_REF"; fi
-            if [ -z "$target" ]; then target=origin/main; fi
-            base=$(git merge-base HEAD "$target") || { echo "spec-diff: no merge base of HEAD with $target; fetch it"; exit 1; }
-            echo "spec-diff: no release tag; baseline: $base, the merge base of HEAD with $target"
-          fi
-          rm -rf target/spec-baseline
-          if ! git cat-file -e "$base:spec" 2>/dev/null; then
-            echo "spec-diff: the baseline $base has no spec/; nothing to compare"
-            exit 0
-          fi
-          mkdir -p target/spec-baseline
-          git archive --format=tar "$base:spec" | tar -x -C target/spec-baseline
-          sh ci/spec-diff.sh target/spec-baseline spec spec/acknowledgements.yaml
+      - sh ci/spec-diff-baseline.sh
 
 
   files:
