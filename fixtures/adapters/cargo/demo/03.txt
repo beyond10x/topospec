@@ -1,0 +1,24 @@
+[package]
+name = "app-core"
+
+[features]
+extra = ["dep:opt"]
+
+[dependencies]
+lib-core = { git = "https://github.com/example-org/lib", rev = "4444444444444444444444444444444444444444" }
+other = { git = "https://github.com/example-org/unknown" }
+pair = { git = "https://github.com/Example-Org/pair.git" }
+serde.workspace = true
+shared = { workspace = true }
+opt = { path = "../app-opt", package = "app-opt", optional = true }
+gen = { path = "../../target/generated/gen" }
+outside = { path = "../../../elsewhere" }
+
+[dev-dependencies]
+lib-test = { git = "https://github.com/example-org/lib.git", branch = "main" }
+
+[build-dependencies]
+cc = "1"
+
+[target.'cfg(unix)'.dependencies]
+lib-sys = { git = "https://github.com/example-org/lib", rev = "4444444444444444444444444444444444444444" }

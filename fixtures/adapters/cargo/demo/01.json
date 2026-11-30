@@ -1,0 +1,10 @@
+{
+  "tree": [
+    {"path": "Cargo.toml", "type": "blob"},
+    {"path": "crates/app-core/Cargo.toml", "type": "blob"},
+    {"path": "crates/app-opt/Cargo.toml", "type": "blob"},
+    {"path": "crates/skip/Cargo.toml", "type": "blob"},
+    {"path": "tests/fixture/Cargo.toml", "type": "blob"}
+  ],
+  "truncated": false
+}

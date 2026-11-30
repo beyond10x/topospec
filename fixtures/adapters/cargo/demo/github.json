@@ -1,0 +1,85 @@
+{
+  "schema": "topospec-observations/0.1",
+  "observations": [
+    {
+      "id": "github:demo:app/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:app"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:app/repository",
+        "locator": "https://github.com/example-org/app",
+        "repository": "example-org/app",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/app",
+      "revision": "1111111111111111111111111111111111111111",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z"
+    },
+    {
+      "id": "github:demo:lib/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:lib"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:lib/repository",
+        "locator": "https://github.com/example-org/lib",
+        "repository": "example-org/lib",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/lib",
+      "revision": "2222222222222222222222222222222222222222",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z"
+    },
+    {
+      "id": "github:demo:pair-a/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:pair-a"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:pair-a/repository",
+        "locator": "https://github.com/example-org/pair",
+        "repository": "example-org/pair",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/pair",
+      "revision": "3333333333333333333333333333333333333333",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z"
+    },
+    {
+      "id": "github:demo:pair-b/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:pair-b"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:pair-b/repository",
+        "locator": "https://github.com/example-org/pair",
+        "repository": "example-org/pair",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/pair",
+      "revision": "3333333333333333333333333333333333333333",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z"
+    }
+  ]
+}

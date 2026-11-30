@@ -5,6 +5,7 @@
 mod change;
 mod change_adversary;
 mod conform;
+mod discover_cargo;
 mod graph;
 mod graph_adversary;
 mod layout;

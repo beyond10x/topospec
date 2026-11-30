@@ -1,0 +1,25 @@
+{
+  "schema": "topospec-observations/0.1",
+  "observations": [
+    {
+      "id": "github:demo:tool/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:tool"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:tool/repository",
+        "locator": "https://github.com/example-org/tool",
+        "repository": "example-org/tool",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/tool",
+      "revision": "5555555555555555555555555555555555555555",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z"
+    }
+  ]
+}

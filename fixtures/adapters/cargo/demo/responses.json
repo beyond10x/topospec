@@ -1,0 +1,58 @@
+{
+  "recorded_at": "2026-11-30T12:00:00Z",
+  "responses": [
+    {
+      "url": "https://api.github.com/repos/example-org/app/git/trees/1111111111111111111111111111111111111111?recursive=1",
+      "status": 200,
+      "headers": {},
+      "body": "01.json"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/app/1111111111111111111111111111111111111111/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "02.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/app/1111111111111111111111111111111111111111/crates/app-core/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "03.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/app/1111111111111111111111111111111111111111/crates/app-opt/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "04.txt"
+    },
+    {
+      "url": "https://api.github.com/repos/example-org/lib/git/trees/2222222222222222222222222222222222222222?recursive=1",
+      "status": 200,
+      "headers": {},
+      "body": "05.json"
+    },
+    {
+      "url": "https://api.github.com/repos/example-org/pair/git/trees/3333333333333333333333333333333333333333?recursive=1",
+      "status": 200,
+      "headers": {},
+      "body": "06.json"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/pair/3333333333333333333333333333333333333333/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "07.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/lib/4444444444444444444444444444444444444444/crates/lib-core/Cargo.toml",
+      "status": 200,
+      "headers": {},
+      "body": "08.txt"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/example-org/lib/4444444444444444444444444444444444444444/crates/lib-gone/Cargo.toml",
+      "status": 404,
+      "headers": {}
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod cargo;
 pub mod clock;
 pub mod github;
 pub mod http;

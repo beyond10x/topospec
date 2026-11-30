@@ -1,0 +1,5 @@
+[package]
+name = "pair"
+
+[dependencies]
+lib-core = { git = "https://github.com/example-org/lib" }
