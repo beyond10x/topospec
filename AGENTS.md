@@ -15,6 +15,7 @@ Design and plan only (2026-11-30). No code and no specification yet. Public repo
 | path | what |
 |---|---|
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
+| `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `Taskfile.yml` | `task check`: the checks that exist today |
 

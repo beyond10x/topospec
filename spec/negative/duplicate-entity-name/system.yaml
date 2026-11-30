@@ -1,0 +1,9 @@
+format: ess/38
+system: topospec
+version: v1
+
+summary: >-
+  Negative example: refused, because one entity name is declared twice. It is valid otherwise.
+
+domains:
+  - topospec.topology

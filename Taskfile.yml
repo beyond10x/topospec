@@ -7,14 +7,30 @@ tasks:
     cmds: [{task: check}]
 
   check:
-    desc: The repository gate (files, no Python, the plan, fmt, clippy and the tests)
+    desc: The repository gate (files, no Python, the plan, the ESS specification, fmt, clippy and the tests)
     cmds:
       - task: files
       - task: no-python
       - task: plan
+      - task: spec
       - task: fmt
       - task: clippy
       - task: test
+
+  spec:
+    desc: >-
+      The ESS system in spec/ validates with the ess release its ess-inputs.yaml requires, and
+      each directory under spec/negative/ is refused for its own defect (the Rust test
+      model::each_negative_example_is_refused_for_its_defect of topospec-core).
+    cmds:
+      - task: spec:validate
+      - cargo nextest run -p topospec-core --locked -E 'test(=model::the_specification_validates) | test(=model::each_negative_example_is_refused_for_its_defect)'
+
+  spec:validate:
+    desc: ess specify validate on spec/, run in spec/ so that its requires pin decides the release
+    dir: spec
+    cmds:
+      - ess specify validate --path . --strict-requires
 
   files:
     desc: The required files exist and CLAUDE.md points to AGENTS.md

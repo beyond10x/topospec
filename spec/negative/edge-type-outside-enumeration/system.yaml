@@ -1,0 +1,10 @@
+format: ess/38
+system: topospec
+version: v1
+
+summary: >-
+  Negative example: refused, because a view selects relationships by an edge type the closed
+  enumeration of design § 7 does not have. It is valid otherwise.
+
+domains:
+  - topospec.topology
