@@ -8,7 +8,7 @@ decision record.
 
 ## State
 
-Design and plan only (2026-11-30). No code and no specification yet. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; every subcommand of the `topospec` CLI exits 2 "not implemented" until its story lands. Public repository.
 
 ## Map
 
@@ -16,7 +16,9 @@ Design and plan only (2026-11-30). No code and no specification yet. Public repo
 |---|---|
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
-| `Taskfile.yml` | `task check`: the checks that exist today |
+| `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
+| `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 
