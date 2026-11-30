@@ -12,6 +12,7 @@ mod layout;
 mod load;
 mod load_adversary;
 mod load_speed;
+mod load_speed_adversary;
 mod model;
 mod no_network;
 mod observe;
