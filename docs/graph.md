@@ -39,9 +39,10 @@ the build view does (`Projection::select_by_provider`, [`policy.md`](policy.md))
 
 The predicates sit behind the trait `GraphPredicates` (design § 22 R7). The trait holds what a
 built check uses: cycles for TS003, the layer matrix for TS004 and reachability from many starts,
-each a breadth-first tree that gives a witness path, for TS005 ([`policy.md`](policy.md)); reverse
-reachability, the containment tree and the graph diff
-join it with the first check that needs each. `LocalPredicates` implements it until MetaSpec's
+each a breadth-first tree that gives a witness path, for TS005 ([`policy.md`](policy.md)), and the
+graph diff, the edges one projection holds and another does not, for the edge diff of `topospec
+change validate` ([`change.md`](change.md)); reverse reachability and the containment tree join it
+with the first check that needs each. `LocalPredicates` implements it until MetaSpec's
 shared graph-predicate library does.
 
 A cycle is a strongly connected component of two or more nodes, or one node with an edge to

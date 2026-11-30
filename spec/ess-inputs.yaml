@@ -12,5 +12,6 @@ specification:
   - 5-evidence/observation.yaml
   - 6-evolution/change.yaml
 scenarios:
+  - scenarios/a-relocation-moves-one-binding-and-keeps-the-system.yaml
   - scenarios/a-retired-system-id-is-not-reintroduced.yaml
   - scenarios/a-system-is-revised-in-every-state-but-retired.yaml

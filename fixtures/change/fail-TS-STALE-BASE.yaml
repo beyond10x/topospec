@@ -1,0 +1,13 @@
+# The relocation of pass-relocate-weft.yaml written against another revision of the b10x
+# topology: its base revision is not the digest of fixtures/b10x/ecosystem.yaml, so it is stale
+# and nothing is applied (design § 11.2).
+schema: topospec/0.1
+change:
+  id: b10x:relocate-weft-example
+  base_revision: sha256:0000000000000000000000000000000000000000000000000000000000000000
+  actor: b10x:maintainers
+  operations:
+    - op: relocate
+      system: b10x:weft
+      from: https://github.com/beyond10x/weft
+      to: https://github.com/weft-systems/weft
