@@ -399,6 +399,35 @@ fn the_b10x_projection_checks_unknown_with_both_comparisons_not_run() {
     }
 }
 
+/// MetaSpec 0.2.0 has no UNKNOWN outcome, so an UNKNOWN answer renders as a valid page. The
+/// finding of each rule not run is the only text of the page that can say what the answer is, so
+/// the manifest sets `not_run.message` (the default, `NOT_RUN_MESSAGE`, names no verdict): the
+/// text says the finding concerns the whole document and is not drawn, and that the check's
+/// verdict, PASS, FAIL or UNKNOWN (incomplete evidence), is the answer's `verdict` member
+/// (R24 (4), answer 3).
+#[test]
+fn the_manifest_sets_a_not_run_message_that_names_the_verdict_and_unknown() {
+    let not_run = &adapter()["not_run"];
+    assert_eq!(not_run["at"].as_str(), Some("/not_run"));
+    let message = not_run["message"]
+        .as_str()
+        .expect("`tool.verbs.check.not_run` sets `message`");
+    for part in [
+        "whole document",
+        "not drawn",
+        "PASS",
+        "FAIL",
+        "UNKNOWN",
+        "incomplete evidence",
+        "verdict",
+    ] {
+        assert!(
+            message.contains(part),
+            "the not_run message `{message}` lacks `{part}`"
+        );
+    }
+}
+
 /// Every text of a JSON value.
 fn json_strings<'a>(value: &'a Json, found: &mut Vec<&'a str>) {
     match value {
