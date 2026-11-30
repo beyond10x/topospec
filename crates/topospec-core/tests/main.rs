@@ -4,6 +4,7 @@
 mod change;
 mod conform;
 mod graph;
+mod layout;
 mod load;
 mod model;
 mod no_network;

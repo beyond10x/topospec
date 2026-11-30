@@ -48,9 +48,11 @@ tasks:
 
   test:
     desc: >-
-      The tests under cargo-nextest. The build runs first; the run itself fails over 120 s, and
+      The tests under cargo-nextest. The packages of every platform are fetched and the build runs
+      first (a test reads `cargo metadata --offline`); the run itself fails over 120 s, and
       nextest kills a test at 60 s (.config/nextest.toml). Prints the ten slowest tests.
     cmds:
+      - cargo fetch --locked
       - cargo nextest run --workspace --locked --no-run
       - silent: true
         cmd: |
