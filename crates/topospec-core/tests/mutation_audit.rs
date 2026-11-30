@@ -1,31 +1,89 @@
 //! The ESS mutation audit of `spec/`, made once per change of its sources (story `audit-once`,
-//! design § 22 R29). `ess verify conform mutate` runs in the `slow` lane alone: the ignored test
-//! [`REGENERATE`] runs it and compares its result, byte for byte, with the committed file
-//! [`RESULT`], which holds the report and the digest of its sources (every file of `spec/` and
-//! the `ess` release `spec/ess-inputs.yaml` requires). The test step reads that file: it fails
-//! when the digest is not the digest of `spec/` now (a stale result), and the audit's own
-//! assertions read the committed report and the exit status `ess` gave it.
+//! design § 22 R29) and run in groups of mutant classes (story `audit-in-parts`, R29 (7)).
+//! `ess verify conform mutate` runs in the `slow` lane alone: one ignored test per group of
+//! [`GROUPS`] runs it with `--class` for the group's classes and compares its result, byte for
+//! byte, with the committed file of the group under [`RESULT_DIR`], which holds the report, the
+//! classes `mutate` offers and the digest of its sources (every file of `spec/` and the `ess`
+//! release `spec/ess-inputs.yaml` requires). The test step reads those files: it fails when a
+//! digest is not the digest of `spec/` now (a stale result), when the groups do not cover the
+//! offered classes once each or a group holds more than [`MAX_MUTANTS`] mutants, and the audit's
+//! own assertions read each committed report and the exit status `ess` gave it.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::Instant;
 
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
 use crate::load_speed::{expanded, task_parts, taskfile};
 
-/// The committed result, relative to this crate.
-pub(crate) const RESULT: &str = "tests/fixtures/mutation-audit.json";
-/// The format of the committed result.
-const FORMAT: &str = "topospec-mutation-audit/1";
-/// The ignored test of the `slow` lane that runs the audit and compares it with [`RESULT`].
-pub(crate) const REGENERATE: &str = "the_committed_mutation_audit_is_a_regeneration_of_spec";
-/// The task that runs [`REGENERATE`] alone: `task slow` calls it, and the CI lane `slow` runs it.
+/// The directory of the committed results, one file per group, relative to this crate.
+pub(crate) const RESULT_DIR: &str = "tests/fixtures/mutation-audit";
+/// The format of a committed result.
+const FORMAT: &str = "topospec-mutation-audit/2";
+/// The most mutants a group may hold: about a third of the 60 s a test may run, on an idle host.
+pub(crate) const MAX_MUTANTS: usize = 30;
+/// The task that runs the regeneration test of every group, one at a time: `task slow` calls
+/// it, and the CI lane `slow` runs it.
 pub(crate) const AUDIT_TASK: &str = "slow:audit";
 /// The `ess` subcommand of the audit, spelled in two parts so that the source check below finds
 /// the word only where the audit runs.
 const AUDIT_WORD: &str = concat!("mu", "tate");
+
+/// A group of mutant classes the audit runs together, in one test of the `slow` lane.
+pub(crate) struct Group {
+    /// The name of the group, of its result file and of its regeneration test.
+    pub(crate) name: &'static str,
+    /// The classes `mutate --class` runs for the group.
+    pub(crate) classes: &'static [&'static str],
+}
+
+/// The groups of the audit (R29 (7)). Every class `ess verify conform mutate --help` offers is in
+/// exactly one; each group holds at most [`MAX_MUTANTS`] mutants and at least one that is killed.
+pub(crate) const GROUPS: [Group; 4] = [
+    Group {
+        name: "refusals",
+        classes: &["error-swap", "grant-drop", "grant-add"],
+    },
+    Group {
+        name: "writes",
+        classes: &["sets-retarget", "sets-drop", "order-flip"],
+    },
+    Group {
+        name: "guards",
+        classes: &[
+            "guard-boundary",
+            "guard-negate",
+            "guard-connective",
+            "precedence-swap",
+        ],
+    },
+    Group {
+        name: "outcomes",
+        classes: &["emit-drop", "emit-swap", "from-drop", "transition-to"],
+    },
+];
+
+/// The group named `name`.
+pub(crate) fn group(name: &str) -> &'static Group {
+    GROUPS
+        .iter()
+        .find(|g| g.name == name)
+        .unwrap_or_else(|| panic!("no group {name}"))
+}
+
+/// The regeneration test of the group named `name`.
+pub(crate) fn regeneration_test(name: &str) -> String {
+    format!("the_{name}_group_is_a_regeneration_of_spec")
+}
+
+/// The committed result of the group named `name`, relative to this crate.
+pub(crate) fn result_file(name: &str) -> String {
+    format!("{RESULT_DIR}/{name}.json")
+}
 
 fn crate_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -33,10 +91,6 @@ fn crate_dir() -> PathBuf {
 
 fn spec_dir() -> PathBuf {
     crate_dir().join("../../spec")
-}
-
-fn result_path() -> PathBuf {
-    crate_dir().join(RESULT)
 }
 
 /// The `ess` release the `requires:` line of `ess-inputs.yaml` in `spec` names.
@@ -89,21 +143,83 @@ pub(crate) fn sources_digest(spec: &Path) -> String {
     hex
 }
 
-/// The committed result, parsed.
-pub(crate) fn committed() -> Value {
-    let path = result_path();
+/// Every file of [`RESULT_DIR`] that is committed, by its name without `.json`, parsed; a file
+/// that is not JSON keeps its name with `null`.
+pub(crate) fn committed_results() -> Vec<(String, Value)> {
+    let dir = crate_dir().join(RESULT_DIR);
+    let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| {
+        panic!(
+            "{} reads ({e}): `task slow:audit` writes the mutation audit, one file per group",
+            dir.display()
+        )
+    });
+    let mut results: Vec<(String, Value)> = entries
+        .map(|entry| {
+            let path = entry.expect("a directory entry").path();
+            let name = path
+                .file_name()
+                .expect("a file name")
+                .to_string_lossy()
+                .into_owned();
+            let value = std::fs::read_to_string(&path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or(Value::Null);
+            (
+                name.strip_suffix(".json").unwrap_or(&name).to_string(),
+                value,
+            )
+        })
+        .collect();
+    results.sort_by(|a, b| a.0.cmp(&b.0));
+    results
+}
+
+/// The committed result of the group named `name`.
+pub(crate) fn committed(name: &str) -> Value {
+    let path = crate_dir().join(result_file(name));
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
         panic!(
-            "{} reads ({e}): `task slow` writes the mutation audit",
+            "{} reads ({e}): `task slow:audit` writes the mutation audit",
             path.display()
         )
     });
     serde_json::from_str(&text).expect("the committed mutation audit is JSON")
 }
 
-/// The committed `ess` report.
+/// The committed `ess` report of every group, merged into one: the lists of mutants and of
+/// unmutated and unavailable sites in the order of [`GROUPS`], the counts summed, the baseline
+/// of the group with the fewest scenarios. The assertions of [`findings`] read it as they read
+/// the report of one run over every class.
 pub(crate) fn committed_report() -> Value {
-    committed()["report"].clone()
+    let mut merged = json!({
+        "mutants": [],
+        "unmutated_sites": [],
+        "unavailable_sites": [],
+        "counts": {},
+    });
+    let mut baseline: Option<Value> = None;
+    for group in &GROUPS {
+        let report = committed(group.name)["report"].clone();
+        for key in ["mutants", "unmutated_sites", "unavailable_sites"] {
+            let items = report[key].as_array().cloned().unwrap_or_default();
+            merged[key].as_array_mut().expect("a list").extend(items);
+        }
+        for (key, count) in report["counts"].as_object().into_iter().flatten() {
+            let sum = merged["counts"][key].as_u64().unwrap_or(0) + count.as_u64().unwrap_or(0);
+            merged["counts"][key] = json!(sum);
+        }
+        let scenarios = |b: &Value| b["scenarios"].as_u64().unwrap_or(0);
+        if baseline
+            .as_ref()
+            .is_none_or(|b| scenarios(&report["baseline"]) < scenarios(b))
+        {
+            baseline = Some(report["baseline"].clone());
+        }
+    }
+    merged["format"] = json!("ess-mutation-report/8");
+    merged["baseline"] = baseline.unwrap_or(Value::Null);
+    merged
 }
 
 /// The verdicts of a mutant the audit accepts; `ess` exits 0 on them (`ess verify conform
@@ -112,11 +228,26 @@ pub(crate) fn committed_report() -> Value {
 /// and a verdict a later `ess` release adds.
 const ACCEPTED_VERDICTS: [&str; 3] = ["killed", "equivalent", "stillborn"];
 
+/// The first `ess-mutation-report` format that carries `unmutated_sites` (`--report-out` in
+/// `ess verify conform mutate --help`: "`/8` where a site is unmutated"). A report of an earlier
+/// format has no unmutated site; one of this format or later lists them.
+const UNMUTATED_SITES_FROM: u64 = 8;
+
+/// The version of an `ess-mutation-report/<n>` format, or `None`.
+fn report_version(report: &Value) -> Option<u64> {
+    report["format"]
+        .as_str()?
+        .strip_prefix("ess-mutation-report/")?
+        .parse()
+        .ok()
+}
+
 /// What the audit finds wrong with one `ess` mutation report: a mutant whose verdict is not one
 /// of [`ACCEPTED_VERDICTS`] (a survivor, an unwitnessed or inconclusive mutant), by its count
 /// and by its verdict; no mutant that ran and was not equivalent; a `sets:` entry no view
-/// observes (`unobserved_field`); or a report without mutants or scenarios. Empty when the
-/// audit passes.
+/// observes (`unobserved_field`); a report of a format that lists unmutated sites without the
+/// list, or of no known format; or a report without mutants or scenarios. Empty when the audit
+/// passes.
 pub(crate) fn findings(report: &Value) -> Vec<String> {
     let mut found = Vec::new();
     let counts = &report["counts"];
@@ -169,9 +300,8 @@ pub(crate) fn findings(report: &Value) -> Vec<String> {
             report["baseline"]
         ));
     }
-    match report["unmutated_sites"].as_array() {
-        None => found.push("the report lists no unmutated sites".to_string()),
-        Some(sites) => {
+    match (report["unmutated_sites"].as_array(), report_version(report)) {
+        (Some(sites), _) => {
             let unobserved: Vec<&str> = sites
                 .iter()
                 .filter(|s| s["reason"] == "unobserved_field")
@@ -183,6 +313,11 @@ pub(crate) fn findings(report: &Value) -> Vec<String> {
                 ));
             }
         }
+        (None, Some(version)) if version < UNMUTATED_SITES_FROM => {}
+        (None, _) => found.push(format!(
+            "the report lists no unmutated sites, and its format {} lists them",
+            report["format"]
+        )),
     }
     found
 }
@@ -228,9 +363,134 @@ pub(crate) fn audit_findings(result: &Value) -> Vec<String> {
     found
 }
 
-/// Runs the audit in `spec/`, so that its `requires:` pin decides the release, and returns the
-/// bytes of the result file it makes. Only the ignored test [`REGENERATE`] calls it.
-fn regenerate() -> String {
+/// The strings of the list `value`, or none.
+fn strings(value: &Value) -> Vec<&str> {
+    value
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect()
+}
+
+/// What is wrong with the grouping of the committed results `results` (each by the name of its
+/// file) against `groups`: a file of no group or a group without its file; a result of another
+/// format, of another group, or whose classes are not its group's; results that do not agree on
+/// the classes `mutate` offers, or list none; an offered class in no group or in two, a class of
+/// a group that is not offered; a group of more than [`MAX_MUTANTS`] mutants, by its count or
+/// by its list; a mutant or a site of a class outside its group; and the [`audit_findings`] of
+/// each result. Empty when the grouping holds.
+pub(crate) fn grouping_findings(results: &[(String, Value)], groups: &[Group]) -> Vec<String> {
+    let mut found = Vec::new();
+    for (name, _) in results {
+        if !groups.iter().any(|g| g.name == name) {
+            found.push(format!(
+                "{RESULT_DIR}/{name}.json is the result of no group"
+            ));
+        }
+    }
+    let mut offered: Option<Vec<&str>> = None;
+    let mut holders: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for group in groups {
+        let Some((_, result)) = results.iter().find(|(name, _)| name == group.name) else {
+            found.push(format!(
+                "group {} has no committed result {}",
+                group.name,
+                result_file(group.name)
+            ));
+            continue;
+        };
+        let name = group.name;
+        if result["format"] != FORMAT {
+            found.push(format!("{name}: format {}, not {FORMAT}", result["format"]));
+        }
+        if result["group"] != name {
+            found.push(format!("{name}: the result of group {}", result["group"]));
+        }
+        let classes = strings(&result["classes"]);
+        if classes != group.classes {
+            found.push(format!(
+                "{name}: classes {classes:?}, the group runs {:?}",
+                group.classes
+            ));
+        }
+        for class in &classes {
+            holders.entry(class).or_default().push(name);
+        }
+        let listed = strings(&result["offered_classes"]);
+        match &offered {
+            None => offered = Some(listed),
+            Some(first) if *first != listed => found.push(format!(
+                "{name}: offered classes {listed:?}, another group's {first:?}"
+            )),
+            Some(_) => {}
+        }
+        let report = &result["report"];
+        let counted = report["counts"]["mutants"].as_u64().unwrap_or(u64::MAX);
+        let mutants = report["mutants"].as_array().map_or(0, Vec::len);
+        if counted > MAX_MUTANTS as u64 || mutants > MAX_MUTANTS {
+            found.push(format!(
+                "{name}: {counted} mutants counted, {mutants} listed, more than {MAX_MUTANTS}"
+            ));
+        }
+        for key in ["mutants", "unmutated_sites", "unavailable_sites"] {
+            let foreign: Vec<&str> = report[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|m| !m["class"].as_str().is_some_and(|c| classes.contains(&c)))
+                .map(|m| m["id"].as_str().unwrap_or("?"))
+                .collect();
+            if !foreign.is_empty() {
+                found.push(format!("{name}: {key} of a class outside it: {foreign:?}"));
+            }
+        }
+        for finding in audit_findings(result) {
+            found.push(format!("{name}: {finding}"));
+        }
+    }
+    let offered = offered.unwrap_or_default();
+    if offered.is_empty() {
+        found.push("the results list no offered class".to_string());
+    }
+    for class in &offered {
+        match holders.get(class).map_or(0, Vec::len) {
+            1 => {}
+            0 => found.push(format!("offered class {class} is in no group")),
+            _ => found.push(format!(
+                "offered class {class} is in the groups {:?}",
+                holders[class]
+            )),
+        }
+    }
+    for class in holders.keys() {
+        if !offered.contains(class) {
+            found.push(format!("class {class} of a group is not offered"));
+        }
+    }
+    found
+}
+
+/// The classes the help text of `mutate` offers for `--class`: the `[possible values: …]` of the
+/// option, in the long help (on the lines below it) or the short one (on its own line).
+pub(crate) fn offered_classes(help: &str) -> Option<Vec<String>> {
+    let mut lines = help.lines();
+    let first = lines.find(|line| line.trim_start().starts_with("--class "))?;
+    let mut section = first.to_string();
+    for line in lines.take_while(|line| !line.trim_start().starts_with('-')) {
+        section.push(' ');
+        section.push_str(line.trim());
+    }
+    let (_, rest) = section.split_once("[possible values: ")?;
+    let (values, _) = rest.split_once(']')?;
+    let classes: Vec<String> = values.split(", ").map(|v| v.trim().to_string()).collect();
+    (!classes.iter().any(String::is_empty)).then_some(classes)
+}
+
+/// Runs the audit of `group` in `spec/`, so that its `requires:` pin decides the release, and
+/// returns the bytes of the result file it makes. It fails first when `mutate` offers a class
+/// that no group of [`GROUPS`] holds. Only the ignored tests of the groups call it.
+fn regenerate(group: &Group) -> String {
     let spec = spec_dir();
     let pin = pinned_ess(&spec);
     let version = Command::new("ess")
@@ -246,7 +506,23 @@ fn regenerate() -> String {
         Some(format!("ess {pin}").as_str()),
         "the ess run in spec/ is the pinned release: {version}"
     );
-    let args = [
+    let help = Command::new("ess")
+        .current_dir(&spec)
+        .args(["verify", "conform", "mutate", "--help"])
+        .output()
+        .expect("the `ess` CLI runs");
+    let help = String::from_utf8_lossy(&help.stdout);
+    let offered = offered_classes(&help)
+        .unwrap_or_else(|| panic!("the help of ess {pin} lists no --class values:\n{help}"));
+    let unheld: Vec<&String> = offered
+        .iter()
+        .filter(|class| !GROUPS.iter().any(|g| g.classes.contains(&class.as_str())))
+        .collect();
+    assert!(
+        unheld.is_empty(),
+        "ess {pin} offers classes no group of GROUPS holds: {unheld:?}; add each to one group"
+    );
+    let mut args = vec![
         "verify",
         "conform",
         "mutate",
@@ -260,9 +536,12 @@ fn regenerate() -> String {
         "--format",
         "json",
     ];
+    for class in group.classes {
+        args.extend(["--class", class]);
+    }
     let output = Command::new("ess")
         .current_dir(&spec)
-        .args(args)
+        .args(&args)
         .output()
         .expect("the `ess` CLI runs");
     let report: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|e| {
@@ -276,6 +555,9 @@ fn regenerate() -> String {
         "format": FORMAT,
         "sources_digest": sources_digest(&spec),
         "ess": pin,
+        "offered_classes": offered,
+        "group": group.name,
+        "classes": group.classes,
         "command": format!("ess {}", args.join(" ")),
         "ess_exit": output.status.code(),
         "report": report,
@@ -285,48 +567,241 @@ fn regenerate() -> String {
     text
 }
 
-/// The `slow` lane: the audit, run now, makes the committed file byte for byte, and passes
-/// ([`audit_findings`], with the exit status of `ess`). When the bytes differ, the file in the
-/// working tree is rewritten with the new result and this test fails: `task slow` fails. The
-/// test step reads the working tree, so it reads the new result from then on, committed or
-/// not, and fails on it only where the audit's assertions do (a stale digest no longer, since
-/// the new file carries the digest of `spec/` now). What catches a committed result that is
-/// not a regeneration (a digest pasted from the stale check's failure) is the CI lane `slow`,
-/// which reruns this test on every change of `spec/`, of the result and of this module.
-#[test]
-#[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
-fn the_committed_mutation_audit_is_a_regeneration_of_spec() {
-    let fresh = regenerate();
-    let path = result_path();
+/// The load average of the last minute, as `/proc/loadavg` gives it, or `unknown`.
+fn load_average() -> String {
+    std::fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|text| text.split_whitespace().next().map(str::to_string))
+        .unwrap_or_else(|| "unknown".to_string())
+}
+
+/// The `slow` lane, for one group: the audit of the group, run now (`fresh`, started at
+/// `started` under the load average `load`), makes the committed file byte for byte and passes
+/// ([`audit_findings`], with the exit status of `ess`). It prints the group's mutant count, its
+/// time and the load. When the bytes differ, the file in the working tree is rewritten with the
+/// new result and this test fails: `task slow` fails. The test step reads the working tree, so
+/// it reads the new result from then on, committed or not, and fails on it only where its
+/// assertions do. What catches a committed result that is not a regeneration (a digest pasted
+/// from the stale check's failure) is the CI lane `slow`, which reruns every group on every
+/// change of `spec/`, of a result and of this module.
+fn holds_the_regeneration(group: &Group, fresh: &str, started: Instant, load: &str) {
+    let seconds = started.elapsed().as_secs_f64();
+    let result: Value = serde_json::from_str(fresh).expect("the result is JSON");
+    eprintln!(
+        "mutation audit group {}: {} mutants, {seconds:.1} s, load average {load}",
+        group.name, result["report"]["counts"]["mutants"]
+    );
+    let file = result_file(group.name);
+    let path = crate_dir().join(&file);
     let old = std::fs::read_to_string(&path).unwrap_or_default();
     if old != fresh {
-        std::fs::write(&path, &fresh).expect("the result is written");
+        std::fs::create_dir_all(path.parent().expect("a parent")).expect("the directory");
+        std::fs::write(&path, fresh).expect("the result is written");
         panic!(
-            "crates/topospec-core/{RESULT} was not the result of the mutation audit of spec/ now; it is rewritten: review and commit it"
+            "crates/topospec-core/{file} was not the result of the mutation audit of spec/ now; it is rewritten: review and commit it"
         );
     }
-    let result: Value = serde_json::from_str(&fresh).expect("the result is JSON");
     let found = audit_findings(&result);
     assert!(found.is_empty(), "the mutation audit fails: {found:?}");
 }
 
-/// The committed result is the audit of `spec/` as it is: its digest is the digest of every
+#[test]
+#[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
+fn the_refusals_group_is_a_regeneration_of_spec() {
+    let (started, load) = (Instant::now(), load_average());
+    let group = group("refusals");
+    holds_the_regeneration(group, &regenerate(group), started, &load);
+}
+
+#[test]
+#[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
+fn the_writes_group_is_a_regeneration_of_spec() {
+    let (started, load) = (Instant::now(), load_average());
+    let group = group("writes");
+    holds_the_regeneration(group, &regenerate(group), started, &load);
+}
+
+#[test]
+#[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
+fn the_guards_group_is_a_regeneration_of_spec() {
+    let (started, load) = (Instant::now(), load_average());
+    let group = group("guards");
+    holds_the_regeneration(group, &regenerate(group), started, &load);
+}
+
+#[test]
+#[ignore = "the mutation audit runs in `task slow`, not in the test step (design § 22 R29)"]
+fn the_outcomes_group_is_a_regeneration_of_spec() {
+    let (started, load) = (Instant::now(), load_average());
+    let group = group("outcomes");
+    holds_the_regeneration(group, &regenerate(group), started, &load);
+}
+
+/// The acceptance of story `audit-in-parts` (R29 (7)): the committed results cover every class
+/// `mutate` offers in exactly one group, no group holds more than [`MAX_MUTANTS`] mutants, and
+/// each group's report and exit status pass the audit.
+#[test]
+fn every_class_is_in_one_group_of_at_most_30_mutants() {
+    let found = grouping_findings(&committed_results(), &GROUPS);
+    assert!(found.is_empty(), "{found:#?}");
+}
+
+/// The committed results with `change` applied to the result of the group named `name`.
+fn planted(name: &str, change: impl FnOnce(&mut Value)) -> Vec<(String, Value)> {
+    let mut results = committed_results();
+    let (_, result) = results
+        .iter_mut()
+        .find(|(n, _)| n == name)
+        .expect("the group's result");
+    change(result);
+    results
+}
+
+/// Whether `found` holds a finding that contains `part`.
+fn names(found: &[String], part: &str) -> bool {
+    found.iter().any(|f| f.contains(part))
+}
+
+/// Each way the grouping can break fails it: a group of 31 mutants (by its count, by its list),
+/// an offered class in no group and one in two, a class of a group that is not offered, groups
+/// that disagree on the offered classes, a mutant of a class outside its group, a result of
+/// another group or format, a group without its result and a result of no group.
+#[test]
+fn a_broken_grouping_fails_the_acceptance() {
+    assert!(grouping_findings(&committed_results(), &GROUPS).is_empty());
+    let first = GROUPS[0].name;
+
+    let results = planted(first, |r| {
+        let mutants = r["report"]["mutants"].as_array_mut().expect("the mutants");
+        let one = mutants[0].clone();
+        mutants.resize(MAX_MUTANTS + 1, one);
+    });
+    assert!(names(&grouping_findings(&results, &GROUPS), "more than 30"));
+    let results = planted(first, |r| {
+        r["report"]["counts"]["mutants"] = json!(MAX_MUTANTS + 1);
+    });
+    assert!(names(&grouping_findings(&results, &GROUPS), "more than 30"));
+
+    let mut results = committed_results();
+    for (_, result) in &mut results {
+        result["offered_classes"]
+            .as_array_mut()
+            .expect("the offered classes")
+            .push(json!("planted-class"));
+    }
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "offered class planted-class is in no group"
+    ));
+
+    let moved = GROUPS[1].classes[0];
+    let results = planted(first, |r| {
+        r["classes"]
+            .as_array_mut()
+            .expect("classes")
+            .push(json!(moved));
+    });
+    let found = grouping_findings(&results, &GROUPS);
+    assert!(names(
+        &found,
+        &format!("offered class {moved} is in the groups")
+    ));
+    assert!(names(&found, "the group runs"));
+
+    let mut results = committed_results();
+    for (_, result) in &mut results {
+        let offered = result["offered_classes"].as_array_mut().expect("offered");
+        offered.retain(|c| *c != GROUPS[0].classes[0]);
+    }
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "of a group is not offered"
+    ));
+
+    let results = planted(first, |r| {
+        r["offered_classes"].as_array_mut().expect("offered").pop();
+    });
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "another group's"
+    ));
+
+    let results = planted(first, |r| {
+        r["report"]["mutants"][0]["class"] = json!(moved);
+    });
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "mutants of a class outside it"
+    ));
+
+    let results = planted(first, |r| r["group"] = json!(GROUPS[1].name));
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "the result of group"
+    ));
+    let results = planted(first, |r| r["format"] = json!("topospec-mutation-audit/1"));
+    assert!(names(&grouping_findings(&results, &GROUPS), "format"));
+
+    let mut results = committed_results();
+    results.retain(|(name, _)| name != first);
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "has no committed result"
+    ));
+    let mut results = committed_results();
+    results.push(("planted".to_string(), json!({})));
+    assert!(names(
+        &grouping_findings(&results, &GROUPS),
+        "is the result of no group"
+    ));
+
+    let results = planted(first, |r| r["ess_exit"] = json!(1));
+    assert!(names(&grouping_findings(&results, &GROUPS), "ess exited"));
+}
+
+/// The groups of [`GROUPS`] hold each class once; the help text's class list is read from the
+/// long and the short help, and a help without it reads as none.
+#[test]
+fn offered_classes_reads_the_help_of_both_lengths() {
+    let mut seen = std::collections::BTreeSet::new();
+    for class in GROUPS.iter().flat_map(|g| g.classes) {
+        assert!(seen.insert(class), "{class} is in two groups");
+    }
+    let long = "Options:\n      --path <PATH>\n          [default: .]\n\n      --class <CLASS>\n          Only these classes; every class when absent\n          \n          [possible values: from-drop, emit-swap, grant-add]\n\n      --emit <EMIT>\n          [possible values: no]\n";
+    let short = "      --class <CLASS>                  Only these; [possible values: from-drop, emit-swap]\n      --emit <EMIT>                    Write [possible values: no]\n";
+    let classes = |help| offered_classes(help).expect("the classes");
+    assert_eq!(classes(long), ["from-drop", "emit-swap", "grant-add"]);
+    assert_eq!(classes(short), ["from-drop", "emit-swap"]);
+    assert_eq!(
+        offered_classes(
+            "      --class <CLASS>\n      --emit <EMIT>\n          [possible values: no]\n"
+        ),
+        None
+    );
+    assert_eq!(offered_classes("      --emit <EMIT>\n"), None);
+}
+
+/// Every committed result is the audit of `spec/` as it is: its digest is the digest of every
 /// file of `spec/` and of the pinned `ess`. A change of `spec/` without `task slow` fails here.
 #[test]
 fn the_committed_mutation_audit_is_of_spec_as_it_is() {
-    let result = committed();
-    assert_eq!(result["format"], FORMAT);
     let spec = spec_dir();
-    assert_eq!(
-        result["ess"],
-        pinned_ess(&spec),
-        "the audit ran with another ess release than spec/ess-inputs.yaml requires: run `task slow`"
-    );
-    assert_eq!(
-        result["sources_digest"],
-        sources_digest(&spec),
-        "{RESULT} is stale: spec/ changed since the mutation audit; run `task slow` and commit the result"
-    );
+    for group in &GROUPS {
+        let result = committed(group.name);
+        assert_eq!(result["format"], FORMAT, "{}", group.name);
+        assert_eq!(
+            result["ess"],
+            pinned_ess(&spec),
+            "{}: the audit ran with another ess release than spec/ess-inputs.yaml requires: run `task slow:audit`",
+            group.name
+        );
+        assert_eq!(
+            result["sources_digest"],
+            sources_digest(&spec),
+            "{} is stale: spec/ changed since the mutation audit; run `task slow:audit` and commit the result",
+            result_file(group.name)
+        );
+    }
 }
 
 /// A copy of `spec/` under the target directory, named `name`.
@@ -376,9 +851,16 @@ fn the_digest_follows_every_file_of_spec_and_the_ess_pin() {
     assert_ne!(sources_digest(&dir), original, "another ess release");
 }
 
-/// The committed report itself, with one mutant turned into a survivor.
-fn planted_survivor() -> Value {
-    let mut report = committed_report();
+/// The committed report of every group, by group name.
+pub(crate) fn committed_reports() -> Vec<(&'static str, Value)> {
+    GROUPS
+        .iter()
+        .map(|g| (g.name, committed(g.name)["report"].clone()))
+        .collect()
+}
+
+/// `report` with one killed mutant turned into a survivor.
+fn planted_survivor(mut report: Value) -> Value {
     report["counts"]["survived"] = json!(1);
     let mutants = report["mutants"].as_array_mut().expect("the mutants");
     let killed = mutants
@@ -389,59 +871,83 @@ fn planted_survivor() -> Value {
     report
 }
 
-/// A planted surviving mutant fails the audit: the assertion the test step runs on the committed
-/// report refuses a report with one survivor, by its count and by its verdict alone.
+/// A planted surviving mutant fails the audit: the assertion the test step runs on each
+/// committed report refuses a report with one survivor, by its count and by its verdict alone.
 #[test]
 fn a_report_with_one_surviving_mutant_fails_the_audit() {
-    assert!(
-        findings(&committed_report()).is_empty(),
-        "{:?}",
-        findings(&committed_report())
-    );
-    let planted = planted_survivor();
-    let found = findings(&planted);
-    assert!(
-        found.iter().any(|f| f.starts_with("a mutant survived")),
-        "{found:?}"
-    );
-    assert!(
-        found.iter().any(|f| f.starts_with("surviving mutants")),
-        "{found:?}"
-    );
-    let mut by_verdict_only = planted;
-    by_verdict_only["counts"]["survived"] = json!(0);
-    assert!(!findings(&by_verdict_only).is_empty());
+    for (name, report) in committed_reports() {
+        assert!(
+            findings(&report).is_empty(),
+            "{name}: {:?}",
+            findings(&report)
+        );
+        let planted = planted_survivor(report);
+        let found = findings(&planted);
+        assert!(
+            found.iter().any(|f| f.starts_with("a mutant survived")),
+            "{name}: {found:?}"
+        );
+        assert!(
+            found.iter().any(|f| f.starts_with("surviving mutants")),
+            "{name}: {found:?}"
+        );
+        let mut by_verdict_only = planted;
+        by_verdict_only["counts"]["survived"] = json!(0);
+        assert!(!findings(&by_verdict_only).is_empty(), "{name}");
+    }
 }
 
-/// An `unobserved_field` site, a report without mutants and one without its list of unmutated
-/// sites each fail the audit.
+/// An `unobserved_field` site, a report without mutants, one of a format that lists unmutated
+/// sites without the list, and one of no known format without it each fail the audit; a report
+/// of an earlier format without the list passes.
 #[test]
 fn an_unobserved_field_or_an_empty_report_fails_the_audit() {
-    let mut report = committed_report();
-    report["unmutated_sites"]
-        .as_array_mut()
-        .expect("the unmutated sites")
-        .push(json!({"id": "planted", "reason": "unobserved_field"}));
-    assert!(!findings(&report).is_empty());
+    for (name, report) in committed_reports() {
+        let mut planted = report.clone();
+        match planted["unmutated_sites"].as_array_mut() {
+            Some(sites) => sites.push(json!({"id": "planted", "reason": "unobserved_field"})),
+            None => {
+                planted["unmutated_sites"] =
+                    json!([{"id": "planted", "reason": "unobserved_field"}]);
+            }
+        }
+        assert!(!findings(&planted).is_empty(), "{name}");
 
-    let mut report = committed_report();
-    report["counts"]["mutants"] = json!(0);
-    assert!(!findings(&report).is_empty());
+        let mut planted = report.clone();
+        planted["counts"]["mutants"] = json!(0);
+        assert!(!findings(&planted).is_empty(), "{name}");
 
-    let mut report = committed_report();
-    report
-        .as_object_mut()
-        .expect("an object")
-        .remove("unmutated_sites");
-    assert!(!findings(&report).is_empty());
-
+        let mut without = report.clone();
+        without
+            .as_object_mut()
+            .expect("an object")
+            .remove("unmutated_sites");
+        for (format, passes) in [
+            ("ess-mutation-report/3", true),
+            ("ess-mutation-report/7", true),
+            ("ess-mutation-report/8", false),
+            ("ess-mutation-report/9", false),
+            ("ess-mutation-report/x", false),
+            ("other/3", false),
+        ] {
+            without["format"] = json!(format);
+            assert_eq!(findings(&without).is_empty(), passes, "{name}: {format}");
+        }
+        without.as_object_mut().expect("an object").remove("format");
+        assert!(!findings(&without).is_empty(), "{name}: no format");
+    }
     assert!(!findings(&json!({})).is_empty());
 }
 
-/// The committed result passes the audit: its report, and the exit status `ess` gave it.
+/// Every committed result passes the audit: its report, and the exit status `ess` gave it; so
+/// does the merged report of all groups.
 #[test]
 fn the_committed_mutation_audit_passes() {
-    let found = audit_findings(&committed());
+    for group in &GROUPS {
+        let found = audit_findings(&committed(group.name));
+        assert!(found.is_empty(), "{}: {found:?}", group.name);
+    }
+    let found = findings(&committed_report());
     assert!(found.is_empty(), "{found:?}");
 }
 
@@ -450,35 +956,37 @@ fn the_committed_mutation_audit_passes() {
 /// equivalent (nothing killed) fails it too.
 #[test]
 fn a_verdict_the_audit_does_not_accept_fails_it() {
-    for verdict in ["unwitnessed", "inconclusive", "out_of_scope", "planted"] {
-        let mut report = committed_report();
-        let killed = report["mutants"]
-            .as_array_mut()
-            .expect("the mutants")
-            .iter_mut()
-            .find(|m| m["verdict"] == "killed")
-            .expect("a killed mutant");
-        killed["verdict"] = json!(verdict);
-        assert!(!findings(&report).is_empty(), "a mutant {verdict}");
+    for (name, committed) in committed_reports() {
+        for verdict in ["unwitnessed", "inconclusive", "out_of_scope", "planted"] {
+            let mut report = committed.clone();
+            let killed = report["mutants"]
+                .as_array_mut()
+                .expect("the mutants")
+                .iter_mut()
+                .find(|m| m["verdict"] == "killed")
+                .expect("a killed mutant");
+            killed["verdict"] = json!(verdict);
+            assert!(!findings(&report).is_empty(), "{name}: a mutant {verdict}");
 
-        let mut report = committed_report();
-        report["counts"][verdict] = json!(1);
-        assert!(!findings(&report).is_empty(), "a count {verdict}");
-    }
-
-    let mut report = committed_report();
-    let killed = report["counts"]["killed"].clone();
-    report["counts"]["killed"] = json!(0);
-    report["counts"]["equivalent"] = killed;
-    for mutant in report["mutants"].as_array_mut().expect("the mutants") {
-        if mutant["verdict"] == "killed" {
-            mutant["verdict"] = json!("equivalent");
+            let mut report = committed.clone();
+            report["counts"][verdict] = json!(1);
+            assert!(!findings(&report).is_empty(), "{name}: a count {verdict}");
         }
+
+        let mut report = committed.clone();
+        let killed = report["counts"]["killed"].clone();
+        report["counts"]["killed"] = json!(0);
+        report["counts"]["equivalent"] = killed;
+        for mutant in report["mutants"].as_array_mut().expect("the mutants") {
+            if mutant["verdict"] == "killed" {
+                mutant["verdict"] = json!("equivalent");
+            }
+        }
+        assert!(
+            !findings(&report).is_empty(),
+            "{name}: no mutant ran that was not equivalent"
+        );
     }
-    assert!(
-        !findings(&report).is_empty(),
-        "no mutant ran that was not equivalent"
-    );
 }
 
 /// The exit status of `ess` decides with the report: 0 passes on a report with no unavailable
@@ -487,56 +995,60 @@ fn a_verdict_the_audit_does_not_accept_fails_it() {
 /// site, 3 without one, and an unavailable site without its reason fail.
 #[test]
 fn the_exit_status_of_ess_passes_only_with_its_cause() {
-    let committed = committed();
-    let with = |exit: Value, unavailable: bool| {
-        let mut result = committed.clone();
-        result["ess_exit"] = exit;
-        if !unavailable {
-            result["report"]["unavailable_sites"] = json!([]);
-        }
-        result
-    };
-    assert_eq!(audit_findings(&with(json!(0), false)), Vec::<String>::new());
-    assert_eq!(audit_findings(&with(json!(3), true)), Vec::<String>::new());
+    for group in &GROUPS {
+        let committed = committed(group.name);
+        let with = |exit: Value, unavailable: bool| {
+            let mut result = committed.clone();
+            result["ess_exit"] = exit;
+            result["report"]["unavailable_sites"] = if unavailable {
+                json!([{"id": "planted", "reason": "no_compatible_event_alternative"}])
+            } else {
+                json!([])
+            };
+            result
+        };
+        assert_eq!(audit_findings(&with(json!(0), false)), Vec::<String>::new());
+        assert_eq!(audit_findings(&with(json!(3), true)), Vec::<String>::new());
 
-    assert!(
-        !audit_findings(&with(json!(3), false)).is_empty(),
-        "3, no cause"
-    );
-    assert!(
-        !audit_findings(&with(json!(0), true)).is_empty(),
-        "0 beside an unavailable site"
-    );
-    for exit in [json!(1), json!(2), json!(4), Value::Null, json!("0")] {
         assert!(
-            !audit_findings(&with(exit.clone(), true)).is_empty(),
-            "{exit}"
+            !audit_findings(&with(json!(3), false)).is_empty(),
+            "3, no cause"
         );
         assert!(
-            !audit_findings(&with(exit.clone(), false)).is_empty(),
-            "{exit}"
+            !audit_findings(&with(json!(0), true)).is_empty(),
+            "0 beside an unavailable site"
+        );
+        for exit in [json!(1), json!(2), json!(4), Value::Null, json!("0")] {
+            assert!(
+                !audit_findings(&with(exit.clone(), true)).is_empty(),
+                "{exit}"
+            );
+            assert!(
+                !audit_findings(&with(exit.clone(), false)).is_empty(),
+                "{exit}"
+            );
+        }
+        let mut missing = with(json!(0), false);
+        missing
+            .as_object_mut()
+            .expect("an object")
+            .remove("ess_exit");
+        assert!(!audit_findings(&missing).is_empty(), "no exit status");
+
+        let mut unwitnessed = with(json!(3), true);
+        unwitnessed["report"]["counts"]["unwitnessed"] = json!(1);
+        assert!(
+            !audit_findings(&unwitnessed).is_empty(),
+            "3 with an unavailable site and an unwitnessed mutant"
+        );
+
+        let mut no_reason = with(json!(3), false);
+        no_reason["report"]["unavailable_sites"] = json!([{"id": "planted"}]);
+        assert!(
+            !audit_findings(&no_reason).is_empty(),
+            "an unavailable site without its reason"
         );
     }
-    let mut missing = with(json!(0), false);
-    missing
-        .as_object_mut()
-        .expect("an object")
-        .remove("ess_exit");
-    assert!(!audit_findings(&missing).is_empty(), "no exit status");
-
-    let mut unwitnessed = with(json!(3), true);
-    unwitnessed["report"]["counts"]["unwitnessed"] = json!(1);
-    assert!(
-        !audit_findings(&unwitnessed).is_empty(),
-        "3 with an unavailable site and an unwitnessed mutant"
-    );
-
-    let mut no_reason = with(json!(3), false);
-    no_reason["report"]["unavailable_sites"] = json!([{"id": "planted"}]);
-    assert!(
-        !audit_findings(&no_reason).is_empty(),
-        "an unavailable site without its reason"
-    );
 }
 
 /// Each line of `text` that is code, not a comment, with its 0-based offset in `text`.
@@ -582,19 +1094,26 @@ fn fn_body(source: &str, name: &str) -> std::ops::Range<usize> {
     panic!("fn {name} has no end")
 }
 
-/// The attribute and doc lines directly above the `fn` that encloses offset `at` of `source`.
-fn attributes_of_enclosing_fn(source: &str, at: usize) -> Vec<&str> {
+/// The name of the `fn` that encloses offset `at` of `source`, and the attribute and doc lines
+/// directly above it.
+fn enclosing_fn(source: &str, at: usize) -> (&str, Vec<&str>) {
     let start = source[..at]
         .match_indices("\nfn ")
         .chain(source[..at].match_indices("\npub(crate) fn "))
         .map(|(i, _)| i + 1)
         .max()
         .expect("an enclosing fn");
-    source[..start]
+    let signature = &source[start..];
+    let name = signature
+        .split_once("fn ")
+        .and_then(|(_, rest)| rest.split_once('('))
+        .map_or("", |(name, _)| name);
+    let attributes = source[..start]
         .lines()
         .rev()
         .take_while(|line| line.starts_with("#[") || line.starts_with("///"))
-        .collect()
+        .collect();
+    (name, attributes)
 }
 
 /// Every `.rs` file under `crates/*/src` and `crates/*/tests`.
@@ -621,13 +1140,25 @@ fn rust_sources() -> Vec<(String, String)> {
     sources
 }
 
-/// The acceptance of story `audit-once`: with `spec/` unchanged, `task check` starts no `ess
-/// verify conform mutate` process. No command `task check` runs (through every task it calls)
-/// names the audit; the only code that names it is the body of `regenerate` in this module, and
-/// only ignored tests call `regenerate`, which `task check` never runs (R28 (1),
+/// The filter of nextest that selects the regeneration test of every group, in the order of
+/// [`GROUPS`].
+pub(crate) fn audit_filter() -> String {
+    GROUPS
+        .iter()
+        .map(|g| format!("test(=mutation_audit::{})", regeneration_test(g.name)))
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// The acceptance of story `audit-once`, for the groups of story `audit-in-parts`: with `spec/`
+/// unchanged, `task check` starts no `ess verify conform mutate` process. No command `task
+/// check` runs (through every task it calls) names the audit; the only code that names it is
+/// the body of `regenerate` in this module, and only the ignored regeneration tests of the
+/// groups call `regenerate`, one each, which `task check` never runs (R28 (1),
 /// `load_speed::task_slow_runs_the_benchmark_and_task_check_does_not`). The task
-/// [`AUDIT_TASK`] runs the audit alone, as its one step, and nothing else (the CI lane `slow`
-/// runs it, not the benchmark); `task slow` calls it as a step after the benchmark.
+/// [`AUDIT_TASK`] runs the regeneration test of every group and nothing else, one test at a
+/// time, as its one step (the CI lane `slow` runs it, not the benchmark); `task slow` calls it
+/// as a step after the benchmark.
 #[test]
 fn task_check_starts_no_mutation_audit_and_task_slow_runs_it() {
     let taskfile = taskfile();
@@ -637,11 +1168,14 @@ fn task_check_starts_no_mutation_audit_and_task_slow_runs_it() {
 
     let (audit, called) = task_parts(&taskfile, AUDIT_TASK);
     assert!(called.is_empty(), "task {AUDIT_TASK} calls {called:?}");
+    let filter = audit_filter();
     assert!(
         matches!(audit.as_slice(), [line] if line.contains("cargo nextest run")
             && line.contains("--run-ignored only")
-            && line.contains(&format!("-E 'test(=mutation_audit::{REGENERATE})'"))),
-        "task {AUDIT_TASK} runs {REGENERATE} alone: {audit:?}"
+            && line.contains("--test-threads 1")
+            && line.contains(&format!("-E '{filter}'"))
+            && line.matches("-E ").count() == 1),
+        "task {AUDIT_TASK} runs the regeneration test of every group, one at a time ({filter}): {audit:?}"
     );
 
     let slow = taskfile["tasks"]["slow"]["cmds"]
@@ -685,13 +1219,28 @@ fn task_check_starts_no_mutation_audit_and_task_slow_runs_it() {
         .flat_map(|(start, line)| line.match_indices(&call).map(move |(at, _)| start + at))
         .filter(|at| !source[..*at].ends_with("fn "))
         .collect();
-    assert!(!calls.is_empty(), "the slow lane calls regenerate");
+    let mut callers = Vec::new();
     for at in calls {
-        let attributes = attributes_of_enclosing_fn(source, at);
+        let (name, attributes) = enclosing_fn(source, at);
         assert!(
             attributes.iter().any(|a| a.starts_with("#[ignore = "))
                 && attributes.contains(&"#[test]"),
-            "regenerate is called from a test that is not ignored: {attributes:?}"
+            "regenerate is called from {name}, a test that is not ignored: {attributes:?}"
+        );
+        callers.push(name.to_string());
+    }
+    let expected: Vec<String> = GROUPS.iter().map(|g| regeneration_test(g.name)).collect();
+    assert_eq!(
+        callers, expected,
+        "each group's regeneration test calls regenerate once, in the order of GROUPS"
+    );
+    for group in &GROUPS {
+        let test = regeneration_test(group.name);
+        let body = &source[fn_body(source, &test)];
+        assert!(
+            body.contains(&format!("group(\"{}\")", group.name)),
+            "{test} runs the group {}",
+            group.name
         );
     }
 }

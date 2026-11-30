@@ -159,9 +159,11 @@ tasks:
 
   slow:audit:
     desc: >-
-      The ESS mutation audit of spec/, compared byte for byte with the committed result the test
-      step reads, which it rewrites when they differ, and held to the audit's assertions with the
-      exit status of ess (crates/topospec-core/tests/mutation_audit.rs, design § 22 R29). task
-      slow calls it; the CI lane slow (.github/workflows/slow.yml) runs it alone.
+      The ESS mutation audit of spec/, one group of mutant classes at a time, each within the 60 s
+      of a test: each group's result compared byte for byte with its committed file the test step
+      reads, which it rewrites when they differ, and held to the audit's assertions with the exit
+      status of ess; each group prints its mutant count, its time and the load average
+      (crates/topospec-core/tests/mutation_audit.rs, design § 22 R29). task slow calls it; the CI
+      lane slow (.github/workflows/slow.yml) runs it alone.
     cmds:
-      - cargo nextest run -p topospec-core --locked --run-ignored only -E 'test(=mutation_audit::the_committed_mutation_audit_is_a_regeneration_of_spec)'
+      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture --test-threads 1 -E 'test(=mutation_audit::the_refusals_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_writes_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_guards_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_outcomes_group_is_a_regeneration_of_spec)'

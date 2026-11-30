@@ -5,13 +5,19 @@ on:
     branches: [main]
     paths:
       - 'spec/**'
-      - crates/topospec-core/tests/fixtures/mutation-audit.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/refusals.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/writes.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/guards.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/outcomes.json
       - crates/topospec-core/tests/mutation_audit.rs
       - .github/workflows/slow.yml
   pull_request:
     paths:
       - 'spec/**'
-      - crates/topospec-core/tests/fixtures/mutation-audit.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/refusals.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/writes.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/guards.json
+      - crates/topospec-core/tests/fixtures/mutation-audit/outcomes.json
       - crates/topospec-core/tests/mutation_audit.rs
       - .github/workflows/slow.yml
   workflow_dispatch:
@@ -69,7 +75,7 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           "$dir/bin/ess" --version
 
-      - name: The mutation audit of spec/ is rerun and must make the committed result byte for byte (design § 22 R29)
+      - name: The mutation audit of spec/ is rerun group by group and must make each committed result byte for byte (design § 22 R29)
         env:
           CARGO_TERM_COLOR: always
         run: task slow:audit
