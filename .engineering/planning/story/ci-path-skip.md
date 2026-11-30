@@ -12,10 +12,14 @@ scope:
 - confidence: cited
   path: .github/workflows/check.yml
 - confidence: cited
+  path: AGENTS.md
+- confidence: cited
+  path: ci/prose-only.sh
+- confidence: cited
   path: ci/prose-paths.txt
 - confidence: cited
   path: crates/topospec-cli/tests/prose_paths.rs
-revision: 4
+revision: 5
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T02:05:15Z", actor: "human:operator", revision: 4}
