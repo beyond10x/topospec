@@ -131,6 +131,14 @@ jobs:
           echo "$dir/bin" >> "$GITHUB_PATH"
           "$dir/bin/ess" --version
 
+      - name: Fetch the history, branches and tags the baseline of task spec-diff needs (design § 22 R20)
+        if: steps.paths.outputs.prose_only != 'true'
+        run: |
+          set -eu
+          unshallow=
+          if [ "$(git rev-parse --is-shallow-repository)" = true ]; then unshallow=--unshallow; fi
+          git fetch --quiet $unshallow --tags origin '+refs/heads/*:refs/remotes/origin/*'
+
       - name: Run the gate
         if: steps.paths.outputs.prose_only != 'true'
         env:

@@ -1,0 +1,11 @@
+format: ess/38
+system: spec_diff_fixture
+version: v1
+
+summary: >-
+  The fixture pair of the spec-diff gate (crates/topospec-core/tests/spec_diff.rs): one closed
+  enumeration of edge types, stored in an entity. The copy `variant-removed` differs from
+  `unchanged` only in the removed variant `calls`.
+
+domains:
+  - spec_diff_fixture.edges
