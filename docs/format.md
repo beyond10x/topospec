@@ -94,7 +94,7 @@ refuses each of these as an unknown field until a story makes it read them:
 | `Relationship` | `optional`, `scope`, `conditions`, `environment`, `version_constraint` |
 | `Contract` | `visibility`, `version_scheme`, `compatibility_policy` |
 | `Ecosystem` | `policy_refs` (`schema_version` is the file's `schema`, and `aliases` are read at the top of the file) |
-| `Policy`, `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+| `Exception`, `Observation`, `Change` | the entities: this format declares none of them; it declares policies, `scope` as `select` and `predicate` as `assert` ([`policy.md`](policy.md)) |
 
 The ID character set of the model (the newtype `Id`, its alphabet and invariants) is the one
 `TS-ID-CHARS` checks.
@@ -156,8 +156,8 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 
 | code | finding |
 |---|---|
-| `TS-INPUT-SIZE` | a file is over 16 MiB, an ecosystem file names over 1,024 system files, or the files read are over 64 MiB together; such input is not parsed (design § 22 R11, R12) |
-| `TS-FILE` | a file cannot be read, or a system file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice; or text that is not a file names system files |
+| `TS-INPUT-SIZE` | a file is over 16 MiB, an ecosystem file names over 1,024 system files or over 1,024 policy files, or the files read, policy files included, are over 64 MiB together; such input is not parsed (design § 22 R11, R12) |
+| `TS-FILE` | a file cannot be read, or a system or policy file is named by an absolute path, a path with a `..`, `.` or empty part, a path that leaves the ecosystem file's directory through a symbolic link, a path that is not a regular file, or twice across `system_files` and `policy_files`; or text that is not a file names system or policy files |
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |

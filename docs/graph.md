@@ -38,14 +38,24 @@ the build view does (`Projection::select_by_provider`, [`policy.md`](policy.md))
 ## Graph predicates
 
 The predicates sit behind the trait `GraphPredicates` (design § 22 R7). The trait holds what a
-built check uses: cycles for TS003, the layer matrix for TS004 and reachability with a witness path
-for TS005 ([`policy.md`](policy.md)); reverse reachability, the containment tree and the graph diff
+built check uses: cycles for TS003, the layer matrix for TS004 and reachability from many starts,
+each a breadth-first tree that gives a witness path, for TS005 ([`policy.md`](policy.md)); reverse
+reachability, the containment tree and the graph diff
 join it with the first check that needs each. `LocalPredicates` implements it until MetaSpec's
 shared graph-predicate library does.
 
 A cycle is a strongly connected component of two or more nodes, or one node with an edge to
 itself. It is reported as its member labels in byte order; cycles come in byte order of those
 lists, each once.
+
+A node is also named by its position: the nodes of a projection in byte order of their labels,
+`Projection::position` and `Projection::label`. `reachable` takes a list of start positions and
+builds the adjacency once for all of them. For each start, in the order given, it returns a
+`Reach`: every node reachable from the start by one or more edges, in position order, each with
+its parent, the node before it on a shortest path found breadth first with the targets of each
+node taken in byte order. The start reaches itself only through a cycle. `Reach::path` reads the
+witness path from the start to one reached node out of the parents, both ends included, so a
+caller builds a path only for a node it reports.
 
 ## TS003
 

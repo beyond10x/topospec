@@ -8,7 +8,7 @@ decision record.
 
 ## State
 
-Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
+Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec validate` loads, normalizes and resolves an ecosystem file and the system files it names (`docs/format.md`), and accepts the b10x fixture (`fixtures/b10x/`, six systems) and reports build cycles (TS003, `docs/graph.md`); it evaluates the policies of the topology (TS003 to TS005, `docs/policy.md`), printing a `mode: report` finding and exiting 1 on an enforced one, and `topospec validate --strict` fails on any `error` finding; `topospec graph --view build --format mermaid` renders the build projection (`fixtures/b10x/generated/build.mmd`); every other subcommand exits 2 "not implemented" until its story lands. Public repository.
 
 ## Map
 

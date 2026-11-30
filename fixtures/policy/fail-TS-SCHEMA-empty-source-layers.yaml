@@ -1,0 +1,20 @@
+# TS-SCHEMA: a policy whose source_layers is empty selects no system, so it can never report
+# (docs/policy.md). The loader refuses it and the run exits 2.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+policies:
+  - id: demo:foundation-independence
+    select: {source_layers: [], edge_types: [build_depends_on]}
+    assert: {reachable_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: A foundation builds on no system of a higher layer.

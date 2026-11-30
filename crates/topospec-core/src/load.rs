@@ -22,7 +22,9 @@ use crate::model::{
     EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
     SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
 };
-use crate::policy::{GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers};
+use crate::policy::{
+    GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
+};
 use crate::resolve::{Resolved, resolve};
 
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
@@ -935,6 +937,10 @@ impl Reader {
             );
             return None;
         }
+        if let Some((key, message)) = never_reports(&select, &predicate) {
+            self.report(format!("{}.{key}", f.at("assert")), message);
+            return None;
+        }
         Some(Policy {
             id: id?,
             select,
@@ -995,7 +1001,13 @@ impl Reader {
             return None;
         }
         let source_layers = if let Some(node) = f.get("source_layers") {
-            Some(self.enum_list(node, &f.at("source_layers"), Layer::ALL, Layer::as_str)?)
+            let at = f.at("source_layers");
+            let layers = self.enum_list(node, &at, Layer::ALL, Layer::as_str)?;
+            if layers.is_empty() {
+                self.report(at, "must not be empty");
+                return None;
+            }
+            Some(layers)
         } else if f.get("source_layer").is_some() {
             let value = self.required(&f, "source_layer");
             Some(vec![self.one_of(
@@ -1039,6 +1051,10 @@ impl Reader {
                 Node::Seq(_) => self
                     .enum_list(value, &at, Layer::ALL, Layer::as_str)
                     .map(|list| Predicate::TargetLayers(TargetLayers::List(list))),
+                Node::Map(entries) if entries.is_empty() => {
+                    self.report(at, "must not be empty");
+                    None
+                }
                 Node::Map(_) => {
                     let names: Vec<&str> = Layer::ALL.iter().map(|l| l.as_str()).collect();
                     let rows = self.fields(value, &at, &names)?;
@@ -1056,7 +1072,10 @@ impl Reader {
                         })
                         .collect();
                     let matrix: Option<BTreeMap<Layer, Vec<Layer>>> = matrix.into_iter().collect();
-                    matrix.map(|rows| Predicate::TargetLayers(TargetLayers::Matrix(rows)))
+                    // A mapping of unknown keys only has no row; its keys are reported above.
+                    matrix
+                        .filter(|rows| !rows.is_empty())
+                        .map(|rows| Predicate::TargetLayers(TargetLayers::Matrix(rows)))
                 }
                 _ => {
                     self.report(
