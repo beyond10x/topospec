@@ -2,7 +2,9 @@
 # Reads changed paths on stdin, one per line. Exits 0 when at least one path was given and every
 # path matches a pattern of prose-paths.txt (beside this script, shell `case` glob syntax, one
 # per line) and no line `!<pattern>` of it: a pull request changing only such paths skips the
-# build and the tests. A line `!<pattern>` names files a test reads, which are never prose.
+# build and the tests. A line `!<pattern>` names files a test reads, which are never prose. A `*`
+# of a `case` pattern matches `/` too, so `!fixtures/*` holds every path under fixtures/, at any
+# depth.
 # Exits 1 otherwise, 2 when the pattern list is missing or holds no pattern.
 set -eu
 

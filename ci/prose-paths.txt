@@ -4,3 +4,6 @@
 !docs/format.md
 !docs/kpis.md
 !docs/metaspec-pack.md
+!crates/*
+!fixtures/*
+!spec/*
