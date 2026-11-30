@@ -156,7 +156,7 @@ fn the_slow_lane_runs_on_a_change_of_spec_the_result_or_its_test_and_nothing_els
         assert!(runs(path), "a change of {path} runs the lane");
     }
     for path in [
-        "README.md",
+        "docs/notes.md",
         "Taskfile.yml",
         CHECK_WORKFLOW,
         "docs/design/topospec-v0.1.md",
