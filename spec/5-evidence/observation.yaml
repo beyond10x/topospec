@@ -1,0 +1,43 @@
+domain: topospec.observation
+
+summary: >-
+  The observations, evidence-backed assertions about the current realization (design § 6.1,
+  § 10.3).
+
+naming:
+  wire: observation
+  display: Observation
+
+entities:
+  - name: topospec.observation.Observation
+    naming:
+      summary: >-
+        An evidence-backed assertion about the current realization, at one revision, by one
+        collector (§ 6.1, § 10.3).
+    # § 6.1 lists no ID for an observation; it keeps the `id` of its record in § 10.3
+    # (§ 22 R10).
+    identity:
+      name: observation_id
+      type: topospec.shared.ObservationId
+    fields:
+      - name: subject
+        type: topospec.shared.EndpointRef
+      # JSON in the ESS model for v0.1 (an edge assertion in § 10.3); the Rust checker types it
+      # (§ 22 R10).
+      - name: assertion
+        type: Json
+      - name: source
+        type: String
+        summary: Where the evidence was read, such as a repository URL (`evidence.repository` in § 10.3).
+      - name: revision
+        type: String
+        summary: The immutable revision the evidence was read at (§ 10.2, § 10.3).
+      - name: collector
+        type: String
+        summary: The collector and its version, such as `cargo-adapter@0.1.0` (§ 10.3).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

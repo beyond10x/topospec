@@ -1,0 +1,294 @@
+domain: topospec.system
+
+summary: >-
+  Systems, their bindings, and the lifecycle of a system with one command per transition
+  (design § 6.1, § 6.3, § 6.6, § 11).
+
+naming:
+  wire: system
+  display: System
+
+entities:
+  - name: topospec.system.System
+    naming:
+      summary: An independently identifiable unit of architectural responsibility (§ 6.1).
+    identity:
+      name: system_id
+      type: topospec.shared.SystemId
+    fields:
+      - name: kind
+        type: topospec.shared.SystemKind
+        summary: The one primary kind (§ 6.3).
+      - name: purpose
+        type: String
+      - name: owner
+        type: topospec.shared.OwnerRef
+      - name: domain
+        type: topospec.shared.DomainId
+        summary: The primary domain (§ 6.3).
+      - name: layer
+        type: Optional<topospec.shared.Layer>
+        summary: >-
+          The layer the layer matrix reads (§ 9.3, TS004); absent for a system that takes no
+          part in the layer scheme (§ 6.3).
+    relations:
+      # A Binding belongs to one System, and a System has many Bindings. One repository that
+      # hosts several systems is several Bindings with the same locator; that is the
+      # many-to-many of § 6.6 (§ 22 R10).
+      - name: bindings
+        kind: owns
+        target: topospec.system.Binding
+        cardinality: many
+        via: system_id
+    # The lifecycle of § 6.3 and § 11.1. The state is the system's one current lifecycle value;
+    # each state is spelled on the wire as § 6.3 spells it. Transition names other than
+    # `requalify` (the one labelled transition of § 11.1) are the operation names of § 11.2
+    # where one exists (`graduate`, `deprecate`, `retire`), else the state they lead to
+    # (`incubate`, `validate`).
+    lifecycle:
+      initial: Experimental
+      states:
+        - {name: Experimental, wire: experimental}
+        - {name: Incubating, wire: incubating}
+        - {name: Validated, wire: validated}
+        - {name: Graduated, wire: graduated}
+        - {name: Deprecated, wire: deprecated}
+        - {name: Retired, wire: retired}
+      terminal: [Retired]
+      transitions:
+        - {name: incubate, from: [Experimental], to: Incubating}
+        - {name: validate, from: [Incubating], to: Validated}
+        - {name: graduate, from: [Validated], to: Graduated}
+        - name: deprecate
+          from: [Incubating, Validated, Graduated]
+          to: Deprecated
+        - name: retire
+          from: [Experimental, Deprecated]
+          to: Retired
+        - name: requalify
+          from: [Validated]
+          to: Incubating
+          summary: Requalification (§ 11.1).
+
+  - name: topospec.system.Binding
+    naming:
+      summary: A physical realization or location of a system (§ 6.1, § 6.6).
+    identity:
+      name: binding_id
+      type: topospec.shared.BindingId
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.BindingKind
+      - name: locator
+        type: String
+        summary: Where the binding is, such as a repository URL (§ 8).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]
+
+errors:
+  - name: topospec.system.SystemStateConflict
+    summary: The system is not in a lifecycle state this transition leaves, so nothing moved.
+    fields:
+      - name: state
+        type: topospec.system.System.State
+
+# One command per transition of § 11.1. The preconditions of § 11.2 and § 11.3 are checked by
+# the TopoSpec policies, not as ESS guards in v0.1 (§ 22 R10): every transition is authorized
+# under TS013 (lifecycle transitions authorized, with approval evidence), graduation also
+# under the graduation policy of § 11.3.
+commands:
+  # The entry `[*] --> experimental` of § 11.1: § 11.2 Introduce sets a new immutable identity,
+  # its purpose and owner, and the initial lifecycle.
+  - name: topospec.system.IntroduceSystem
+    naming:
+      wire: introduce-system
+      display: Introduce a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.SystemKind
+      - name: purpose
+        type: String
+      - name: owner
+        type: topospec.shared.OwnerRef
+      - name: domain
+        type: topospec.shared.DomainId
+      - name: layer
+        type: Optional<topospec.shared.Layer>
+    outcomes:
+      - name: introduced
+        creates: topospec.system.System
+        instance: system_id
+        sets:
+          kind: input.kind
+          purpose: input.purpose
+          owner: input.owner
+          domain: input.domain
+          layer: input.layer
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Experimental
+        summary: The system exists and is experimental.
+
+  - name: topospec.system.IncubateSystem
+    naming:
+      wire: incubate-system
+      display: Incubate a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: incubated
+        moves: topospec.system.System.incubate
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Incubating
+        summary: The system is incubating.
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not experimental, so nothing moved.
+
+  - name: topospec.system.ValidateSystem
+    naming:
+      wire: validate-system
+      display: Validate a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: validated
+        moves: topospec.system.System.validate
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Validated
+        summary: The system is validated.
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not incubating, so nothing moved.
+
+  - name: topospec.system.GraduateSystem
+    naming:
+      wire: graduate-system
+      display: Graduate a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: graduated
+        moves: topospec.system.System.graduate
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Graduated
+        summary: The system is graduated.
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not validated, so nothing moved.
+
+  # The replacement or migration plan and the support window of § 11.2 Deprecate are checked by
+  # TS013 (lifecycle transitions authorized), not by an ESS guard (§ 22 R10).
+  - name: topospec.system.DeprecateSystem
+    naming:
+      wire: deprecate-system
+      display: Deprecate a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: deprecated
+        moves: topospec.system.System.deprecate
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Deprecated
+        summary: The system is deprecated.
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not incubating, validated or graduated, so nothing moved.
+
+  # § 11.2 Retire requires no unresolved mandatory consumers: TS016 (retired systems have no
+  # unresolved required consumers), a reverse-reachability check of the Rust checker (§ 22 R7),
+  # not an ESS guard (§ 22 R10).
+  - name: topospec.system.RetireSystem
+    naming:
+      wire: retire-system
+      display: Retire a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: retired
+        moves: topospec.system.System.retire
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Retired
+        summary: The system is retired; its identity is kept and never reused (§ 6.2).
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not experimental or deprecated, so nothing moved.
+
+  - name: topospec.system.RequalifySystem
+    naming:
+      wire: requalify-system
+      display: Requalify a system
+    input:
+      - name: system_id
+        type: topospec.shared.SystemId
+    outcomes:
+      - name: requalified
+        moves: topospec.system.System.requalify
+        instance: system_id
+        emits:
+          - topospec.system.SystemLifecycleChanged
+        payload:
+          topospec.system.SystemLifecycleChanged:
+            system_id: input.system_id
+            lifecycle: Incubating
+        summary: The validated system is incubating again.
+      - name: wrong-state
+        wrong_state: true
+        error: topospec.system.SystemStateConflict
+        summary: The system is not validated, so nothing moved.
+
+events:
+  - name: topospec.system.SystemLifecycleChanged
+    naming:
+      summary: A system took a lifecycle transition and now holds `lifecycle`.
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: lifecycle
+        type: topospec.system.System.State

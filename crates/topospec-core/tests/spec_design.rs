@@ -66,15 +66,15 @@ const EDGE_TYPES: [&str; 14] = [
 ];
 
 /// `spec/` declares exactly the 14 edge types of § 7, and the negative example that claims to
-/// copy them ("as spec/domains/topology.yaml declares them") does. Without this, a 15th edge
+/// copy them ("as spec/0-foundation/shared.yaml declares them") does. Without this, a 15th edge
 /// type such as `depends_on` added to `spec/` leaves every other test green: the negative
 /// example only reads its own copy.
 #[test]
 fn edge_type_is_the_closed_set_of_section_7_in_spec_and_its_negative_example() {
-    let spec = strings(&inspect("topospec.topology.EdgeType")["types"]["body"]["variants"]);
+    let spec = strings(&inspect("topospec.shared.EdgeType")["types"]["body"]["variants"]);
     assert_eq!(spec, EDGE_TYPES, "spec/ EdgeType is not the § 7 set");
 
-    let path = spec_dir().join("negative/edge-type-outside-enumeration/domains/topology.yaml");
+    let path = spec_dir().join("negative/edge-type-outside-enumeration/0-foundation/shared.yaml");
     let text = std::fs::read_to_string(&path).expect("the negative example reads");
     let doc: serde_yaml_ng::Value =
         serde_yaml_ng::from_str(&text).expect("the negative example parses");
@@ -82,7 +82,7 @@ fn edge_type_is_the_closed_set_of_section_7_in_spec_and_its_negative_example() {
         .as_sequence()
         .expect("types")
         .iter()
-        .find(|t| t["name"].as_str() == Some("topospec.topology.EdgeType"))
+        .find(|t| t["name"].as_str() == Some("topospec.shared.EdgeType"))
         .expect("the negative example declares EdgeType");
     let copied: Vec<String> = edge["variants"]
         .as_sequence()
@@ -100,7 +100,7 @@ fn edge_type_is_the_closed_set_of_section_7_in_spec_and_its_negative_example() {
 /// entered at `experimental` and moved by exactly the nine arrows of § 11.1.
 #[test]
 fn system_lifecycle_is_section_6_3_and_section_11_1() {
-    let lifecycle = &inspect("topospec.topology.System")["entities"]["lifecycle"];
+    let lifecycle = &inspect("topospec.system.System")["entities"]["lifecycle"];
     assert_eq!(lifecycle["initial"], "Experimental");
     assert_eq!(strings(&lifecycle["terminal"]), ["Retired"]);
 
@@ -170,23 +170,32 @@ fn field_names(entity: &str) -> BTreeSet<String> {
 fn each_noun_carries_the_section_6_1_minimum_fields() {
     let minimum: [(&str, &[&str]); 10] = [
         (
-            "Ecosystem",
+            "ecosystem.Ecosystem",
             &["ecosystem_id", "schema_version", "policy_refs"],
         ),
-        ("System", &["system_id", "kind", "purpose", "owner"]),
-        ("Binding", &["binding_id", "system_id", "kind", "locator"]),
+        ("system.System", &["system_id", "kind", "purpose", "owner"]),
         (
-            "Relationship",
+            "system.Binding",
+            &["binding_id", "system_id", "kind", "locator"],
+        ),
+        (
+            "relationship.Relationship",
             &["relationship_id", "source", "target", "type"],
         ),
-        ("Capability", &["capability_id", "context", "provider"]),
         (
-            "Contract",
+            "capability.Capability",
+            &["capability_id", "context", "provider"],
+        ),
+        (
+            "contract.Contract",
             &["contract_id", "provider", "kind", "stability", "reference"],
         ),
-        ("Policy", &["policy_id", "scope", "severity", "predicate"]),
         (
-            "Exception",
+            "policy.Policy",
+            &["policy_id", "scope", "severity", "predicate"],
+        ),
+        (
+            "policy.Exception",
             &[
                 "exception_id",
                 "policy_id",
@@ -197,16 +206,16 @@ fn each_noun_carries_the_section_6_1_minimum_fields() {
             ],
         ),
         (
-            "Observation",
+            "observation.Observation",
             &["subject", "assertion", "source", "revision", "collector"],
         ),
         (
-            "Change",
+            "change.Change",
             &["change_id", "base_revision", "operations", "actor"],
         ),
     ];
     for (noun, fields) in minimum {
-        let have = field_names(&format!("topospec.topology.{noun}"));
+        let have = field_names(&format!("topospec.{noun}"));
         for field in fields {
             assert!(
                 have.contains(*field),
@@ -223,11 +232,157 @@ fn each_noun_carries_the_section_6_1_minimum_fields() {
 /// layer of each system.
 #[test]
 fn system_keeps_a_reference_to_its_domain_and_its_layer() {
-    let have = field_names("topospec.topology.System");
+    let have = field_names("topospec.system.System");
     for field in ["domain", "layer"] {
         assert!(
             have.contains(field),
             "System has no `{field}` reference field; it has {have:?}"
         );
     }
+}
+
+/// The blocks of design § 22 R13, in layer order: each is one ESS domain `topospec.<block>` in
+/// the file `<n>-<layer>/<block>.yaml` directly under `spec/`, the numbered layer directory
+/// MetaSpec reads a pack's layer from.
+const BLOCKS: [(&str, &str); 9] = [
+    ("0-foundation", "shared"),
+    ("1-governance", "policy"),
+    ("2-model", "system"),
+    ("3-boundary", "capability"),
+    ("3-boundary", "contract"),
+    ("4-composition", "ecosystem"),
+    ("4-composition", "relationship"),
+    ("5-evidence", "observation"),
+    ("6-evolution", "change"),
+];
+
+/// The one domain the blocks replaced, spelled in two parts so that this file does not name it.
+const REPLACED_DOMAIN: &str = concat!("topospec", ".topology");
+
+fn yaml(path: &Path) -> serde_yaml_ng::Value {
+    let text = std::fs::read_to_string(path)
+        .unwrap_or_else(|error| panic!("{} reads: {error}", path.display()));
+    serde_yaml_ng::from_str(&text)
+        .unwrap_or_else(|error| panic!("{} parses: {error}", path.display()))
+}
+
+fn texts(value: &serde_yaml_ng::Value, what: &str) -> Vec<String> {
+    value
+        .as_sequence()
+        .unwrap_or_else(|| panic!("{what} is a list"))
+        .iter()
+        .map(|v| v.as_str().expect("a text").to_string())
+        .collect()
+}
+
+#[test]
+fn each_block_is_one_domain_in_a_numbered_layer_directory() {
+    let listed = texts(
+        &yaml(&spec_dir().join("ess-inputs.yaml"))["specification"],
+        "spec/ess-inputs.yaml specification",
+    );
+    let mut files = vec!["system.yaml".to_string()];
+    files.extend(BLOCKS.map(|(layer, block)| format!("{layer}/{block}.yaml")));
+    assert_eq!(
+        listed, files,
+        "spec/ess-inputs.yaml does not list the blocks in layer order"
+    );
+
+    let domains = texts(
+        &yaml(&spec_dir().join("system.yaml"))["domains"],
+        "spec/system.yaml domains",
+    );
+    let expected: Vec<String> = BLOCKS.map(|(_, block)| format!("topospec.{block}")).into();
+    assert_eq!(
+        domains, expected,
+        "spec/system.yaml does not name the blocks"
+    );
+
+    for (layer, block) in BLOCKS {
+        let doc = yaml(&spec_dir().join(format!("{layer}/{block}.yaml")));
+        assert_eq!(
+            doc["domain"].as_str(),
+            Some(format!("topospec.{block}").as_str()),
+            "spec/{layer}/{block}.yaml does not declare the domain of its block"
+        );
+    }
+}
+
+/// A negative example keeps each of its domains where `spec/` keeps it, so that it differs from
+/// `spec/` only in its defect.
+#[test]
+fn each_negative_example_keeps_its_domains_in_their_layer_directories() {
+    let negative = spec_dir().join("negative");
+    for entry in std::fs::read_dir(&negative).expect("spec/negative/ exists") {
+        let dir = entry.expect("a readable directory entry").path();
+        if !dir.is_dir() {
+            continue;
+        }
+        let listed = texts(
+            &yaml(&dir.join("ess-inputs.yaml"))["specification"],
+            "a negative example's specification",
+        );
+        for file in listed.iter().filter(|f| *f != "system.yaml") {
+            let place = BLOCKS
+                .iter()
+                .any(|(layer, block)| *file == format!("{layer}/{block}.yaml"));
+            assert!(
+                place,
+                "{} lists {file}, which is no block file of spec/",
+                dir.display()
+            );
+        }
+    }
+}
+
+fn files_below(dir: &Path, found: &mut Vec<PathBuf>) {
+    for entry in std::fs::read_dir(dir).expect("a readable directory") {
+        let path = entry.expect("a readable directory entry").path();
+        if path.is_dir() {
+            files_below(&path, found);
+        } else {
+            found.push(path);
+        }
+    }
+}
+
+#[test]
+fn no_file_under_spec_names_the_replaced_domain() {
+    assert!(
+        !spec_dir().join("domains").exists(),
+        "spec/domains/ still exists; the blocks live in layer directories"
+    );
+    let mut files = Vec::new();
+    files_below(&spec_dir(), &mut files);
+    for file in files {
+        let text = std::fs::read_to_string(&file)
+            .unwrap_or_else(|error| panic!("{} reads: {error}", file.display()));
+        assert!(
+            !text.contains(REPLACED_DOMAIN),
+            "{} names the replaced domain {REPLACED_DOMAIN}",
+            file.display()
+        );
+    }
+}
+
+/// `ci/pack-manifest.yaml` is the draft MetaSpec manifest of this pack
+/// (docs/design/metaspec-pack-answers.md, answer 7): its blocks are the domains of `spec/`,
+/// named without the `topospec.` prefix.
+#[test]
+fn the_pack_manifest_reads_the_blocks_of_spec() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ci/pack-manifest.yaml");
+    let doc = yaml(&path);
+    for (key, value) in [
+        ("format", "metaspec-pack/1"),
+        ("pack", "topospec"),
+        ("visibility", "public"),
+    ] {
+        assert_eq!(
+            doc[key].as_str(),
+            Some(value),
+            "ci/pack-manifest.yaml `{key}`"
+        );
+    }
+    assert_eq!(doc["blocks"]["path"].as_str(), Some("spec"));
+    assert_eq!(doc["blocks"]["strip_prefix"].as_str(), Some("topospec."));
 }

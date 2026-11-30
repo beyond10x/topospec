@@ -2,7 +2,8 @@
 
 `topospec validate --spec <file>` reads one YAML file in this format, the ecosystem file, and the
 system files it names. The design is [`design/topospec-v0.1.md`](design/topospec-v0.1.md) § 6 to
-§ 8; the typed model is the ESS system in [`../spec/`](../spec/). Fixtures:
+§ 8; the typed model is the ESS system in [`../spec/`](../spec/), one domain per block in
+numbered layer directories (design § 22 R13). Fixtures:
 [`../fixtures/validate/`](../fixtures/validate/) and the b10x instance
 [`../fixtures/b10x/`](../fixtures/b10x/).
 
@@ -54,7 +55,8 @@ relationships:                       # optional
   and no `/` at the start (design § 22 R9, R11). A scoped ID uses `/`, as in `demo:alpha/parse`.
 - Closed sets: system `kind`, `layer`, `lifecycle`, binding `kind`, contract `kind` and
   `stability`, endpoint `kind` and relationship `type` take exactly the values of
-  `spec/domains/topology.yaml`.
+  `spec/0-foundation/shared.yaml`, and `lifecycle` the wire values of the `System` lifecycle in
+  `spec/2-model/system.yaml`.
 - An alias's `target` is a system ID or another alias.
 - Endpoint kinds `system`, `capability` and `contract` must name a declared entity of that kind
   (a `system` endpoint may name an alias). `component` names nothing yet: this version declares no

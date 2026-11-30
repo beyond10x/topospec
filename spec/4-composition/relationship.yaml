@@ -1,0 +1,38 @@
+domain: topospec.relationship
+
+summary: >-
+  The relationships, typed directed edges of the relationship algebra (design § 6.1, § 7).
+
+naming:
+  wire: relationship
+  display: Relationship
+
+entities:
+  - name: topospec.relationship.Relationship
+    naming:
+      summary: >-
+        A typed directed edge from a source to a target (§ 6.1, § 7). An entity, not an ESS
+        relation, because it carries attributes of its own (§ 22 R8).
+    identity:
+      name: relationship_id
+      type: topospec.shared.RelationshipId
+    fields:
+      - name: source
+        type: topospec.shared.EndpointRef
+      - name: target
+        type: topospec.shared.EndpointRef
+      - name: type
+        type: topospec.shared.EdgeType
+      - name: status
+        type: Optional<topospec.shared.RelationshipStatus>
+        summary: Proposed or accepted (§ 8); absent where the declaration does not say (§ 22 R12).
+      - name: justification
+        type: Optional<String>
+        summary: >-
+          Why the edge is declared, such as the manifest line that motivates it (§ 7, § 22 R12).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]

@@ -1,8 +1,8 @@
 //! Typed entities, relationships, schema versions and canonical serialization.
 //!
-//! The types mirror the ESS system in `spec/domains/topology.yaml` for the nouns the first slice
-//! reads from a declaration file (design § 6, § 8). The authored form is described in
-//! `docs/format.md`.
+//! The types mirror the ESS system in `spec/` (one domain per block, design § 22 R13) for the
+//! nouns the first slice reads from a declaration file (design § 6, § 8). The authored form is
+//! described in `docs/format.md`.
 
 use std::fmt;
 

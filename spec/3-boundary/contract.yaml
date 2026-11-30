@@ -1,0 +1,42 @@
+domain: topospec.contract
+
+summary: >-
+  The contracts a provider exposes (design § 6.1, § 6.5).
+
+naming:
+  wire: contract
+  display: Contract
+
+entities:
+  - name: topospec.contract.Contract
+    naming:
+      summary: >-
+        A versioned boundary describing permitted interaction, exposed by a provider (§ 6.1,
+        § 6.5). Its ID is stable and scoped by its provider (§ 6.2).
+    identity:
+      name: contract_id
+      type: topospec.shared.ContractId
+    fields:
+      - name: provider
+        type: topospec.shared.SystemId
+      - name: kind
+        type: topospec.shared.ContractKind
+      - name: stability
+        type: topospec.shared.Stability
+      # Required: the minimum fields of § 6.1 govern over "where available" in § 6.5
+      # (§ 22 R10).
+      - name: reference
+        type: String
+        summary: The artifact reference or digest of the contract (§ 6.5).
+    relations:
+      - name: provided_by
+        kind: references
+        target: topospec.system.System
+        cardinality: one
+        via: provider
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
+    lifecycle:
+      initial: Declared
+      states: [Declared]
+      terminal: [Declared]
