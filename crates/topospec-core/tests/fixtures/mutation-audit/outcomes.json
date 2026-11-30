@@ -1,0 +1,498 @@
+{
+  "classes": [
+    "emit-drop",
+    "emit-swap",
+    "from-drop",
+    "transition-to"
+  ],
+  "command": "ess verify conform mutate --path . --target interpreted --scenarios scenarios --strict-requires --format json --class emit-drop --class emit-swap --class from-drop --class transition-to",
+  "ess": "0.99.22",
+  "ess_exit": 3,
+  "format": "topospec-mutation-audit/2",
+  "group": "outcomes",
+  "offered_classes": [
+    "from-drop",
+    "transition-to",
+    "guard-boundary",
+    "sets-retarget",
+    "guard-negate",
+    "guard-connective",
+    "error-swap",
+    "emit-drop",
+    "order-flip",
+    "sets-drop",
+    "precedence-swap",
+    "emit-swap",
+    "grant-drop",
+    "grant-add"
+  ],
+  "report": {
+    "baseline": {
+      "not_scored": [],
+      "refusals": 9,
+      "scenarios": 100
+    },
+    "counts": {
+      "equivalent": 0,
+      "inconclusive": 0,
+      "killed": 5,
+      "mutants": 23,
+      "stillborn": 18,
+      "survived": 0,
+      "unwitnessed": 0
+    },
+    "format": "ess-mutation-report/8",
+    "implementation": "interpreted",
+    "mutants": [
+      {
+        "change": "`topospec.change.SystemRelocated` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.change.RelocateSystem/relocated/topospec.change.SystemRelocated",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `relocated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemAssessed` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.AssessSystem/assessed/topospec.ecosystem.SystemAssessed",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `assessed` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.EcosystemDeclared` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.DeclareEcosystem/declared/topospec.ecosystem.EcosystemDeclared",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `declared` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemLifecycleDeclared` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/topospec.ecosystem.SystemLifecycleDeclared",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `declared` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemDeclaredStateChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.EnterDeclaredState/entered/topospec.ecosystem.SystemDeclaredStateChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `entered` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemDeclaredStateChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.TakeDeclaredTransition/taken/topospec.ecosystem.SystemDeclaredStateChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `taken` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.policy.ApprovalRecorded` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.policy.RecordApproval/recorded/topospec.policy.ApprovalRecorded",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `recorded` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemBound` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.BindSystem/bound/topospec.system.SystemBound",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `bound` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.DeprecateSystem/deprecated/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `deprecated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.GraduateSystem/graduated/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `graduated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.IncubateSystem/incubated/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `incubated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.IntroduceSystem/introduced/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `introduced` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.RequalifySystem/requalified/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `requalified` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.RetireSystem/retired/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `retired` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemRevised` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.ReviseSystem/revised/topospec.system.SystemRevised",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `revised` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.system.SystemLifecycleChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.system.ValidateSystem/validated/topospec.system.SystemLifecycleChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `validated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`from: [Graduated, Incubating, Validated]` becomes `from: [Incubating, Validated]`",
+        "class": "from-drop",
+        "id": "from-drop/topospec.system.System.deprecate/Graduated",
+        "stillborn": {
+          "cause": "ESS-ENTITY-011",
+          "code": "ESS-MUTATE-002",
+          "message": "`Graduated` has no outgoing transition and is not declared terminal, so an entity that reaches it is stuck"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`from: [Graduated, Incubating, Validated]` becomes `from: [Graduated, Validated]`",
+        "class": "from-drop",
+        "id": "from-drop/topospec.system.System.deprecate/Incubating",
+        "killers": [
+          "topospec.system.System/state/Incubating/refuses/topospec.system.DeprecateSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 101,
+        "verdict": "killed"
+      },
+      {
+        "change": "`from: [Graduated, Incubating, Validated]` becomes `from: [Graduated, Incubating]`",
+        "class": "from-drop",
+        "id": "from-drop/topospec.system.System.deprecate/Validated",
+        "killers": [
+          "topospec.system.System/state/Validated/refuses/topospec.system.DeprecateSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 101,
+        "verdict": "killed"
+      },
+      {
+        "change": "`from: [Deprecated, Experimental]` becomes `from: [Experimental]`",
+        "class": "from-drop",
+        "id": "from-drop/topospec.system.System.retire/Deprecated",
+        "stillborn": {
+          "cause": "ESS-ENTITY-011",
+          "code": "ESS-MUTATE-002",
+          "message": "`Deprecated` has no outgoing transition and is not declared terminal, so an entity that reaches it is stuck"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`from: [Deprecated, Experimental]` becomes `from: [Deprecated]`",
+        "class": "from-drop",
+        "id": "from-drop/topospec.system.System.retire/Experimental",
+        "killers": [
+          "topospec.system.System/state/Experimental/refuses/topospec.system.RetireSystem",
+          "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
+        ],
+        "refusals": 9,
+        "scenarios": 101,
+        "verdict": "killed"
+      },
+      {
+        "change": "`to: Incubating` becomes `to: Validated`",
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.incubate",
+        "killers": [
+          "topospec.system.GraduateSystem/outcome/graduated",
+          "topospec.system.IncubateSystem/outcome/incubated",
+          "topospec.system.RequalifySystem/outcome/requalified",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.RetireSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.RetireSystem",
+          "topospec.system.System/state/Validated/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/transition/deprecate/by/topospec.system.DeprecateSystem/deprecated",
+          "topospec.system.System/transition/graduate/by/topospec.system.GraduateSystem/graduated",
+          "topospec.system.System/transition/incubate/by/topospec.system.IncubateSystem/incubated",
+          "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified",
+          "topospec.system.System/transition/validate/by/topospec.system.ValidateSystem/validated",
+          "topospec.system.ValidateSystem/outcome/validated",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`to: Incubating` becomes `to: Deprecated`",
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.requalify",
+        "killers": [
+          "topospec.system.RequalifySystem/outcome/requalified",
+          "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      }
+    ],
+    "spec_digest": "898af941667eae0a9471914841ac571f2757010fbeb3d1d47ebe0a983cff18ac",
+    "specification": "topospec v1",
+    "unavailable_sites": [
+      {
+        "class": "emit-swap",
+        "command": "topospec.change.RelocateSystem",
+        "event": "topospec.change.SystemRelocated",
+        "id": "emit-swap/topospec.change.RelocateSystem/relocated/topospec.change.SystemRelocated",
+        "outcome": "relocated",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.change.SystemRelocated` has exactly its fields, is published by every component that accepts `topospec.change.RelocateSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.AssessSystem",
+        "event": "topospec.ecosystem.SystemAssessed",
+        "id": "emit-swap/topospec.ecosystem.AssessSystem/assessed/topospec.ecosystem.SystemAssessed",
+        "outcome": "assessed",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemAssessed` has exactly its fields, is published by every component that accepts `topospec.ecosystem.AssessSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.DeclareEcosystem",
+        "event": "topospec.ecosystem.EcosystemDeclared",
+        "id": "emit-swap/topospec.ecosystem.DeclareEcosystem/declared/topospec.ecosystem.EcosystemDeclared",
+        "outcome": "declared",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.EcosystemDeclared` has exactly its fields, is published by every component that accepts `topospec.ecosystem.DeclareEcosystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.DeclareSystemLifecycle",
+        "event": "topospec.ecosystem.SystemLifecycleDeclared",
+        "id": "emit-swap/topospec.ecosystem.DeclareSystemLifecycle/declared/topospec.ecosystem.SystemLifecycleDeclared",
+        "outcome": "declared",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemLifecycleDeclared` has exactly its fields, is published by every component that accepts `topospec.ecosystem.DeclareSystemLifecycle`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.EnterDeclaredState",
+        "event": "topospec.ecosystem.SystemDeclaredStateChanged",
+        "id": "emit-swap/topospec.ecosystem.EnterDeclaredState/entered/topospec.ecosystem.SystemDeclaredStateChanged",
+        "outcome": "entered",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemDeclaredStateChanged` has exactly its fields, is published by every component that accepts `topospec.ecosystem.EnterDeclaredState`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.TakeDeclaredTransition",
+        "event": "topospec.ecosystem.SystemDeclaredStateChanged",
+        "id": "emit-swap/topospec.ecosystem.TakeDeclaredTransition/taken/topospec.ecosystem.SystemDeclaredStateChanged",
+        "outcome": "taken",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemDeclaredStateChanged` has exactly its fields, is published by every component that accepts `topospec.ecosystem.TakeDeclaredTransition`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.policy.RecordApproval",
+        "event": "topospec.policy.ApprovalRecorded",
+        "id": "emit-swap/topospec.policy.RecordApproval/recorded/topospec.policy.ApprovalRecorded",
+        "outcome": "recorded",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.policy.ApprovalRecorded` has exactly its fields, is published by every component that accepts `topospec.policy.RecordApproval`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.BindSystem",
+        "event": "topospec.system.SystemBound",
+        "id": "emit-swap/topospec.system.BindSystem/bound/topospec.system.SystemBound",
+        "outcome": "bound",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemBound` has exactly its fields, is published by every component that accepts `topospec.system.BindSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.DeprecateSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.DeprecateSystem/deprecated/topospec.system.SystemLifecycleChanged",
+        "outcome": "deprecated",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.DeprecateSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.GraduateSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.GraduateSystem/graduated/topospec.system.SystemLifecycleChanged",
+        "outcome": "graduated",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.GraduateSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.IncubateSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.IncubateSystem/incubated/topospec.system.SystemLifecycleChanged",
+        "outcome": "incubated",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.IncubateSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.IntroduceSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.IntroduceSystem/introduced/topospec.system.SystemLifecycleChanged",
+        "outcome": "introduced",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.IntroduceSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.RequalifySystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.RequalifySystem/requalified/topospec.system.SystemLifecycleChanged",
+        "outcome": "requalified",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.RequalifySystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.RetireSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.RetireSystem/retired/topospec.system.SystemLifecycleChanged",
+        "outcome": "retired",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.RetireSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.ReviseSystem",
+        "event": "topospec.system.SystemRevised",
+        "id": "emit-swap/topospec.system.ReviseSystem/revised/topospec.system.SystemRevised",
+        "outcome": "revised",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemRevised` has exactly its fields, is published by every component that accepts `topospec.system.ReviseSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.system.ValidateSystem",
+        "event": "topospec.system.SystemLifecycleChanged",
+        "id": "emit-swap/topospec.system.ValidateSystem/validated/topospec.system.SystemLifecycleChanged",
+        "outcome": "validated",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.system.SystemLifecycleChanged` has exactly its fields, is published by every component that accepts `topospec.system.ValidateSystem`, and compiles in its place"
+      }
+    ],
+    "unmutated_sites": [
+      {
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.deprecate",
+        "reason": "no_admissible_state",
+        "unaudited": "the target of `topospec.system.System.deprecate` was not audited: the model refuses every other declared state as `to: Deprecated`'s replacement (ESS-ENTITY-011 `Deprecated` cannot be reached from `Experimental`)"
+      },
+      {
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.graduate",
+        "reason": "no_admissible_state",
+        "unaudited": "the target of `topospec.system.System.graduate` was not audited: the model refuses every other declared state as `to: Graduated`'s replacement (ESS-ENTITY-011 `Graduated` cannot be reached from `Experimental`)"
+      },
+      {
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.retire",
+        "reason": "no_admissible_state",
+        "unaudited": "the target of `topospec.system.System.retire` was not audited: the model refuses every other declared state as `to: Retired`'s replacement (ESS-ENTITY-011 `Deprecated` has no transition that leaves it and is not declared terminal, so an entity that reaches it is stuck)"
+      },
+      {
+        "class": "transition-to",
+        "id": "transition-to/topospec.system.System.validate",
+        "reason": "no_admissible_state",
+        "unaudited": "the target of `topospec.system.System.validate` was not audited: the model refuses every other declared state as `to: Validated`'s replacement (ESS-ENTITY-011 `Graduated` cannot be reached from `Experimental`)"
+      }
+    ]
+  },
+  "sources_digest": "sha256:34a8711e17aac8a7aa2d37aa2696a304c3bff33d43c4b10a458336fe087bbfca"
+}

@@ -1,14 +1,15 @@
 //! The CI lane `slow` (`.github/workflows/slow.yml`, design § 22 R29): it reruns the mutation
-//! audit of `spec/` through the task `task slow` calls for it, and fails when the result is not
-//! the committed file byte for byte, whenever a pull request or a push to `main` changes
-//! `spec/`, the committed result or the test that reads it. These tests read the workflow file:
-//! its path filter on both sides, and the job that runs the audit.
+//! audit of `spec/` through the task `task slow` calls for it, group by group, and fails when a
+//! group's result is not its committed file byte for byte, whenever a pull request or a push to
+//! `main` changes `spec/`, a committed result, the test that reads them or another file that
+//! decides what the run makes or how it is judged (R29 (12)). These tests read the workflow
+//! file: its path filter on both sides, and the job that runs the audit.
 
 use std::path::PathBuf;
 
 use serde_yaml_ng::Value as Yaml;
 
-use crate::mutation_audit::{AUDIT_TASK, RESULT};
+use crate::mutation_audit::{AUDIT_TASK, GROUPS, result_file};
 
 /// The workflow of the lane, relative to the repository root.
 const WORKFLOW: &str = ".github/workflows/slow.yml";
@@ -106,10 +107,39 @@ fn the_filter_matcher_reads_double_and_single_stars_as_github_does() {
     }
 }
 
+/// The files besides `spec/`, the results, the test and the lane that decide what the lane's run
+/// makes or how it judges it, each a path a change of which runs the lane: the task the lane runs
+/// and the 60 s kill of the test runner; the toolchain the lane installs; the lock file and the
+/// manifests, whose versions and features of `serde_json` and `sha2` decide the bytes of a result
+/// (a feature of one crate's manifest reaches every crate of the build, so every manifest under
+/// `crates/`, [`crate_manifests`], is one too).
+const LANE_INPUTS: [&str; 5] = [
+    "Taskfile.yml",
+    ".config/nextest.toml",
+    "rust-toolchain.toml",
+    "Cargo.lock",
+    "Cargo.toml",
+];
+
+/// The manifest of every crate under `crates/`, relative to the repository root.
+fn crate_manifests() -> Vec<String> {
+    let dir = repo_root().join("crates");
+    let mut manifests: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{dir:?}: {e}"))
+        .map(|entry| entry.expect("a directory entry").file_name())
+        .map(|name| format!("crates/{}/Cargo.toml", name.to_string_lossy()))
+        .filter(|manifest| repo_root().join(manifest).is_file())
+        .collect();
+    manifests.sort();
+    assert!(!manifests.is_empty(), "crates/ holds a crate");
+    manifests
+}
+
 /// Both sides of the path filter: the lane runs on a change of `spec/` (any file, any depth), of
-/// the committed result, of the test that reads it, or of the lane itself; it does not run on a
-/// change of anything else, the other tests of the audit's crate, the Taskfile and the `check`
-/// workflow included. Pull requests and pushes to `main` filter alike.
+/// the committed result of any group (each file named), of the test that reads them, of the lane
+/// itself or of one of [`LANE_INPUTS`]; it does not run on a change of anything else, the other
+/// tests and the sources of the audit's crate and the `check` workflow included. Pull requests
+/// and pushes to `main` filter alike.
 #[test]
 fn the_slow_lane_runs_on_a_change_of_spec_the_result_or_its_test_and_nothing_else() {
     let lane = workflow(WORKFLOW);
@@ -134,37 +164,47 @@ fn the_slow_lane_runs_on_a_change_of_spec_the_result_or_its_test_and_nothing_els
     let runs = |path: &str| pull.iter().any(|p| filter_matches(p, path));
 
     let audit_test = "crates/topospec-core/tests/mutation_audit.rs";
-    let result = format!("crates/topospec-core/{RESULT}");
-    for file in [
-        audit_test,
-        result.as_str(),
-        WORKFLOW,
-        "spec/ess-inputs.yaml",
-    ] {
+    let results: Vec<String> = GROUPS
+        .iter()
+        .map(|g| format!("crates/topospec-core/{}", result_file(g.name)))
+        .collect();
+    for file in results
+        .iter()
+        .map(String::as_str)
+        .chain([audit_test, WORKFLOW, "spec/ess-inputs.yaml"])
+        .chain(LANE_INPUTS)
+    {
         assert!(repo_root().join(file).is_file(), "{file} is a file");
     }
-    for path in [
-        "spec/ess-inputs.yaml",
-        "spec/system.yaml",
-        "spec/2-model/system.yaml",
-        "spec/scenarios/new.yaml",
-        "spec/negative/a/b/c.yaml",
-        result.as_str(),
-        audit_test,
-        WORKFLOW,
-    ] {
+    for path in results
+        .iter()
+        .map(String::as_str)
+        .chain([
+            "spec/ess-inputs.yaml",
+            "spec/system.yaml",
+            "spec/2-model/system.yaml",
+            "spec/scenarios/new.yaml",
+            "spec/negative/a/b/c.yaml",
+            audit_test,
+            WORKFLOW,
+        ])
+        .chain(LANE_INPUTS)
+        .chain(crate_manifests().iter().map(String::as_str))
+    {
         assert!(runs(path), "a change of {path} runs the lane");
     }
     for path in [
         "docs/notes.md",
-        "Taskfile.yml",
         CHECK_WORKFLOW,
+        ".config/other.toml",
+        "crates/Cargo.toml",
         "docs/design/topospec-v0.1.md",
         "specs/x.yaml",
         "fixtures/spec/x.yaml",
         "crates/topospec-core/src/lib.rs",
         "crates/topospec-core/tests/mutation_audit_adversary.rs",
         "crates/topospec-core/tests/fixtures/other.json",
+        "crates/topospec-core/tests/fixtures/mutation-audit.json",
         "crates/topospec-cli/tests/mutation_audit.rs",
     ] {
         assert!(

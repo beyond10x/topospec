@@ -1,0 +1,779 @@
+{
+  "classes": [
+    "sets-retarget",
+    "sets-drop",
+    "order-flip"
+  ],
+  "command": "ess verify conform mutate --path . --target interpreted --scenarios scenarios --strict-requires --format json --class sets-retarget --class sets-drop --class order-flip",
+  "ess": "0.99.22",
+  "ess_exit": 0,
+  "format": "topospec-mutation-audit/2",
+  "group": "writes",
+  "offered_classes": [
+    "from-drop",
+    "transition-to",
+    "guard-boundary",
+    "sets-retarget",
+    "guard-negate",
+    "guard-connective",
+    "error-swap",
+    "emit-drop",
+    "order-flip",
+    "sets-drop",
+    "precedence-swap",
+    "emit-swap",
+    "grant-drop",
+    "grant-add"
+  ],
+  "report": {
+    "baseline": {
+      "not_scored": [],
+      "refusals": 9,
+      "scenarios": 100
+    },
+    "counts": {
+      "equivalent": 0,
+      "inconclusive": 0,
+      "killed": 26,
+      "mutants": 26,
+      "stillborn": 0,
+      "survived": 0,
+      "unwitnessed": 0
+    },
+    "format": "ess-mutation-report/8",
+    "implementation": "interpreted",
+    "mutants": [
+      {
+        "change": "`locator: input.to` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.change.RelocateSystem/relocated/locator",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/relocated",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`domains: input.domains` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/domains",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`excludes: input.excludes` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/excludes",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`owns: input.owns` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/owns",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-placeholder-is-marked-and-settled",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`placeholders: input.placeholders` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/placeholders",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-placeholder-is-marked-and-settled",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`roles: input.roles` is no longer set",
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/roles",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`locator: input.to` becomes `locator: input.from`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.change.RelocateSystem/relocated/locator",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/relocated",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.reading`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/name",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`reading: input.reading` becomes `reading: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reading",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`reason: input.reason` becomes `reason: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reason",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.purpose`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/name",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`purpose: input.purpose` becomes `purpose: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/purpose",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`schema_version: input.schema_version` becomes `schema_version: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/schema_version",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared",
+          "topospec.policy/authored/a-graduation-is-approved-by-the-owner"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`declared_lifecycle: input.state` becomes `declared_lifecycle: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.EnterDeclaredState/entered/declared_lifecycle",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem/authored/a-system-enters-only-a-declared-state"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`declared_lifecycle: input.to` becomes `declared_lifecycle: input.from`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.TakeDeclaredTransition/taken/declared_lifecycle",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`revision: input.revision` becomes `revision: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.policy.RecordApproval/recorded/revision",
+        "killers": [
+          "topospec.policy.RecordApproval/outcome/recorded",
+          "topospec.policy/authored/a-graduation-is-approved-by-the-owner"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`locator: input.locator` becomes `locator: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.BindSystem/bound/locator",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/binding-of-another-system",
+          "topospec.change.RelocateSystem/outcome/not-at-from",
+          "topospec.change.RelocateSystem/outcome/relocated",
+          "topospec.change.RelocateSystem/outcome/same-locator",
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.shared.Id/invariant/at/topospec.system.BindingById/binding_id",
+          "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id",
+          "topospec.system.BindSystem/outcome/bound"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`brand: input.brand` becomes `brand: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/brand",
+        "killers": [
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.system.IntroduceSystem/outcome/introduced"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`excludes: input.excludes` becomes `excludes: input.owns`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/excludes",
+        "killers": [
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.system.DeprecateSystem/outcome/deprecated",
+          "topospec.system.GraduateSystem/outcome/graduated",
+          "topospec.system.IncubateSystem/outcome/incubated",
+          "topospec.system.IntroduceSystem/outcome/introduced",
+          "topospec.system.RequalifySystem/outcome/requalified",
+          "topospec.system.RetireSystem/outcome/retired",
+          "topospec.system.System/transition/deprecate/by/topospec.system.DeprecateSystem/deprecated",
+          "topospec.system.System/transition/graduate/by/topospec.system.GraduateSystem/graduated",
+          "topospec.system.System/transition/incubate/by/topospec.system.IncubateSystem/incubated",
+          "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified",
+          "topospec.system.System/transition/retire/by/topospec.system.RetireSystem/retired",
+          "topospec.system.System/transition/validate/by/topospec.system.ValidateSystem/validated",
+          "topospec.system.ValidateSystem/outcome/validated",
+          "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.brand`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/name",
+        "killers": [
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.system.IntroduceSystem/outcome/introduced"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`owns: input.owns` becomes `owns: input.excludes`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/owns",
+        "killers": [
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.system.DeprecateSystem/outcome/deprecated",
+          "topospec.system.GraduateSystem/outcome/graduated",
+          "topospec.system.IncubateSystem/outcome/incubated",
+          "topospec.system.IntroduceSystem/outcome/introduced",
+          "topospec.system.RequalifySystem/outcome/requalified",
+          "topospec.system.RetireSystem/outcome/retired",
+          "topospec.system.System/transition/deprecate/by/topospec.system.DeprecateSystem/deprecated",
+          "topospec.system.System/transition/graduate/by/topospec.system.GraduateSystem/graduated",
+          "topospec.system.System/transition/incubate/by/topospec.system.IncubateSystem/incubated",
+          "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified",
+          "topospec.system.System/transition/retire/by/topospec.system.RetireSystem/retired",
+          "topospec.system.System/transition/validate/by/topospec.system.ValidateSystem/validated",
+          "topospec.system.ValidateSystem/outcome/validated",
+          "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`purpose: input.purpose` becomes `purpose: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/purpose",
+        "killers": [
+          "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
+          "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.system.DeprecateSystem/outcome/deprecated",
+          "topospec.system.GraduateSystem/outcome/graduated",
+          "topospec.system.IncubateSystem/outcome/incubated",
+          "topospec.system.IntroduceSystem/outcome/introduced",
+          "topospec.system.RequalifySystem/outcome/requalified",
+          "topospec.system.RetireSystem/outcome/retired",
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system.System/transition/deprecate/by/topospec.system.DeprecateSystem/deprecated",
+          "topospec.system.System/transition/graduate/by/topospec.system.GraduateSystem/graduated",
+          "topospec.system.System/transition/incubate/by/topospec.system.IncubateSystem/incubated",
+          "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified",
+          "topospec.system.System/transition/retire/by/topospec.system.RetireSystem/retired",
+          "topospec.system.System/transition/validate/by/topospec.system.ValidateSystem/validated",
+          "topospec.system.ValidateSystem/outcome/validated",
+          "topospec.system/authored/a-retired-system-id-is-not-reintroduced",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`brand: input.brand` becomes `brand: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.ReviseSystem/revised/brand",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`excludes: input.excludes` becomes `excludes: input.owns`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.ReviseSystem/revised/excludes",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.brand`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.ReviseSystem/revised/name",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`owns: input.owns` becomes `owns: input.excludes`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.ReviseSystem/revised/owns",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/revised",
+          "topospec.system/authored/a-placeholder-is-marked-and-settled",
+          "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      }
+    ],
+    "spec_digest": "898af941667eae0a9471914841ac571f2757010fbeb3d1d47ebe0a983cff18ac",
+    "specification": "topospec v1",
+    "unmutated_sites": [
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/name",
+        "reason": "creates_row",
+        "unaudited": "`name: input.name` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/reading",
+        "reason": "creates_row",
+        "unaudited": "`reading: input.reading` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/reason",
+        "reason": "creates_row",
+        "unaudited": "`reason: input.reason` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/system_id",
+        "reason": "creates_row",
+        "unaudited": "`system_id: input.system_id` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/aliases",
+        "reason": "creates_row",
+        "unaudited": "`aliases: input.aliases` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/approval_rules",
+        "reason": "creates_row",
+        "unaudited": "`approval_rules: input.approval_rules` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/assessments",
+        "reason": "creates_row",
+        "unaudited": "`assessments: input.assessments` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/name",
+        "reason": "creates_row",
+        "unaudited": "`name: input.name` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/purpose",
+        "reason": "creates_row",
+        "unaudited": "`purpose: input.purpose` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/schema_version",
+        "reason": "creates_row",
+        "unaudited": "`schema_version: input.schema_version` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/ecosystem_id",
+        "reason": "creates_row",
+        "unaudited": "`ecosystem_id: input.ecosystem_id` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/states",
+        "reason": "creates_row",
+        "unaudited": "`states: input.states` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/transitions",
+        "reason": "creates_row",
+        "unaudited": "`transitions: input.transitions` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.EnterDeclaredState/entered/declared_lifecycle",
+        "reason": "optional_field",
+        "unaudited": "`declared_lifecycle` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.TakeDeclaredTransition/taken/declared_lifecycle",
+        "reason": "optional_field",
+        "unaudited": "`declared_lifecycle` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.policy.RecordApproval/recorded/approved_at",
+        "reason": "creates_row",
+        "unaudited": "`approved_at: input.approved_at` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.policy.RecordApproval/recorded/approver",
+        "reason": "creates_row",
+        "unaudited": "`approver: input.approver` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.policy.RecordApproval/recorded/revision",
+        "reason": "creates_row",
+        "unaudited": "`revision: input.revision` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.policy.RecordApproval/recorded/subject",
+        "reason": "creates_row",
+        "unaudited": "`subject: input.subject` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.BindSystem/bound/kind",
+        "reason": "creates_row",
+        "unaudited": "`kind: input.kind` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.BindSystem/bound/locator",
+        "reason": "creates_row",
+        "unaudited": "`locator: input.locator` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.BindSystem/bound/system_id",
+        "reason": "creates_row",
+        "unaudited": "`system_id: input.system_id` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/brand",
+        "reason": "creates_row",
+        "unaudited": "`brand: input.brand` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/criticality",
+        "reason": "creates_row",
+        "unaudited": "`criticality: input.criticality` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/domain",
+        "reason": "creates_row",
+        "unaudited": "`domain: input.domain` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/domains",
+        "reason": "creates_row",
+        "unaudited": "`domains: input.domains` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/excludes",
+        "reason": "creates_row",
+        "unaudited": "`excludes: input.excludes` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/kind",
+        "reason": "creates_row",
+        "unaudited": "`kind: input.kind` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/layer",
+        "reason": "creates_row",
+        "unaudited": "`layer: input.layer` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/name",
+        "reason": "creates_row",
+        "unaudited": "`name: input.name` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/owner",
+        "reason": "creates_row",
+        "unaudited": "`owner: input.owner` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/owns",
+        "reason": "creates_row",
+        "unaudited": "`owns: input.owns` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/placeholders",
+        "reason": "creates_row",
+        "unaudited": "`placeholders: input.placeholders` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/purpose",
+        "reason": "creates_row",
+        "unaudited": "`purpose: input.purpose` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.IntroduceSystem/introduced/roles",
+        "reason": "creates_row",
+        "unaudited": "`roles: input.roles` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/brand",
+        "reason": "optional_field",
+        "unaudited": "`brand` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/criticality",
+        "reason": "optional_field",
+        "unaudited": "`criticality` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.system.ReviseSystem/revised/name",
+        "reason": "optional_field",
+        "unaudited": "`name` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/system_id",
+        "reason": "no_retarget_source",
+        "unaudited": "`system_id: input.system_id` was not retargeted: no other input of `topospec.ecosystem.AssessSystem` has the type `topospec.shared.SystemId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/aliases",
+        "reason": "no_retarget_source",
+        "unaudited": "`aliases: input.aliases` was not retargeted: no other input of `topospec.ecosystem.DeclareEcosystem` has the type `List<topospec.system.Alias>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/approval_rules",
+        "reason": "no_retarget_source",
+        "unaudited": "`approval_rules: input.approval_rules` was not retargeted: no other input of `topospec.ecosystem.DeclareEcosystem` has the type `List<topospec.policy.ApprovalRule>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/assessments",
+        "reason": "no_retarget_source",
+        "unaudited": "`assessments: input.assessments` was not retargeted: no other input of `topospec.ecosystem.DeclareEcosystem` has the type `List<topospec.shared.AssessmentKind>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/ecosystem_id",
+        "reason": "no_retarget_source",
+        "unaudited": "`ecosystem_id: input.ecosystem_id` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `topospec.shared.EcosystemId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/states",
+        "reason": "no_retarget_source",
+        "unaudited": "`states: input.states` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `List<topospec.shared.DeclaredState>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/transitions",
+        "reason": "no_retarget_source",
+        "unaudited": "`transitions: input.transitions` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `List<topospec.shared.DeclaredTransition>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.policy.RecordApproval/recorded/approved_at",
+        "reason": "no_retarget_source",
+        "unaudited": "`approved_at: input.approved_at` was not retargeted: no other input of `topospec.policy.RecordApproval` has the type `Timestamp`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.policy.RecordApproval/recorded/approver",
+        "reason": "no_retarget_source",
+        "unaudited": "`approver: input.approver` was not retargeted: no other input of `topospec.policy.RecordApproval` has the type `topospec.shared.OwnerRef`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.policy.RecordApproval/recorded/subject",
+        "reason": "no_retarget_source",
+        "unaudited": "`subject: input.subject` was not retargeted: no other input of `topospec.policy.RecordApproval` has the type `topospec.policy.ApprovalSubject`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.BindSystem/bound/kind",
+        "reason": "no_retarget_source",
+        "unaudited": "`kind: input.kind` was not retargeted: no other input of `topospec.system.BindSystem` has the type `topospec.shared.BindingKind`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.BindSystem/bound/system_id",
+        "reason": "no_retarget_source",
+        "unaudited": "`system_id: input.system_id` was not retargeted: no other input of `topospec.system.BindSystem` has the type `topospec.shared.SystemId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/criticality",
+        "reason": "no_retarget_source",
+        "unaudited": "`criticality: input.criticality` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `Optional<topospec.shared.Criticality>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/domain",
+        "reason": "no_retarget_source",
+        "unaudited": "`domain: input.domain` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `topospec.shared.DomainId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/domains",
+        "reason": "no_retarget_source",
+        "unaudited": "`domains: input.domains` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `List<topospec.shared.DomainId>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/kind",
+        "reason": "no_retarget_source",
+        "unaudited": "`kind: input.kind` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `topospec.shared.SystemKind`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/layer",
+        "reason": "no_retarget_source",
+        "unaudited": "`layer: input.layer` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `Optional<topospec.shared.Layer>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/owner",
+        "reason": "no_retarget_source",
+        "unaudited": "`owner: input.owner` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `topospec.shared.OwnerRef`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/placeholders",
+        "reason": "no_retarget_source",
+        "unaudited": "`placeholders: input.placeholders` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `List<topospec.shared.SystemField>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.IntroduceSystem/introduced/roles",
+        "reason": "no_retarget_source",
+        "unaudited": "`roles: input.roles` was not retargeted: no other input of `topospec.system.IntroduceSystem` has the type `List<topospec.shared.SystemKind>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.system.ReviseSystem/revised/criticality",
+        "reason": "no_retarget_source",
+        "unaudited": "`criticality: input.criticality` was not retargeted: no other input of `topospec.system.ReviseSystem` has the type `Optional<topospec.shared.Criticality>`, and no literal of it is written that the model admits"
+      }
+    ]
+  },
+  "sources_digest": "sha256:34a8711e17aac8a7aa2d37aa2696a304c3bff33d43c4b10a458336fe087bbfca"
+}

@@ -1,0 +1,376 @@
+{
+  "classes": [
+    "error-swap",
+    "grant-drop",
+    "grant-add"
+  ],
+  "command": "ess verify conform mutate --path . --target interpreted --scenarios scenarios --strict-requires --format json --class error-swap --class grant-drop --class grant-add",
+  "ess": "0.99.22",
+  "ess_exit": 0,
+  "format": "topospec-mutation-audit/2",
+  "group": "refusals",
+  "offered_classes": [
+    "from-drop",
+    "transition-to",
+    "guard-boundary",
+    "sets-retarget",
+    "guard-negate",
+    "guard-connective",
+    "error-swap",
+    "emit-drop",
+    "order-flip",
+    "sets-drop",
+    "precedence-swap",
+    "emit-swap",
+    "grant-drop",
+    "grant-add"
+  ],
+  "report": {
+    "baseline": {
+      "not_scored": [],
+      "refusals": 9,
+      "scenarios": 100
+    },
+    "counts": {
+      "equivalent": 0,
+      "inconclusive": 0,
+      "killed": 27,
+      "mutants": 27,
+      "stillborn": 0,
+      "survived": 0,
+      "unwitnessed": 0
+    },
+    "format": "ess-mutation-report/3",
+    "implementation": "interpreted",
+    "mutants": [
+      {
+        "change": "`error: topospec.change.BindingOfAnotherSystem` becomes `error: topospec.change.BindingNotAtFrom`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.change.RelocateSystem/binding-of-another-system",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/binding-of-another-system"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.change.BindingNotAtFrom` becomes `error: topospec.change.BindingOfAnotherSystem`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.change.RelocateSystem/not-at-from",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/not-at-from"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.change.SameLocator` becomes `error: topospec.change.BindingNotAtFrom`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.change.RelocateSystem/same-locator",
+        "killers": [
+          "topospec.change.RelocateSystem/outcome/same-locator"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.AssessmentIdTaken` becomes `error: topospec.ecosystem.AssessmentNameTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/identity-taken",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.AssessmentNameTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/name-taken",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-one-assessment-of-each-name"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredAssessment` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-assessment",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredReading` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-reading",
+        "killers": [
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/unknown-ecosystem",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/unknown-ecosystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/unknown-system",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/unknown-system"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemIdTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareEcosystem/identity-taken",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/identity-taken"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.SystemLifecycleTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/ecosystem-declares-one",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/ecosystem-declares-one"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.SystemLifecycleTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/identity-taken",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/identity-taken"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/unknown-ecosystem",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/unknown-ecosystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.NoDeclaredLifecycle` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.EnterDeclaredState/no-declared-lifecycle",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/no-declared-lifecycle"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredState` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.EnterDeclaredState/undeclared-state",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.NoDeclaredLifecycle` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.TakeDeclaredTransition/no-declared-lifecycle",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/no-declared-lifecycle"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredTransition` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/undeclared-transition"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.BindingIdTaken` becomes `error: topospec.system.SystemIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.BindSystem/identity-taken",
+        "killers": [
+          "topospec.system.BindSystem/outcome/identity-taken"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemNotFound` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.BindSystem/unknown-system",
+        "killers": [
+          "topospec.system.BindSystem/outcome/unknown-system"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.DeprecateSystem/wrong-state",
+        "killers": [
+          "topospec.system.DeprecateSystem/outcome/wrong-state",
+          "topospec.system.System/state/Deprecated/refuses/topospec.system.DeprecateSystem",
+          "topospec.system.System/state/Experimental/refuses/topospec.system.DeprecateSystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.DeprecateSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.GraduateSystem/wrong-state",
+        "killers": [
+          "topospec.system.GraduateSystem/outcome/wrong-state",
+          "topospec.system.System/state/Deprecated/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Experimental/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.GraduateSystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.GraduateSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.IncubateSystem/wrong-state",
+        "killers": [
+          "topospec.system.IncubateSystem/outcome/wrong-state",
+          "topospec.system.System/state/Deprecated/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.IncubateSystem",
+          "topospec.system.System/state/Validated/refuses/topospec.system.IncubateSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemIdTaken` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.IntroduceSystem/identity-taken",
+        "killers": [
+          "topospec.system.IntroduceSystem/outcome/identity-taken"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.RequalifySystem/wrong-state",
+        "killers": [
+          "topospec.system.RequalifySystem/outcome/wrong-state",
+          "topospec.system.System/state/Deprecated/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Experimental/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.RequalifySystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.RequalifySystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.RetireSystem/wrong-state",
+        "killers": [
+          "topospec.system.RetireSystem/outcome/wrong-state",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.RetireSystem",
+          "topospec.system.System/state/Incubating/refuses/topospec.system.RetireSystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.RetireSystem",
+          "topospec.system.System/state/Validated/refuses/topospec.system.RetireSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.ReviseSystem/retired",
+        "killers": [
+          "topospec.system.ReviseSystem/outcome/retired",
+          "topospec.system.System/state/Retired/refuses/topospec.system.ReviseSystem"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemStateConflict` becomes `error: topospec.system.BindingIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.system.ValidateSystem/wrong-state",
+        "killers": [
+          "topospec.system.System/state/Deprecated/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/state/Experimental/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/state/Graduated/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/state/Retired/refuses/topospec.system.ValidateSystem",
+          "topospec.system.System/state/Validated/refuses/topospec.system.ValidateSystem",
+          "topospec.system.ValidateSystem/outcome/wrong-state"
+        ],
+        "refusals": 9,
+        "scenarios": 100,
+        "verdict": "killed"
+      }
+    ],
+    "spec_digest": "898af941667eae0a9471914841ac571f2757010fbeb3d1d47ebe0a983cff18ac",
+    "specification": "topospec v1"
+  },
+  "sources_digest": "sha256:34a8711e17aac8a7aa2d37aa2696a304c3bff33d43c4b10a458336fe087bbfca"
+}
