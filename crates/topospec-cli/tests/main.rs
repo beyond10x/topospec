@@ -22,6 +22,7 @@ mod policy_adversary;
 mod project;
 mod projection_source;
 mod prose_paths;
+mod prose_paths_adversary;
 mod resolve;
 mod subcommands;
 mod system_files_adversary;

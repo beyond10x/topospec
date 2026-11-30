@@ -179,15 +179,69 @@ fn string_literals(text: &str) -> Vec<&str> {
     found
 }
 
+/// The file `token` names relative to the directory `base` under `root`, as a path relative to
+/// `root`: `.` and `..` resolved by name, and nothing when it leaves `root` or is not a file.
+fn file_under(root: &std::path::Path, base: &std::path::Path, token: &str) -> Option<String> {
+    let mut parts: Vec<String> = base
+        .strip_prefix(root)
+        .ok()?
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
+    for part in token.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            part => parts.push(part.to_string()),
+        }
+    }
+    let rel = parts.join("/");
+    (!rel.is_empty() && root.join(&rel).is_file()).then_some(rel)
+}
+
+/// The directories a literal of the Rust source `source` may name a file relative to, besides
+/// the repository root (design § 22 R27 (5)): its crate directory `crates/<name>` (a join on
+/// `CARGO_MANIFEST_DIR`) and its own directory (`include_str!`, `include_bytes!`). None for a
+/// source outside `root`.
+fn source_bases(root: &std::path::Path, source: &std::path::Path) -> Vec<PathBuf> {
+    let Ok(rel) = source.strip_prefix(root) else {
+        return Vec::new();
+    };
+    let mut bases = Vec::new();
+    let mut components = rel.components();
+    if let (Some(first), Some(name), Some(_)) =
+        (components.next(), components.next(), components.next())
+        && first.as_os_str() == "crates"
+    {
+        bases.push(root.join("crates").join(name.as_os_str()));
+    }
+    if let Some(dir) = source.parent() {
+        bases.push(dir.to_path_buf());
+    }
+    bases
+}
+
 /// The files under `root` that the Rust `sources` name in a string literal: each run of path
-/// characters of a literal, without a leading `/`, `./` or `../`, that is a file under `root`
-/// (`"../../docs/format.md"` joined to a crate directory names `docs/format.md`).
+/// characters of a literal that is a file relative to the repository root, without a leading
+/// `/`, `./` or `../` (`"../../docs/format.md"` joined to a crate directory names
+/// `docs/format.md`), or relative to the source's crate directory or its own directory
+/// ([`source_bases`]).
 fn files_named(root: &std::path::Path, sources: &[(PathBuf, String)]) -> Vec<String> {
     let mut files = std::collections::BTreeSet::new();
-    for (_, text) in sources {
+    for (source, text) in sources {
+        let bases = source_bases(root, source);
         for literal in string_literals(text) {
             let path_char = |c: char| c.is_ascii_alphanumeric() || "._/-".contains(c);
             for token in literal.split(|c: char| !path_char(c)) {
+                if !token.starts_with('/') {
+                    for base in &bases {
+                        if let Some(file) = file_under(root, base, token) {
+                            files.insert(file);
+                        }
+                    }
+                }
                 let mut token = token;
                 loop {
                     let stripped = token
@@ -237,13 +291,67 @@ fn prose_files_read(root: &std::path::Path, sources: &[(PathBuf, String)]) -> Ve
         .collect()
 }
 
-/// The paths of the `!<path>` lines of `ci/prose-paths.txt`: the files a pattern of the list
-/// matches that are not prose, because a test reads them.
-fn not_prose_lines() -> Vec<String> {
-    std::fs::read_to_string(repo_root().join("ci/prose-paths.txt"))
-        .expect("read ci/prose-paths.txt")
-        .lines()
+/// Every file under `root` as a path relative to it, `/`-separated; directories named `.git` or
+/// `target` are skipped.
+fn tree_paths(root: &std::path::Path) -> Vec<String> {
+    let mut paths = Vec::new();
+    let mut dirs = vec![root.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(&dir).expect("read a directory of the tree") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                if path
+                    .file_name()
+                    .is_some_and(|n| n != ".git" && n != "target")
+                {
+                    dirs.push(path);
+                }
+            } else if let Ok(rel) = path.strip_prefix(root) {
+                let parts: Vec<String> = rel
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect();
+                paths.push(parts.join("/"));
+            }
+        }
+    }
+    paths.sort();
+    paths
+}
+
+/// Whether the `case` pattern `pattern` matches one of `paths`, decided by `sh` with the
+/// matching `ci/prose-only.sh` uses, so a `*` matches across `/`.
+fn pattern_matches_a_path(pattern: &str, paths: &[String]) -> bool {
+    let status = Command::new("sh")
+        .arg("-c")
+        .arg("pattern=$1; shift; for path do case $path in $pattern) exit 0 ;; esac; done; exit 1")
+        .arg("prose-pattern")
+        .arg(pattern)
+        .args(paths)
+        .status()
+        .expect("run sh");
+    match status.code() {
+        Some(0) => true,
+        Some(1) => false,
+        other => panic!("sh matching {pattern}: {other:?}"),
+    }
+}
+
+/// The lines `!<line>` of the path list `list` that hold nothing under `root`, in list order: a
+/// file path (no `*`, `?` or `[`) that no Rust source names (`named`), or a pattern that matches
+/// no file of the tree (design § 22 R27 (6)).
+fn stale_not_prose_lines(root: &std::path::Path, list: &str, named: &[String]) -> Vec<String> {
+    let mut paths: Option<Vec<String>> = None;
+    list.lines()
         .filter_map(|line| line.strip_prefix('!'))
+        .filter(|line| {
+            if line.contains(['*', '?', '[']) {
+                let paths = paths.get_or_insert_with(|| tree_paths(root));
+                !pattern_matches_a_path(line, paths)
+            } else {
+                !named.iter().any(|n| n == line)
+            }
+        })
         .map(str::to_string)
         .collect()
 }
@@ -275,15 +383,86 @@ fn no_file_a_test_reads_is_prose() {
         "a pull request that changes only one of these files skips the tests that read it: add \
          a line `!<path>` to ci/prose-paths.txt"
     );
-    let stale: Vec<String> = not_prose_lines()
-        .into_iter()
-        .filter(|line| !named.contains(line))
-        .collect();
+    let list =
+        std::fs::read_to_string(root.join("ci/prose-paths.txt")).expect("read ci/prose-paths.txt");
+    assert_eq!(
+        stale_not_prose_lines(&root, &list, &named),
+        Vec::<String>::new(),
+        "lines `!<path>` of ci/prose-paths.txt that name no file a test reads, or `!<pattern>` \
+         that match no path of the repository"
+    );
+}
+
+/// Design § 22 R27 (6): a `!` line is a file path, which a test must name, or a pattern, which
+/// must match at least one path of the tree.
+#[test]
+fn a_not_prose_line_is_a_named_file_or_a_pattern_that_matches_a_path() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-stale-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for file in [
+        "docs/read.md",
+        "docs/unread.md",
+        "fixtures/a/b/c.yaml",
+        "crates/x/src/lib.rs",
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, "x\n").expect("write a planted file");
+    }
+    let list = concat!(
+        ".engineering/*\n",
+        "*.md\n",
+        "!docs/read.md\n",
+        "!docs/unread.md\n",
+        "!docs/gone.md\n",
+        "!fixtures/*\n",
+        "!crates/*/src/*.rs\n",
+        "!nothing/*\n",
+        "!docs/[xy].md\n",
+    );
+    let stale = stale_not_prose_lines(&dir, list, &["docs/read.md".to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(
         stale,
-        Vec::<String>::new(),
-        "lines `!<path>` of ci/prose-paths.txt that name no file a test reads"
+        vec![
+            "docs/unread.md",
+            "docs/gone.md",
+            "nothing/*",
+            "docs/[xy].md"
+        ],
+        "a file line no test names and a pattern that matches no path are stale; a named file \
+         and a pattern that matches a path at any depth are not"
     );
+}
+
+/// Design § 22 R27 (4): a Markdown file under a directory the tests read as a tree is never
+/// prose, at any depth; the same name outside those trees still is.
+#[test]
+fn a_markdown_file_under_a_tree_the_tests_read_runs_the_build() {
+    for path in [
+        "fixtures/b10x/README.md",
+        "fixtures/x/y/z/notes.md",
+        "crates/x/README.md",
+        "crates/x/tests/fixtures/a/notes.md",
+        "spec/notes.md",
+        "spec/1-x/y/notes.md",
+    ] {
+        assert_eq!(prose_only(&[path]), Some(1), "{path}");
+        assert_eq!(
+            prose_only(&[".engineering/project.yaml", path]),
+            Some(1),
+            "planning and {path}"
+        );
+    }
+    for path in [
+        "a/fixtures/x.md",
+        "specs/x.md",
+        "docs/crates/x.md",
+        "docs/fixtures/x.md",
+    ] {
+        assert_eq!(prose_only(&[path]), Some(0), "{path}");
+    }
 }
 
 #[test]
@@ -688,5 +867,52 @@ fn the_skip_condition_check_refuses_a_condition_that_widens_it() {
         vec![&steps[1], &steps[2]],
         "a step whose condition is the skip condition `||` something else runs on a prose-only \
          pull request"
+    );
+}
+
+/// Adversary, story `prose-read-by-tests`: design § 22 R27 (3) lets a test name the file it
+/// reads "in one literal, relative to the repository root or to its crate directory". A literal
+/// relative to the crate directory without `../` (`tests/fixtures/notes.md` joined to
+/// `CARGO_MANIFEST_DIR`, or `include_str!` of a path beside the test source) is never looked up
+/// under the crate, so a Markdown file read that way is not found and stays prose.
+#[test]
+fn the_derivation_finds_a_markdown_file_named_relative_to_its_crate() {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("prose-crate-relative-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let real = repo_root();
+    std::fs::create_dir_all(dir.join("ci")).expect("ci/ of the planted tree");
+    std::fs::copy(real.join("ci/prose-only.sh"), dir.join("ci/prose-only.sh"))
+        .expect("copy the classifier");
+    // The real list holds `!crates/*` (R27 (4)), which keeps every file under crates/ out of the
+    // skip whether or not the derivation finds it; this list leaves the derivation to decide.
+    std::fs::write(dir.join("ci/prose-paths.txt"), ".engineering/*\n*.md\n")
+        .expect("write the list");
+    for file in [
+        "crates/x/tests/fixtures/notes.md",
+        "crates/x/tests/fixtures/table.md",
+    ] {
+        let path = dir.join(file);
+        std::fs::create_dir_all(path.parent().expect("parent")).expect("mkdir");
+        std::fs::write(&path, "x\n").expect("write a planted file");
+    }
+    let planted = concat!(
+        "#[test]\n",
+        "fn reads() {\n",
+        "    let notes = Path::new(env!(\"CARGO_MANIFEST_DIR\")).join(\"tests/fixtures/notes.md\");\n",
+        "    let table = include_str!(\"fixtures/table.md\");\n",
+        "}\n",
+    );
+    let sources = vec![(dir.join("crates/x/tests/reads.rs"), planted.to_string())];
+    let found = prose_files_read(&dir, &sources);
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(
+        found,
+        vec![
+            "crates/x/tests/fixtures/notes.md",
+            "crates/x/tests/fixtures/table.md"
+        ],
+        "a Markdown file a test reads by a path relative to its crate is prose to the classifier \
+         and the derivation does not find it"
     );
 }
