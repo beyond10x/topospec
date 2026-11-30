@@ -5,7 +5,7 @@
 //! from a semantics-layer system to an execution-layer system. The `check` job runs `task
 //! topology:validate` (`topospec validate --strict`, blocking) and `task topology:check`
 //! (`topospec check`, report-only, its answer uploaded) before the gate, and `task check` runs
-//! both, so the local gate runs what the forge runs. The tests here run the command lines of those
+//! both in that order before any of its tasks builds, so the local gate runs what the forge runs. The tests here run the command lines of those
 //! tasks, read from `Taskfile.yml`, from the repository root.
 
 use std::collections::BTreeMap;
@@ -119,32 +119,171 @@ fn task_cmds(taskfile: &Yaml, name: &str) -> Vec<String> {
         .collect()
 }
 
-/// Every command task `name` runs, the tasks it calls expanded, as one text.
+/// One thing Task runs for a task: a shell command, or another task.
+enum TaskRun {
+    Shell(String),
+    Task(String),
+}
+
+/// The shell commands of the dynamic variables (`NAME: {sh: <command>}`) of a `vars` or `env`.
+fn sh_values(vars: &Yaml) -> Vec<TaskRun> {
+    vars.as_mapping()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, value)| value["sh"].as_str())
+        .map(|sh| TaskRun::Shell(sh.to_string()))
+        .collect()
+}
+
+/// What one command of task `name` runs: a string, a mapping with `cmd`, a `task` call with the
+/// dynamic variables it passes, or a `defer` of either. Any other shape panics.
+fn command_runs(name: &str, cmd: &Yaml) -> Vec<TaskRun> {
+    if let Yaml::String(s) = cmd {
+        return vec![TaskRun::Shell(s.clone())];
+    }
+    let mut runs = sh_values(&cmd["vars"]);
+    match (cmd["cmd"].as_str(), cmd["task"].as_str(), &cmd["defer"]) {
+        (Some(shell), _, _) => runs.push(TaskRun::Shell(shell.to_string())),
+        (None, Some(task), _) => runs.push(TaskRun::Task(task.to_string())),
+        (None, None, Yaml::Null) => panic!("task {name}: a command of an unknown shape: {cmd:?}"),
+        (None, None, deferred) => runs.extend(command_runs(name, deferred)),
+    }
+    runs
+}
+
+/// Everything Task runs for task `name`, its called tasks not expanded: the dynamic variables of
+/// the Taskfile and of the task, its `deps` (run first), `preconditions`, `status`, `cmd` and
+/// `cmds`; a task written as one command or as a list of commands is that list.
+fn task_runs(taskfile: &Yaml, name: &str) -> Vec<TaskRun> {
+    let task = &taskfile["tasks"][name];
+    let mut runs = sh_values(&taskfile["vars"]);
+    runs.extend(sh_values(&taskfile["env"]));
+    match task {
+        Yaml::String(s) => runs.push(TaskRun::Shell(s.clone())),
+        Yaml::Sequence(cmds) => runs.extend(cmds.iter().flat_map(|c| command_runs(name, c))),
+        Yaml::Mapping(_) => {
+            for dep in task["deps"].as_sequence().into_iter().flatten() {
+                runs.extend(sh_values(&dep["vars"]));
+                let called = match dep {
+                    Yaml::String(s) => s.as_str(),
+                    other => other["task"].as_str().unwrap_or_else(|| {
+                        panic!("task {name}: a dependency of an unknown shape: {other:?}")
+                    }),
+                };
+                runs.push(TaskRun::Task(called.to_string()));
+            }
+            runs.extend(sh_values(&task["vars"]));
+            runs.extend(sh_values(&task["env"]));
+            for key in ["preconditions", "status"] {
+                for check in task[key].as_sequence().into_iter().flatten() {
+                    let shell = check
+                        .as_str()
+                        .or_else(|| check["sh"].as_str())
+                        .unwrap_or_else(|| {
+                            panic!("task {name}: a {key} of an unknown shape: {check:?}")
+                        });
+                    runs.push(TaskRun::Shell(shell.to_string()));
+                }
+            }
+            if !task["cmd"].is_null() {
+                runs.extend(command_runs(name, &task["cmd"]));
+            }
+            for cmd in task["cmds"].as_sequence().into_iter().flatten() {
+                runs.extend(command_runs(name, cmd));
+            }
+        }
+        Yaml::Null => panic!("no task {name} in the Taskfile"),
+        other => panic!("task {name}: an unknown shape: {other:?}"),
+    }
+    runs
+}
+
+/// Every command task `name` runs, the tasks it calls and depends on expanded, as one text.
 pub(crate) fn task_text(taskfile: &Yaml, name: &str, depth: usize) -> String {
     assert!(depth < 16, "task {name}: tasks call each other in a loop");
     let mut out = String::new();
-    for cmd in task_cmds(taskfile, name) {
-        match cmd.strip_prefix("task: ") {
-            Some(called) => out.push_str(&task_text(taskfile, called, depth + 1)),
-            None => out.push_str(&cmd),
+    for run in task_runs(taskfile, name) {
+        match run {
+            TaskRun::Task(called) => out.push_str(&task_text(taskfile, &called, depth + 1)),
+            TaskRun::Shell(shell) => out.push_str(&shell),
         }
         out.push('\n');
     }
     out
 }
 
-/// The tasks a workflow step runs with `task <name>...` on a line of its `run:`.
+/// Task's long flags that take a value (`task --help`, Task 3.54): the next word, unless the flag
+/// is written `--flag=value`.
+const TASK_VALUE_FLAGS: [&str; 17] = [
+    "--cacert",
+    "--cert",
+    "--cert-key",
+    "--completion",
+    "--concurrency",
+    "--dir",
+    "--expiry",
+    "--interval",
+    "--output",
+    "--output-group-begin",
+    "--output-group-end",
+    "--remote-cache-dir",
+    "--sort",
+    "--taskfile",
+    "--temp-dir",
+    "--timeout",
+    "--trusted-hosts",
+];
+
+/// The letters of Task's short flags that take a value: `-C`, `-d`, `-I`, `-o`, `-t`.
+const TASK_VALUE_LETTERS: &str = "CdIot";
+
+/// Whether `word` is a variable assignment, `NAME=value`.
+fn is_assignment(word: &str) -> bool {
+    word.split_once('=').is_some_and(|(name, _)| {
+        !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+    })
+}
+
+/// The task names among the words after `task`: flags are skipped with their values, variables
+/// are skipped, and the words after `--` or a redirection are not task names.
+fn task_names<'a>(mut words: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut out = Vec::new();
+    while let Some(word) = words.next() {
+        if word == "--" || ["<", ">", "2>", "&>"].iter().any(|r| word.starts_with(r)) {
+            break;
+        }
+        if word.starts_with("--") {
+            if TASK_VALUE_FLAGS.contains(&word) {
+                words.next();
+            }
+        } else if let Some(letters) = word.strip_prefix('-') {
+            let value_at = letters.find(|c| TASK_VALUE_LETTERS.contains(c));
+            if value_at.is_some_and(|at| at + 1 == letters.len()) {
+                words.next();
+            }
+        } else if !is_assignment(word) {
+            out.push(word.to_string());
+        }
+    }
+    out
+}
+
+/// The tasks a workflow step runs with `task <name>...` on a line of its `run:`: each command of
+/// the line, split at `;`, `&&`, `||` and `|`, that is `task` after shell keywords and variable
+/// assignments.
 pub(crate) fn step_tasks(step: &str) -> Vec<String> {
     let mut out = Vec::new();
     for line in step.lines() {
         let line = line.trim_start();
         let line = line.strip_prefix("run:").map_or(line, str::trim_start);
-        if let Some(rest) = line.strip_prefix("task ") {
-            out.extend(
-                rest.split_whitespace()
-                    .take_while(|w| !w.starts_with('-'))
-                    .map(str::to_string),
-            );
+        let line = line.replace("&&", ";").replace("||", ";").replace('|', ";");
+        for command in line.split(';') {
+            let mut words = command
+                .split_whitespace()
+                .skip_while(|w| ["then", "do", "else", "!", "{"].contains(w) || is_assignment(w));
+            if words.next() == Some("task") {
+                out.extend(task_names(words));
+            }
         }
     }
     out
@@ -237,8 +376,8 @@ fn the_negative_fixture_is_the_b10x_fixture_with_one_upward_build_edge() {
 }
 
 /// The command line of `task topology:validate`, over the negative fixture: exit 1, a TS004
-/// finding on the added edge, and every finding is about that edge (its TS004, and the TS005 any
-/// edge from a foundation to a higher layer also gives).
+/// finding on the added edge, and every finding is about that edge: its TS004, and one TS005 for
+/// each foundation that reaches `b10x:slot` through it, three (docs/policy.md § In CI).
 #[test]
 fn strict_validate_refuses_the_upward_edge_with_ts004() {
     let output = topospec(&with_spec(&VALIDATE, &format!("{NEGATIVE}/ecosystem.yaml")));
@@ -258,6 +397,16 @@ fn strict_validate_refuses_the_upward_edge_with_ts004() {
             "a finding that is not about the added edge: {line}"
         );
     }
+    let reaching: Vec<&str> = stderr
+        .lines()
+        .filter_map(|l| l.strip_prefix("TS005 $.policies[b10x:foundation-independence]: "))
+        .filter_map(|l| l.split_once(' ').map(|(system, _)| system))
+        .collect();
+    assert_eq!(
+        reaching,
+        ["b10x:cloudspec", "b10x:ess", "b10x:substrate"],
+        "stderr: {stderr}"
+    );
 }
 
 /// `topospec check --strict` over the negative fixture: FAIL, exit 1, a TS004 `layer-violation`
@@ -383,13 +532,284 @@ fn the_topology_check_task_fails_only_on_invalid_input_or_a_failed_run() {
     }
 }
 
-/// `task check`, the local gate, runs both topology tasks, as the forge's `check` job does.
+/// `task check`, the local gate, runs `task topology:validate` and then `task topology:check`
+/// before any of its tasks builds, in the order of the forge's `check` job, which runs only `task
+/// files plan` before its two topology steps: so the tests of the gate run after them locally as
+/// in CI.
 #[test]
-fn the_local_gate_runs_both_topology_tasks() {
-    let cmds = task_cmds(&taskfile(), "check");
-    for name in ["topology:validate", "topology:check"] {
-        assert!(cmds.contains(&format!("task: {name}")), "{cmds:?}");
+fn the_local_gate_runs_both_topology_tasks_before_it_builds() {
+    let taskfile = taskfile();
+    let cmds = task_cmds(&taskfile, "check");
+    let at = |name: &str| {
+        let found: Vec<usize> = (0..cmds.len())
+            .filter(|&i| cmds[i] == format!("task: {name}"))
+            .collect();
+        assert_eq!(found.len(), 1, "`task: {name}` in task check: {cmds:?}");
+        found[0]
+    };
+    let (validate, check, test) = (at("topology:validate"), at("topology:check"), at("test"));
+    assert_eq!(check, validate + 1, "{cmds:?}");
+    assert!(check < test, "{cmds:?}");
+    for cmd in &cmds[..validate] {
+        let text = match cmd.strip_prefix("task: ") {
+            Some(called) => task_text(&taskfile, called, 0),
+            None => cmd.clone(),
+        };
+        assert!(
+            build_words(&text).is_empty(),
+            "`{cmd}` builds before topology:validate: {text}"
+        );
     }
+}
+
+/// A value of a GitHub Actions expression.
+#[derive(Clone, Debug, PartialEq)]
+enum ExprValue {
+    Bool(bool),
+    Str(String),
+}
+
+impl ExprValue {
+    fn truthy(&self) -> bool {
+        match self {
+            ExprValue::Bool(b) => *b,
+            ExprValue::Str(s) => !s.is_empty(),
+        }
+    }
+}
+
+/// One run of the `check` job as an `if:` of a later step reads it: the output `prose_only` of
+/// step `paths`, the outcome of each earlier step by id, and whether the run was cancelled.
+struct JobState<'a> {
+    prose_only: bool,
+    outcomes: &'a [(&'a str, &'a str)],
+    cancelled: bool,
+}
+
+/// Evaluates the `if:` of a step with the forge's rules: `&&`, `||`, `!`, `==`, `!=`, parentheses,
+/// string literals, `steps.<id>.outcome`, `steps.paths.outputs.prose_only` and the status
+/// functions `success()`, `failure()`, `cancelled()` and `always()`; an expression that calls no
+/// status function is `success() && (<expression>)`. Anything else panics.
+fn evaluate_if(expr: &str, state: &JobState) -> bool {
+    let tokens = expr_tokens(expr);
+    let mut at = 0;
+    let value = expr_or(&tokens, &mut at, state);
+    assert_eq!(at, tokens.len(), "trailing tokens in `{expr}`: {tokens:?}");
+    let status = ["success(", "failure(", "cancelled(", "always("];
+    let implicit = !status.iter().any(|f| expr.contains(f));
+    let failed = state.outcomes.iter().any(|(_, o)| *o == "failure");
+    value.truthy() && (!implicit || (!failed && !state.cancelled))
+}
+
+fn expr_tokens(expr: &str) -> Vec<String> {
+    let chars: Vec<char> = expr.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        let two: String = chars[i..chars.len().min(i + 2)].iter().collect();
+        if c.is_whitespace() {
+            i += 1;
+        } else if ["&&", "||", "==", "!="].contains(&two.as_str()) {
+            out.push(two);
+            i += 2;
+        } else if "!()".contains(c) {
+            out.push(c.to_string());
+            i += 1;
+        } else if c == '\'' {
+            let end = (i + 1..chars.len())
+                .find(|&j| chars[j] == '\'')
+                .unwrap_or_else(|| panic!("an unclosed string in `{expr}`"));
+            out.push(chars[i..=end].iter().collect());
+            i = end + 1;
+        } else if c.is_ascii_alphanumeric() || c == '_' {
+            let end = (i..chars.len())
+                .find(|&j| !(chars[j].is_ascii_alphanumeric() || "_.-".contains(chars[j])))
+                .unwrap_or(chars.len());
+            out.push(chars[i..end].iter().collect());
+            i = end;
+        } else {
+            panic!("an unknown character `{c}` in `{expr}`");
+        }
+    }
+    out
+}
+
+fn expr_or(tokens: &[String], at: &mut usize, state: &JobState) -> ExprValue {
+    let mut value = expr_and(tokens, at, state);
+    while tokens.get(*at).is_some_and(|t| t == "||") {
+        *at += 1;
+        let right = expr_and(tokens, at, state);
+        value = if value.truthy() { value } else { right };
+    }
+    value
+}
+
+fn expr_and(tokens: &[String], at: &mut usize, state: &JobState) -> ExprValue {
+    let mut value = expr_unary(tokens, at, state);
+    while tokens.get(*at).is_some_and(|t| t == "&&") {
+        *at += 1;
+        let right = expr_unary(tokens, at, state);
+        value = if value.truthy() { right } else { value };
+    }
+    value
+}
+
+fn expr_unary(tokens: &[String], at: &mut usize, state: &JobState) -> ExprValue {
+    if tokens.get(*at).is_some_and(|t| t == "!") {
+        *at += 1;
+        return ExprValue::Bool(!expr_unary(tokens, at, state).truthy());
+    }
+    let left = expr_primary(tokens, at, state);
+    match tokens.get(*at).map(String::as_str) {
+        Some(op @ ("==" | "!=")) => {
+            let op = op.to_string();
+            *at += 1;
+            let right = expr_primary(tokens, at, state);
+            ExprValue::Bool((left == right) == (op == "=="))
+        }
+        _ => left,
+    }
+}
+
+fn expr_primary(tokens: &[String], at: &mut usize, state: &JobState) -> ExprValue {
+    let token = tokens
+        .get(*at)
+        .unwrap_or_else(|| panic!("an expression ends early: {tokens:?}"))
+        .clone();
+    *at += 1;
+    if token == "(" {
+        let value = expr_or(tokens, at, state);
+        assert_eq!(tokens.get(*at).map(String::as_str), Some(")"), "{tokens:?}");
+        *at += 1;
+        return value;
+    }
+    if let Some(s) = token.strip_prefix('\'') {
+        return ExprValue::Str(s.trim_end_matches('\'').to_string());
+    }
+    if tokens.get(*at).is_some_and(|t| t == "(") {
+        assert_eq!(
+            tokens.get(*at + 1).map(String::as_str),
+            Some(")"),
+            "{tokens:?}"
+        );
+        *at += 2;
+        let failed = state.outcomes.iter().any(|(_, o)| *o == "failure");
+        return ExprValue::Bool(match token.as_str() {
+            "success" => !failed && !state.cancelled,
+            "failure" => failed && !state.cancelled,
+            "cancelled" => state.cancelled,
+            "always" => true,
+            other => panic!("an unknown function {other}()"),
+        });
+    }
+    if token == "steps.paths.outputs.prose_only" {
+        return ExprValue::Str(state.prose_only.to_string());
+    }
+    if let Some(id) = token
+        .strip_prefix("steps.")
+        .and_then(|t| t.strip_suffix(".outcome"))
+    {
+        let outcome = state
+            .outcomes
+            .iter()
+            .find(|(step, _)| *step == id)
+            .unwrap_or_else(|| panic!("no outcome of step {id}"));
+        return ExprValue::Str(outcome.1.to_string());
+    }
+    panic!("an unknown operand `{token}`: {tokens:?}");
+}
+
+/// The upload of `target/topology/check.json` runs when `task topology:check` ran, whether it
+/// passed or failed, and not when it was skipped (a prose-only pull request, or the validate step
+/// failed first) or the run was cancelled; a missing answer fails the upload (design § 22 R25
+/// (2)). The `if:` of the upload step is evaluated over each of those runs.
+#[test]
+fn the_upload_runs_when_the_check_step_ran_and_a_missing_answer_fails_it() {
+    let workflow = yaml_file(&repo_root().join(".github/workflows/check.yml"));
+    let steps = workflow["jobs"]["check"]["steps"]
+        .as_sequence()
+        .expect("jobs.check.steps");
+    let uploads: Vec<&Yaml> = steps
+        .iter()
+        .filter(|s| {
+            s["uses"]
+                .as_str()
+                .is_some_and(|u| u.starts_with("actions/upload-artifact@"))
+        })
+        .collect();
+    assert_eq!(uploads.len(), 1, "{uploads:?}");
+    let upload = uploads[0];
+    assert_eq!(
+        upload["with"]["if-no-files-found"].as_str(),
+        Some("error"),
+        "{upload:?}"
+    );
+    let condition = upload["if"].as_str().expect("the upload step has an if:");
+    let ran = |check: &'static str| [("validate", "success"), ("topology_check", check)];
+    let (passed, failed, interrupted) = (ran("success"), ran("failure"), ran("cancelled"));
+    let validate_failed = [("validate", "failure"), ("topology_check", "skipped")];
+    let prose_only = [("validate", "skipped"), ("topology_check", "skipped")];
+    let state = |prose_only, outcomes, cancelled| JobState {
+        prose_only,
+        outcomes,
+        cancelled,
+    };
+    let runs = [
+        ("check passed", state(false, &passed[..], false), true),
+        ("check failed", state(false, &failed[..], false), true),
+        (
+            "validate failed first",
+            state(false, &validate_failed[..], false),
+            false,
+        ),
+        (
+            "cancelled during check",
+            state(false, &interrupted[..], true),
+            false,
+        ),
+        (
+            "cancelled after a failed check",
+            state(false, &failed[..], true),
+            false,
+        ),
+        ("prose-only", state(true, &prose_only[..], false), false),
+    ];
+    for (what, state, uploads) in runs {
+        assert_eq!(
+            evaluate_if(condition, &state),
+            uploads,
+            "{what}: if: {condition}"
+        );
+    }
+}
+
+/// The evaluator above reads the forge's rules: the implicit `success()`, `!`, `==`, `||`.
+#[test]
+fn the_expression_evaluator_adds_success_when_no_status_function_is_called() {
+    let failed = [("topology_check", "failure")];
+    let state = JobState {
+        prose_only: false,
+        outcomes: &failed,
+        cancelled: false,
+    };
+    assert!(!evaluate_if(
+        "steps.topology_check.outcome == 'failure'",
+        &state
+    ));
+    assert!(evaluate_if(
+        "always() && steps.topology_check.outcome == 'failure'",
+        &state
+    ));
+    assert!(evaluate_if("failure()", &state));
+    assert!(!evaluate_if(
+        "!cancelled() && steps.paths.outputs.prose_only == 'true'",
+        &state
+    ));
+    assert!(evaluate_if(
+        "!cancelled() && (steps.topology_check.outcome == 'x' || !success())",
+        &state
+    ));
 }
 
 /// The `check` job runs `task topology:validate`, then `task topology:check`, then uploads its
@@ -479,6 +899,74 @@ fn step_tasks_reads_the_task_names_of_a_run_line() {
         ["check"]
     );
     assert!(step_tasks("        run: echo task\n").is_empty());
+}
+
+/// The rest of the class of `task --silent <name>`: a flag before the names, a flag with its
+/// value as the next word or in the same word, a cluster of short flags, variables, the
+/// arguments after `--`, and a `task` after a shell operator or keyword.
+#[test]
+fn step_tasks_reads_the_task_names_around_flags_variables_and_shell_operators() {
+    let cases: [(&str, &[&str]); 12] = [
+        ("run: task -s files", &["files"]),
+        (
+            "run: task --dir sub --taskfile T.yml files plan",
+            &["files", "plan"],
+        ),
+        ("run: task -d sub -t T.yml check", &["check"]),
+        ("run: task --output=group check", &["check"]),
+        ("run: task -sfd sub check", &["check"]),
+        ("run: task -dsub check", &["check"]),
+        ("run: task check VAR=1 test", &["check", "test"]),
+        ("run: task check -- topology:validate", &["check"]),
+        ("run: set -eu; task check", &["check"]),
+        ("run: cd sub && CI=1 task check > log", &["check"]),
+        ("run: if true; then task check; fi", &["check"]),
+        ("run: echo x | task check || task test", &["check", "test"]),
+    ];
+    for (line, tasks) in cases {
+        assert_eq!(step_tasks(&format!("        {line}\n")), tasks, "{line}");
+    }
+}
+
+/// The rest of the class of `deps`: everything Task runs for a task is in `task_text`: a task
+/// written as one command or a list, `cmd`, `defer`, `preconditions`, `status`, the `sh` of a
+/// variable of the task or of the Taskfile, and a dependency written as a mapping.
+#[test]
+fn task_text_reads_every_command_task_runs_for_a_task() {
+    let taskfile: Yaml = serde_yaml_ng::from_str(concat!(
+        "version: '3'\n",
+        "vars:\n  TOP: {sh: top-var}\n",
+        "env:\n  TOP_ENV: {sh: top-env}\n",
+        "tasks:\n",
+        "  short: short-cmd\n",
+        "  listed: [listed-cmd]\n",
+        "  full:\n",
+        "    deps: [{task: dep}]\n",
+        "    vars: {V: {sh: task-var}}\n",
+        "    env: {E: {sh: task-env}}\n",
+        "    preconditions: [pre-cmd, {sh: pre-sh, msg: m}]\n",
+        "    status: [status-cmd]\n",
+        "    cmd: one-cmd\n",
+        "  dep:\n",
+        "    cmds: [{defer: defer-cmd}, {defer: {task: short}}, {task: listed}]\n",
+    ))
+    .expect("YAML");
+    let text = task_text(&taskfile, "full", 0);
+    for word in [
+        "top-var",
+        "top-env",
+        "task-var",
+        "task-env",
+        "pre-cmd",
+        "pre-sh",
+        "status-cmd",
+        "one-cmd",
+        "defer-cmd",
+        "short-cmd",
+        "listed-cmd",
+    ] {
+        assert!(text.contains(word), "{word} not in {text}");
+    }
 }
 
 /// The checks above read the workflow as text, line by line; the forge reads it as YAML. A step

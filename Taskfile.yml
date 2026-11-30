@@ -7,24 +7,25 @@ tasks:
     cmds: [{task: check}]
 
   check:
-    desc: The repository gate (files, no Python, the plan, the ESS specification and its diff, fmt, clippy, the tests and the boundary checks of the b10x fixture)
+    desc: The repository gate (files, no Python, the plan, the boundary checks of the b10x fixture before anything else builds, as in the check job, then the ESS specification and its diff, fmt, clippy and the tests)
     cmds:
       - task: files
       - task: no-python
       - task: plan
+      - task: topology:validate
+      - task: topology:check
       - task: spec
       - task: spec-diff
       - task: fmt
       - task: clippy
       - task: test
-      - task: topology:validate
-      - task: topology:check
 
   topology:validate:
     desc: >-
       The intended graph of the b10x fixture passes topospec validate --strict: an error finding
       of any of its policies fails it (docs/policy.md). The check job runs it as its own step
-      before the gate (design § 22 R25).
+      before the gate, and task check runs it, then topology:check, before any of its tasks builds
+      (design § 22 R25).
     cmds:
       - cargo run --locked --quiet -p topospec-cli -- validate --strict --spec fixtures/b10x/ecosystem.yaml
 

@@ -146,12 +146,14 @@ the generator's output. The b10x fixture meets all three.
 The `check` job of `.github/workflows/check.yml` runs `task topology:validate`, that is `topospec
 validate --strict --spec fixtures/b10x/ecosystem.yaml`, as its own step before the gate: an `error`
 finding of any b10x policy fails the job there (design § 22 R25). `task check` runs the same task,
-so the local gate refuses what the forge refuses.
+then `task topology:check`, before any of its tasks builds, as the forge does: the local gate
+refuses what the forge refuses, in the same step.
 
 [`../fixtures/negative/upward-build-edge/`](../fixtures/negative/upward-build-edge/) is the b10x
 fixture, byte for byte, with one relationship appended: `b10x:ess` (semantics) `build_depends_on`
 `b10x:slot` (execution). `topospec validate --strict` and `topospec check --strict` each exit 1
-on it with a TS004 finding of `b10x:layer-matrix`, and with the TS005 finding of
-`b10x:foundation-independence` that any edge from a foundation to a higher layer also gives
+on it with a TS004 finding of `b10x:layer-matrix`, and with three TS005 findings of
+`b10x:foundation-independence`, one for each foundation that reaches `b10x:slot` through the added
+edge: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
 (`crates/topospec-cli/tests/negative.rs`, which also holds that the fixture stays b10x plus that
 one edge).
