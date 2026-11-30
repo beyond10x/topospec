@@ -2,6 +2,8 @@
 //!
 //! The core does no network IO. Adapters that discover or project live outside it.
 
+#![forbid(unsafe_code)]
+
 pub mod change;
 pub mod conform;
 pub mod graph;

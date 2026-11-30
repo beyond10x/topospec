@@ -13,10 +13,10 @@ systems:
     owner: demo:maintainers
     purpose: Run confined work
     capabilities:
-      - id: demo:alpha.confined-execution
+      - id: demo:alpha/confined-execution
         context: execution
     contracts:
-      - id: demo:alpha.api
+      - id: demo:alpha/api
         kind: package_api
         stability: unstable
         reference: alpha-api@0.1
@@ -35,11 +35,11 @@ relationships:
   - id: demo:beta-requires-confinement
     type: requires_capability
     source: {kind: system, id: demo:beta}
-    target: {kind: capability, id: demo:alpha.confined-execution}
+    target: {kind: capability, id: demo:alpha/confined-execution}
   - id: demo:beta-uses-alpha-api
     type: uses_contract
     source: {kind: system, id: demo:beta}
-    target: {kind: contract, id: demo:alpha.api}
+    target: {kind: contract, id: demo:alpha/api}
   - id: demo:beta-calls-alpha
     type: runtime_calls
     source: {kind: system, id: demo:beta}

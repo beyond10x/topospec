@@ -5,7 +5,7 @@
 //! ambiguity (TS-ALIAS-AMBIGUOUS) or a cycle (TS-ALIAS-CYCLE). Every reference TopoSpec owns
 //! resolves (TS002); endpoints another specification owns (authority, infrastructure, artifact)
 //! are not resolved here. Every ID is an ASCII letter or digit followed by ASCII letters, digits,
-//! `.`, `_`, `:` or `-` (TS-ID-CHARS, design § 22 R9 and R11), so it never holds `->`, `#`, `?`,
+//! `.`, `_`, `:`, `/` or `-` (TS-ID-CHARS, design § 22 R9 and R11), so it never holds `->`, `#`, `?`,
 //! a space, a line break or a character with a Unicode-normalization twin.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -77,11 +77,11 @@ fn id_fields(topology: &Topology) -> Vec<(String, &str)> {
     fields
 }
 
-/// Whether `id` is `^[A-Za-z0-9][A-Za-z0-9._:-]*$` (design § 22 R11).
+/// Whether `id` is `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (design § 22 R11).
 pub fn is_id(id: &str) -> bool {
     let mut chars = id.chars();
     chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
-        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '-'))
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | ':' | '/' | '-'))
 }
 
 fn id_chars(topology: &Topology, diagnostics: &mut Vec<Diagnostic>) {
@@ -91,7 +91,7 @@ fn id_chars(topology: &Topology, diagnostics: &mut Vec<Diagnostic>) {
                 Code::IdChars,
                 path,
                 format!(
-                    "ID `{id}` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:` or `-`"
+                    "ID `{id}` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`"
                 ),
             ));
         }

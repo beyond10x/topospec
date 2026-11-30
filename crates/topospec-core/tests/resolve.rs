@@ -18,9 +18,9 @@ systems:
     owner: demo:maintainers
     purpose: Read the nouns
     capabilities:
-      - {id: demo:alpha.parse, context: parsing}
+      - {id: demo:alpha/parse, context: parsing}
     contracts:
-      - {id: demo:alpha.api, kind: package_api, stability: stable, reference: alpha@1}
+      - {id: demo:alpha/api, kind: package_api, stability: stable, reference: alpha@1}
   - id: demo:beta
     kind: tool
     domain: engineering
@@ -72,8 +72,8 @@ fn every_pass_fixture_resolves() {
 fn declared_endpoints_of_each_kind_resolve() {
     for (kind, id) in [
         ("system", "demo:alpha"),
-        ("capability", "demo:alpha.parse"),
-        ("contract", "demo:alpha.api"),
+        ("capability", "demo:alpha/parse"),
+        ("contract", "demo:alpha/api"),
     ] {
         run(&edge_to(kind, id)).unwrap_or_else(|d| panic!("{kind} {id}: {d:?}"));
     }
@@ -97,13 +97,13 @@ fn an_undeclared_endpoint_is_ts002() {
         ["TS002 $.relationships[demo:r].target: capability `demo:alpha` is not declared"]
     );
     assert_eq!(
-        refused(&edge_to("system", "demo:alpha.api")),
-        ["TS002 $.relationships[demo:r].target: system `demo:alpha.api` is not declared"]
+        refused(&edge_to("system", "demo:alpha/api")),
+        ["TS002 $.relationships[demo:r].target: system `demo:alpha/api` is not declared"]
     );
     assert_eq!(
-        refused(&edge_to("component", "demo:alpha.lexer")),
+        refused(&edge_to("component", "demo:alpha/lexer")),
         [
-            "TS002 $.relationships[demo:r].target: component `demo:alpha.lexer` is not declared; topospec/0.1 declares no components"
+            "TS002 $.relationships[demo:r].target: component `demo:alpha/lexer` is not declared; topospec/0.1 declares no components"
         ]
     );
 }
@@ -129,11 +129,11 @@ fn ids_share_one_namespace_across_kinds() {
         refused(tail),
         ["TS001 $.systems[demo:alpha]: ID `demo:alpha` is declared 2 times"]
     );
-    let tail = "    capabilities:\n      - {id: demo:alpha.parse, context: parsing}\n";
+    let tail = "    capabilities:\n      - {id: demo:alpha/parse, context: parsing}\n";
     assert_eq!(
         refused(tail),
         [
-            "TS001 $.systems[demo:alpha].capabilities[demo:alpha.parse]: ID `demo:alpha.parse` is declared 2 times"
+            "TS001 $.systems[demo:alpha].capabilities[demo:alpha/parse]: ID `demo:alpha/parse` is declared 2 times"
         ]
     );
 }
@@ -201,8 +201,8 @@ fn an_alias_to_nothing_is_ts002() {
         ["TS002 $.aliases[old].target: `demo:gone` is neither a system nor an alias"]
     );
     assert_eq!(
-        refused("aliases:\n  - {name: old, target: demo:alpha.api}\n"),
-        ["TS002 $.aliases[old].target: `demo:alpha.api` is neither a system nor an alias"]
+        refused("aliases:\n  - {name: old, target: demo:alpha/api}\n"),
+        ["TS002 $.aliases[old].target: `demo:alpha/api` is neither a system nor an alias"]
     );
 }
 
@@ -226,10 +226,11 @@ fn an_id_holding_a_link_separator_is_ts_id_chars() {
 
 /// The message of TS-ID-CHARS after the quoted ID (design § 22 R11).
 const ID_RULE: &str =
-    "is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:` or `-`";
+    "is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`";
 
 /// One allowed character set, ASCII only (design § 22 R11): a line break, a space, a
-/// Unicode-normalization twin, a slash and a leading punctuation mark are all TS-ID-CHARS.
+/// Unicode-normalization twin and a leading punctuation mark or slash are all TS-ID-CHARS; a `/`
+/// inside an ID is allowed, as in the design's `b10x:substrate/confined-execution` (§ 6.2, § 8).
 #[test]
 fn an_id_outside_the_id_characters_is_ts_id_chars() {
     for (yaml, shown) in [
@@ -239,7 +240,7 @@ fn an_id_outside_the_id_characters_is_ts_id_chars() {
         ("\"demo:x\\ty\"", "demo:x\\ty"),
         ("d\u{e9}mo:x", "d\u{e9}mo:x"),
         ("de\u{301}mo:x", "de\u{301}mo:x"),
-        ("demo:x/y", "demo:x/y"),
+        ("'/demo'", "/demo"),
         ("'-demo:x'", "-demo:x"),
         ("'.demo'", ".demo"),
         ("'demo:x\u{ff1a}y'", "demo:x\u{ff1a}y"),
@@ -252,7 +253,13 @@ fn an_id_outside_the_id_characters_is_ts_id_chars() {
             "{yaml}"
         );
     }
-    for good in ["A", "9", "a.b_c:d-e", "Demo:X9"] {
+    for good in [
+        "A",
+        "9",
+        "a.b_c:d-e",
+        "Demo:X9",
+        "b10x:substrate/confined-execution",
+    ] {
         run(&edge_to("authority", good)).unwrap_or_else(|d| panic!("{good}: {d:?}"));
     }
 }

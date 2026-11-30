@@ -377,6 +377,22 @@ fn every_tag_is_ts_yaml() {
     assert!(refused(&text)[0].starts_with("TS-YAML $: "));
 }
 
+/// The core holds no `unsafe` code: its crate root forbids it, and its manifest names no crate
+/// that exists to wrap a C library (the tag pass reads a safe-Rust parser).
+#[test]
+fn the_core_forbids_unsafe_code() {
+    let lib = include_str!("../src/lib.rs");
+    assert!(
+        lib.lines().any(|l| l.trim() == "#![forbid(unsafe_code)]"),
+        "src/lib.rs does not forbid unsafe code"
+    );
+    let manifest = include_str!("../Cargo.toml");
+    assert!(
+        !manifest.contains("unsafe-libyaml"),
+        "topospec-core depends on unsafe-libyaml"
+    );
+}
+
 /// The systems of a three-system topology, each with its mapping keys in the order given by
 /// `order` (a permutation of 0..6) and its bindings in authored order or reversed.
 fn shuffled(systems: &[usize], keys: &[usize], reverse_bindings: bool) -> String {
@@ -384,9 +400,9 @@ fn shuffled(systems: &[usize], keys: &[usize], reverse_bindings: bool) -> String
     for &n in systems {
         let mut bindings = [
             format!(
-                "{{id: demo:s{n}.repository, kind: repository, locator: https://example.org/s{n}}}"
+                "{{id: demo:s{n}/repository, kind: repository, locator: https://example.org/s{n}}}"
             ),
-            format!("{{id: demo:s{n}.package, kind: package, locator: s{n}-core}}"),
+            format!("{{id: demo:s{n}/package, kind: package, locator: s{n}-core}}"),
         ];
         if reverse_bindings {
             bindings.reverse();

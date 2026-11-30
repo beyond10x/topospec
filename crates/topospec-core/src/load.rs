@@ -55,15 +55,25 @@ pub fn load_str(text: &str) -> Result<Topology, Vec<Diagnostic>> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let node: Node = serde_yaml_ng::from_str(text)
         .map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
-    if let Some(tag) = crate::yaml_tag::first_tag(text) {
-        return Err(vec![Diagnostic::new(
-            Code::Yaml,
-            "$",
-            format!(
-                "a YAML tag ({}) at line {} column {} is not part of the format",
-                tag.tag, tag.line, tag.column
-            ),
-        )]);
+    match crate::yaml_tag::first_tag(text) {
+        Ok(None) => {}
+        Ok(Some(tag)) => {
+            return Err(vec![Diagnostic::new(
+                Code::Yaml,
+                "$",
+                format!(
+                    "a YAML tag ({}) at line {} column {} is not part of the format",
+                    tag.tag, tag.line, tag.column
+                ),
+            )]);
+        }
+        Err(error) => {
+            return Err(vec![Diagnostic::new(
+                Code::Yaml,
+                "$",
+                format!("the tag check cannot read the text: {error}"),
+            )]);
+        }
     }
 
     let mut diagnostics = Vec::new();
