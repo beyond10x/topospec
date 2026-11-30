@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:kpi-catalogue
 kind: story
-status: active
+status: implemented
 title: 'Pack: the KPI catalogue of design 18.2, 9.2 and 16'
 relations:
 - decomposes: epic:metaspec-pack
@@ -18,10 +18,11 @@ scope:
   path: docs/kpis.md
 - confidence: cited
   path: kpis
-revision: 7
+revision: 8
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T04:50:51Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T05:18:59Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 
