@@ -17,10 +17,12 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; `topospec v
 | `docs/design/topospec-v0.1.md` | the design; § 18 milestones, § 20 open decisions, § 22 decision record |
 | `docs/format.md` | the declaration format `topospec/0.1` that `topospec validate` reads, its canonical form and its diagnostic codes |
 | `docs/projection.md` | the parts/links projection `topospec-graph/1` that `topospec graph --format parts-links` writes for MetaSpec, and the derived link IDs |
+| `docs/policy.md` | policy documents, the predicates TS003 to TS005 and `topospec validate --strict` |
 | `spec/` | the ESS system of the nouns (§ 6, § 7, § 11.1), a MetaSpec pack: one block per domain in a numbered layer directory, `<n>-<layer>/<block>.yaml`, a block referencing only its own or lower layers (design § 22 R13); `ess-inputs.yaml` pins the `ess` release; `negative/` holds refused examples |
 | `fixtures/validate/` | `pass-<name>.yaml` and one `fail-<code>.yaml` per diagnostic code, the cases of `topospec validate` |
 | `fixtures/graph/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the graph checks of `topospec validate` (`docs/graph.md`) |
-| `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, and the pinned commits and placeholders in its `README.md` |
+| `fixtures/policy/` | `pass-<name>.yaml` and `fail-<code>-<case>.yaml`, the cases of the policies of `topospec validate --strict` (`docs/policy.md`) |
+| `fixtures/b10x/` | the b10x instance (§ 22 R1, R2): `ecosystem.yaml`, one file per system under `systems/`, its three reviewed policies under `policies/`, and the pinned commits and placeholders in its `README.md` |
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |

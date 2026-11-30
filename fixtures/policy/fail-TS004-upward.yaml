@@ -1,0 +1,41 @@
+# TS004: the primitives system demo:kernel builds on the execution system demo:engine, through
+# the contract demo:engine provides (a contract stands for its provider, design § 22 R7 (2)). The
+# layer matrix of design § 9.3 lets primitives build on semantics and primitives only.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+  - id: demo:engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Schedule the work
+    contracts:
+      - {id: demo:engine/api, kind: package_api, stability: stable, reference: engine@1}
+relationships:
+  - id: demo:kernel-builds-on-engine-api
+    type: build_depends_on
+    source: {kind: system, id: demo:kernel}
+    target: {kind: contract, id: demo:engine/api}
+policies:
+  - id: demo:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: report
+    explanation: A system builds on its own layer or a lower one (design § 9.3).

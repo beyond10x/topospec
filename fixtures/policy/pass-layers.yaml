@@ -1,0 +1,85 @@
+# Every build edge goes down or across the layer matrix of design § 9.3, and no foundation reaches
+# a consumer: the three policies find nothing. A system outside the layer scheme (demo:tool) is
+# not judged.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:nouns
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Name the nouns
+  - id: demo:kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Run the nouns
+    contracts:
+      - {id: demo:kernel/api, kind: package_api, stability: stable, reference: kernel@1}
+  - id: demo:engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Schedule the work
+  - id: demo:portal
+    kind: application
+    domain: systems
+    layer: experience
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Show the work
+  - id: demo:tool
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+relationships:
+  - id: demo:kernel-builds-on-nouns
+    type: build_depends_on
+    source: {kind: system, id: demo:kernel}
+    target: {kind: system, id: demo:nouns}
+  - id: demo:engine-builds-on-kernel-api
+    type: build_depends_on
+    source: {kind: system, id: demo:engine}
+    target: {kind: contract, id: demo:kernel/api}
+  - id: demo:portal-builds-on-engine
+    type: build_depends_on
+    source: {kind: system, id: demo:portal}
+    target: {kind: system, id: demo:engine}
+  - id: demo:tool-builds-on-portal
+    type: build_depends_on
+    source: {kind: system, id: demo:tool}
+    target: {kind: system, id: demo:portal}
+policies:
+  - id: demo:acyclic-build
+    select: {edge_types: [build_depends_on]}
+    assert: {graph: acyclic}
+    severity: error
+    mode: report
+    explanation: A build cycle cannot be built in any order.
+  - id: demo:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: report
+    explanation: A system builds on its own layer or a lower one (design § 9.3).
+  - id: demo:foundation-independence
+    select: {source_layers: [semantics, primitives], edge_types: [build_depends_on]}
+    assert: {reachable_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: A foundation builds on no system of a higher layer, directly or through others.

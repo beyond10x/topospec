@@ -17,6 +17,8 @@ ecosystem:                           # required
   purpose: An example                # optional
 system_files:                        # optional, a list; see "System files"
   - systems/gamma.yaml
+policy_files:                        # optional, a list; see policy.md
+  - policies/layers.yaml
 systems:                             # a list (may be empty); required without system_files
   - id: demo:alpha                   # required
     name: Alpha                      # optional
@@ -41,6 +43,13 @@ relationships:                       # optional
     target: {kind: system, id: demo:alpha}
     status: proposed                 # optional, closed set: proposed, accepted (§ 8)
     justification: beta/Cargo.toml line 9 names alpha   # optional
+policies:                            # optional; see policy.md
+  - id: demo:layers
+    select: {edge_types: [build_depends_on]}
+    assert: {target_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: Build down or across
 ```
 
 - The file is UTF-8, at most 16 MiB (16,777,216 bytes); a byte order mark at its start is
@@ -133,6 +142,8 @@ is that model as JSON with object keys in byte order and no whitespace. `--diges
 have one digest. With system files the canonical form is that of the merged topology: it covers
 the content of every file read, and neither the order of `system_files` nor which file declares a
 system changes it. A topology split over files and the same topology in one file have one digest.
+Policies and policy files follow the same rules; a topology without policies has no `policies` key
+in its canonical form ([`policy.md`](policy.md)).
 
 ## Diagnostics
 
@@ -150,7 +161,7 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |
-| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract and relationship IDs share one namespace |
+| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract, relationship and policy IDs share one namespace |
 | `TS002` | a reference that does not resolve: an endpoint, or an alias target that is neither a system nor an alias |
 | `TS-ALIAS-AMBIGUOUS` | an alias declared twice, or an alias that is also a declared ID |
 | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
@@ -163,4 +174,7 @@ only finding reported for its file. `TS-SCHEMA` findings stop the run before the
 findings of every file read come out together, sorted.
 
 A file without these findings is then checked against the graph checks of
-[`graph.md`](graph.md): `TS003`, a cycle in the build projection, exits 1.
+[`graph.md`](graph.md): `TS003`, a cycle in the build projection, exits 1. Then its policies are
+evaluated ([`policy.md`](policy.md)): `TS003`, `TS004` and `TS005` findings of a `mode: report`
+policy are printed and exit 0; with `--strict`, or of a `mode: enforce` policy, an `error` finding
+exits 1.
