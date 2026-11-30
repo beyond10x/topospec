@@ -1,0 +1,45 @@
+# TS004: the primitives system upward:kernel builds on the execution system upward:engine, an edge
+# up the layer matrix of design § 9.3. The example of the pack's document class `example`:
+# fixtures/pack/fail-TS004.topospec-graph.yaml is its projection, and `topospec check` marks the
+# refused edge on its link ID, upward:kernel->upward:engine:build_depends_on
+# (docs/metaspec-pack.md). The policy enforces, so the check fails without --strict, as MetaSpec
+# runs it.
+schema: topospec/0.1
+ecosystem:
+  id: upward
+  purpose: Show an upward build edge as MetaSpec draws it
+systems:
+  - id: upward:kernel
+    name: Kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: upward:maintainers
+    purpose: Run the nouns
+  - id: upward:engine
+    name: Engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: upward:maintainers
+    purpose: Schedule the work
+relationships:
+  - id: upward:kernel-builds-on-engine
+    type: build_depends_on
+    source: {kind: system, id: upward:kernel}
+    target: {kind: system, id: upward:engine}
+policies:
+  - id: upward:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: enforce
+    explanation: A system builds on its own layer or a lower one (design § 9.3).

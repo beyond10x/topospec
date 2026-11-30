@@ -1,3 +1,5 @@
 ecosystem fixtures/b10x/generated/b10x.topospec-graph.yaml: 6 view(s), check ran, 2 finding(s), 0 drawn
 example fixtures/pack/fail-TS003.topospec-graph.yaml: 1 view(s), check ran, 3 finding(s), 1 drawn
-render: 2 page(s) for 2 drawn document(s), 8 focus page(s), and index.html
+example fixtures/pack/fail-TS004.topospec-graph.yaml: 1 view(s), check ran, 3 finding(s), 1 drawn
+example fixtures/pack/pass-layers.topospec-graph.yaml: 1 view(s), check ran, 2 finding(s), 0 drawn
+render: 4 page(s) for 4 drawn document(s), 13 focus page(s), and index.html

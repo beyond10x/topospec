@@ -1,9 +1,9 @@
 //! The `tool` section of the draft MetaSpec manifest `ci/pack-manifest.yaml` and its second
-//! document class `example` (story `pack-tool`, design § 22 R24), the recorded `metaspec render`
-//! (`docs/metaspec-pack-render.txt`) and the recorded `metaspec pack check` with the tool
-//! (`docs/pack-check.json`). The gate does not run MetaSpec: each case states the rule of
-//! MetaSpec 0.2.0 it holds the manifest to (`crates/metaspec-core/src/manifest.rs` and
-//! `adapter.rs`, tag 0.2.0), and the answers it maps are made here through the library, as
+//! document class `example` (story `pack-tool`, design § 22 R24; story `example-sources`, R26), the
+//! recorded `metaspec render` (`docs/metaspec-pack-render.txt`) and the recorded `metaspec pack
+//! check` with the tool (`docs/pack-check.json`). The gate does not run MetaSpec: each case states
+//! the rule of MetaSpec 0.2.0 it holds the manifest to (`crates/metaspec-core/src/manifest.rs`
+//! and `adapter.rs`, tag 0.2.0), and the answers it maps are made here through the library, as
 //! `topospec check` makes them.
 
 use std::collections::BTreeSet;
@@ -124,6 +124,22 @@ fn example_source(document: &str) -> String {
 const EXAMPLE: &str = "fixtures/pack/fail-TS003.topospec-graph.yaml";
 const EXAMPLE_SOURCE: &str = "fixtures/pack/src/fail-TS003.yaml";
 const CYCLE_LINK: &str = "example:alpha->example:beta:build_depends_on";
+const UPWARD_LINK: &str = "upward:kernel->upward:engine:build_depends_on";
+
+/// The code and subject of an example's one violation; `None` when it has none.
+type Violation = Option<(&'static str, &'static str)>;
+
+/// The examples of the class `example`, in byte order of their paths: the document, the exit of
+/// its check without observations, and the code and subject of its one violation, if any.
+const EXAMPLES: [(&str, u8, Violation); 3] = [
+    (EXAMPLE, 1, Some(("TS003", CYCLE_LINK))),
+    (
+        "fixtures/pack/fail-TS004.topospec-graph.yaml",
+        1,
+        Some(("TS004", UPWARD_LINK)),
+    ),
+    ("fixtures/pack/pass-layers.topospec-graph.yaml", 3, None),
+];
 
 /// The tool is the debug build of the CLI, a path inside the pack, and its one verb `check` runs
 /// `topospec check --format json --projection <document>`: MetaSpec appends the document's path
@@ -218,13 +234,14 @@ fn every_member_of_the_answer_is_read_or_ignored() {
     }
     let ignored: BTreeSet<String> = texts(&check["ignore"]).into_iter().collect();
 
-    let mut answers = vec![
-        (
-            "the b10x projection".to_string(),
-            answer("fixtures/b10x/ecosystem.yaml").1,
-        ),
-        (EXAMPLE.to_string(), answer(EXAMPLE_SOURCE).1),
-    ];
+    let mut answers = vec![(
+        "the b10x projection".to_string(),
+        answer("fixtures/b10x/ecosystem.yaml").1,
+    )];
+    for document in documents(&class("example")) {
+        let json = answer(&example_source(&document)).1;
+        answers.push((document, json));
+    }
     for entry in std::fs::read_dir(repo().join("fixtures/conform")).expect("fixtures/conform") {
         let dir = entry.expect("an entry").path();
         let expected = dir.join("expected.json");
@@ -259,8 +276,8 @@ fn every_member_of_the_answer_is_read_or_ignored() {
 
 /// The second class, `example`, reads the example projections `fixtures/pack/*.topospec-graph.yaml`
 /// as the class `ecosystem` reads the b10x projection, with one view that carries the build
-/// family. The one example is `fail-TS003`, the projection of `fixtures/pack/src/fail-TS003.yaml`,
-/// byte for byte.
+/// family. The examples are `fail-TS003`, `fail-TS004` and `pass-layers`, each the projection of
+/// `fixtures/pack/src/<name>.yaml`, byte for byte.
 #[test]
 fn the_example_class_reads_the_projections_of_their_sources_under_fixtures_pack_src() {
     let manifest = yaml("ci/pack-manifest.yaml");
@@ -289,7 +306,8 @@ fn the_example_class_reads_the_projections_of_their_sources_under_fixtures_pack_
     );
 
     let found = documents(&example);
-    assert_eq!(found, [EXAMPLE], "the example documents");
+    let expected: Vec<&str> = EXAMPLES.iter().map(|(document, _, _)| *document).collect();
+    assert_eq!(found, expected, "the example documents");
     for document in found {
         let source = example_source(&document);
         let resolved = load_and_resolve_file(&repo().join(&source))
@@ -311,38 +329,99 @@ fn the_example_class_reads_the_projections_of_their_sources_under_fixtures_pack_
     }
 }
 
-/// `topospec check --projection` finds a projection's source in its directory or the one above it
-/// (R23 (7)), and `fixtures/pack/src/` is neither, so the adapter's entry of the class `example`
-/// names the source with `--spec`: R24 (2). An entry of `classes` is per class, not per document,
-/// so the class holds exactly the one projection of the source the entry names; a second example
-/// needs its own way to its source first, and fails here until it has one.
+/// `topospec check --projection` finds the source of `<dir>/<name>.topospec-graph.yaml` at
+/// `<dir>/src/<name>.yaml` before the `ecosystem.yaml` beside it or above it (R26, which
+/// supersedes R24 (2)'s `--spec` entry and its one example). So every class runs the adapter's
+/// `args` and the manifest has no `classes` entry, and the class holds several examples, each
+/// checked against its own source: its `source.digest` is the digest of
+/// `fixtures/pack/src/<name>.yaml` and of no other example's source, and no two examples name one
+/// ecosystem, so an example checked against another one's source is refused as the wrong source,
+/// not as stale.
 #[test]
 fn the_example_class_checks_each_document_against_its_own_source() {
-    let entry = &adapter()["classes"]["example"];
-    assert_eq!(
-        keys(&adapter()["classes"]),
-        BTreeSet::from(["example".to_string()]),
-        "only the class `example` has an entry; `ecosystem` uses `args`"
+    let check = adapter();
+    assert!(
+        check.get("classes").is_none(),
+        "every class runs `args`; `check --projection` finds each example's source, so no class \
+         names one with `--spec`: {:?}",
+        check["classes"]
     );
-    assert_eq!(keys(entry), BTreeSet::from(["args".to_string()]));
-    let args = texts(&entry["args"]);
     let found = documents(&class("example"));
-    assert_eq!(
-        found.len(),
-        1,
-        "the entry of `classes` names one source, so the class `example` holds one document: {found:?}"
+    assert!(
+        found.len() >= 3,
+        "the class `example` holds several examples: {found:?}"
     );
-    assert_eq!(
-        args,
-        [
-            "check".to_string(),
-            "--format".to_string(),
-            "json".to_string(),
-            "--spec".to_string(),
-            example_source(&found[0]),
-            "--projection".to_string(),
-        ]
-    );
+    let mut digests = std::collections::BTreeMap::new();
+    let mut ecosystems = std::collections::BTreeMap::new();
+    for document in &found {
+        let source = example_source(document);
+        let resolved = load_and_resolve_file(&repo().join(&source))
+            .unwrap_or_else(|d| panic!("{document} has its own source {source}: {d:?}"));
+        let digest = resolved.topology.digest();
+        let doc = yaml(document);
+        assert_eq!(
+            doc["source"]["digest"].as_str(),
+            Some(digest.as_str()),
+            "{document} is a projection of its own source {source}"
+        );
+        if let Some(other) = digests.insert(digest, document.clone()) {
+            panic!("{document} and {other} have one source");
+        }
+        let ecosystem = doc["ecosystem"].as_str().unwrap_or("?").to_string();
+        if let Some(other) = ecosystems.insert(ecosystem.clone(), document.clone()) {
+            panic!(
+                "{document} and {other} both project the ecosystem {ecosystem}, so checking one \
+                 against the other's source reads as stale, not as the wrong source"
+            );
+        }
+    }
+}
+
+/// Each example's page shows only findings of its own source: the check of
+/// `fixtures/pack/src/<name>.yaml` exits as the example expects, its one violation (if any) has the
+/// expected code and subject, and every finding's subject is a part or a derived link ID of that
+/// example's projection and of no other example's.
+#[test]
+fn each_example_page_shows_only_the_findings_of_its_own_source() {
+    let found = documents(&class("example"));
+    let ids = |document: &str| -> BTreeSet<String> {
+        let source = example_source(document);
+        let resolved = load_and_resolve_file(&repo().join(&source)).expect("the source loads");
+        let projection = GraphDocument::project(&resolved);
+        let mut ids: BTreeSet<String> = projection.parts.keys().cloned().collect();
+        ids.extend(projection.link_ids().into_values());
+        ids
+    };
+    for (document, exit, violation) in EXAMPLES {
+        let (report, json) = answer(&example_source(document));
+        assert_eq!(report.exit_code(), exit, "{document}: {json:#}");
+        let violations = json["violations"].as_array().expect("violations");
+        match violation {
+            Some((code, subject)) => {
+                assert_eq!(violations.len(), 1, "{document}: {violations:#?}");
+                assert_eq!(violations[0]["code"], code, "{document}");
+                assert_eq!(violations[0]["gate"], true, "{document}");
+                assert_eq!(violations[0]["subject"], subject, "{document}");
+            }
+            None => assert!(violations.is_empty(), "{document}: {violations:#?}"),
+        }
+        let own = ids(document);
+        let others: BTreeSet<String> = found
+            .iter()
+            .filter(|other| other.as_str() != document)
+            .flat_map(|other| ids(other))
+            .collect();
+        for finding in violations
+            .iter()
+            .chain(json["warnings"].as_array().expect("warnings"))
+        {
+            let subject = finding["subject"].as_str().unwrap_or("?");
+            assert!(
+                own.contains(subject) && !others.contains(subject),
+                "{document}: the subject {subject} is not a part or link of its own projection only"
+            );
+        }
+    }
 }
 
 /// The check of `fail-TS003` fails with one TS003 finding, gated, whose subject is the smallest
@@ -394,7 +473,11 @@ fn the_b10x_projection_checks_unknown_with_both_comparisons_not_run() {
         .iter()
         .filter_map(Yaml::as_u64)
         .collect();
-    for code in [report.exit_code(), answer(EXAMPLE_SOURCE).0.exit_code()] {
+    let mut codes = vec![report.exit_code()];
+    for document in documents(&class("example")) {
+        codes.push(answer(&example_source(&document)).0.exit_code());
+    }
+    for code in codes {
         assert!(exit.contains(&u64::from(code)), "exit {code} is in `exit`");
     }
 }
@@ -478,17 +561,27 @@ fn the_recorded_pack_check_found_the_tool_and_has_no_warning() {
 
 /// `docs/metaspec-pack-render.txt` is what `metaspec render` printed: one line per drawn
 /// document, `<class> <document>: <n> view(s), check <state>, <n> finding(s), <n> drawn`, in the
-/// order of the classes, and its summary line. The check ran on both documents; the b10x page
-/// lists the two rules not run and draws nothing, the example page draws its TS003 finding.
+/// order of the classes, and its summary line. The check ran on every document, each against its
+/// own source: a page's findings are its answer's violations, warnings and rules not run, and it
+/// draws its violations and warnings. The b10x page lists the two rules not run and draws nothing,
+/// the TS003 and TS004 examples each draw their one violation, and `pass-layers` draws nothing.
 #[test]
-fn the_recorded_render_ran_the_check_on_both_documents() {
+fn the_recorded_render_ran_the_check_on_every_document() {
     let text = read("docs/metaspec-pack-render.txt");
     no_local_path("docs/metaspec-pack-render.txt", &text);
     let lines: Vec<&str> = text.lines().collect();
     let mut expected = Vec::new();
     for name in ["ecosystem", "example"] {
         for document in documents(&class(name)) {
-            let (findings, drawn) = if name == "example" { (3, 1) } else { (2, 0) };
+            let source = if name == "example" {
+                example_source(&document)
+            } else {
+                "fixtures/b10x/ecosystem.yaml".to_string()
+            };
+            let json = answer(&source).1;
+            let count = |key: &str| json[key].as_array().map_or(0, Vec::len);
+            let drawn = count("violations") + count("warnings");
+            let findings = drawn + count("not_run");
             expected.push((
                 format!("{name} {document}: "),
                 format!(" view(s), check ran, {findings} finding(s), {drawn} drawn"),

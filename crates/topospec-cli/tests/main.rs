@@ -20,6 +20,7 @@ mod observe_adversary;
 mod policy;
 mod policy_adversary;
 mod project;
+mod projection_source;
 mod prose_paths;
 mod resolve;
 mod subcommands;

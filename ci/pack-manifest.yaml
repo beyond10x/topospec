@@ -77,6 +77,3 @@ tool:
         at: /not_run
         message: "This finding concerns the whole document and is not drawn. The verdict of the check (PASS, FAIL or UNKNOWN, UNKNOWN meaning incomplete evidence) is the verdict member of the answer; MetaSpec has no UNKNOWN outcome yet, so a page whose check answered UNKNOWN is shown as valid."
       ignore: [format, ecosystem, verdict, revision]
-      classes:
-        example:
-          args: [check, --format, json, --spec, fixtures/pack/src/fail-TS003.yaml, --projection]

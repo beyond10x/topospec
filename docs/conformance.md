@@ -12,10 +12,13 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
 
 - `--spec`: the declaration file, read as `topospec validate` reads it ([`format.md`](format.md)).
 - `--projection`: a `topospec-graph/1` projection ([`projection.md`](projection.md)). Its source is
-  `--spec`, or else the `ecosystem.yaml` in the projection's directory, or else the one in the
-  directory above it. A projection whose `source.digest` is not the digest of its source is stale
-  and refused (exit 2). A current one is checked as its source is. This is the form a MetaSpec
-  pack's `tool` section runs, which passes the document's path last.
+  `--spec`, or else the first that exists of: `<dir>/src/<name>.yaml` for a projection
+  `<dir>/<name>.topospec-graph.yaml`, the `ecosystem.yaml` in the projection's directory, the one in
+  the directory above it (design § 22 R26). With none of them the run is refused naming all of them
+  (exit 2). A projection whose `source.digest` is not the digest of its source is refused (exit 2):
+  as the wrong source, naming the file, when the source is of another ecosystem than the
+  projection's `ecosystem` member, and else as stale. A current one is checked as its source is.
+  This is the form a MetaSpec pack's `tool` section runs, which passes the document's path last.
 - `--observations`: one or more files, each `topospec-observations/0.1`
   ([`observations.md`](observations.md)) or `topospec-cargo-evidence/0.1`
   ([`cargo-evidence.md`](cargo-evidence.md)), whose coverage section is read too. Two files that
@@ -25,8 +28,9 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
 - `--format`: `text` (the default) or `json`.
 
 Exit codes: 0 PASS, 1 FAIL, 3 UNKNOWN; 2 bad arguments, a file that does not load or resolve,
-an observation file a reader refuses, or a stale projection; 4 the output cannot be written. A
-FAIL outranks UNKNOWN: a run with a violation exits 1 whatever its coverage.
+an observation file a reader refuses, or a projection without a source, of the wrong source or
+stale; 4 the output cannot be written. A FAIL outranks UNKNOWN: a run with a violation exits 1
+whatever its coverage.
 
 ## What a run checks
 
@@ -144,7 +148,9 @@ run <rule>` per rule that did not run.
 the same two inputs with lists and keys in another order, which give the same bytes.
 `error-stale-projection/` holds `ecosystem.yaml`, a `projection.yaml` made before the system's
 purpose changed, and `expected.json`, the error of `topospec check --format json --projection`.
-The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`.
+The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`;
+where `--projection` finds a source, and the wrong-source refusal, are tested in
+`crates/topospec-cli/tests/projection_source.rs` over the examples of `fixtures/pack/`.
 
 ## In CI
 
