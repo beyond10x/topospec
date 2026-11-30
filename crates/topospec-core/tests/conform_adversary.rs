@@ -86,6 +86,7 @@ fn coverage(name: &str, revision: &str, complete: bool) -> Coverage {
         source: Some(format!("https://github.com/example-org/{name}")),
         revision: Some(revision.to_string()),
         complete,
+        gaps: Default::default(),
     }
 }
 

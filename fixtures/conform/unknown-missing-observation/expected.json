@@ -17,14 +17,14 @@
       "type": "missing-observation",
       "gate": false,
       "subject": "demo:beta",
-      "message": "demo:beta has no observation",
+      "message": "demo:beta has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
       "entities": [
         "demo:beta"
       ],
-      "expected": "an observation of demo:beta",
+      "expected": "a coverage entry of demo:beta at its head, or a dependency observation of demo:beta",
       "observed": "none",
       "evidence": [],
-      "fingerprint": "sha256:4b31daeb9475e4ad7a7d43abaa7ff018a0fea04c33d39a8c745894b043f6ed14"
+      "fingerprint": "sha256:8e88dc1099056ec65ab97efde720d57dd54997ba0608e23c0c138886f1eb1548"
     }
   ],
   "not_run": [],

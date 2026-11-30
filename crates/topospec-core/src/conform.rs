@@ -31,7 +31,8 @@ pub const FORMAT: &str = "topospec-check/1";
 pub const TS006: &str = "TS006";
 
 /// The code of the evidence's coverage and freshness (§ 9.2: required observation coverage):
-/// `unresolved-target`, `stale-evidence` and `missing-observation`.
+/// `unresolved-target`, `stale-evidence`, `freshness-unknown`, `missing-observation` and
+/// `incomplete-coverage`.
 pub const TS017: &str = "TS017";
 
 /// The KPIs of `kpis/catalogue.yaml` a run computes, each in [`Report::kpis`], in byte order.
@@ -55,7 +56,7 @@ closed_enum! {
 
 closed_enum! {
     /// What a finding is. The first three are the findings of the policies and of the built-in
-    /// build check; the last five are the comparison's (§ 10.5).
+    /// build check; the last seven are the comparison's (§ 10.5).
     FindingType {
         BuildCycle => "build-cycle",
         LayerViolation => "layer-violation",
@@ -64,19 +65,24 @@ closed_enum! {
         MissingRequiredEdge => "missing-required-edge",
         UnresolvedTarget => "unresolved-target",
         StaleEvidence => "stale-evidence",
+        FreshnessUnknown => "freshness-unknown",
         MissingObservation => "missing-observation",
+        IncompleteCoverage => "incomplete-coverage",
     }
 }
 
 /// What the Cargo evidence of a run says about one repository binding of a system: the commit its
-/// manifests were read at (`None` when they were not read), the repository's URL, and whether the
-/// read was complete: every manifest read, and no dependency unresolved, ambiguous or unexamined.
+/// manifests were read at (`None` when they were not read), the repository's URL, whether the
+/// read was complete (every manifest read, and no dependency unresolved, ambiguous or
+/// unexamined), and the counts that make it incomplete, by name (`unread`, `unresolved`,
+/// `ambiguous`, `unexamined`), only those above 0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Coverage {
     pub system: String,
     pub source: Option<String>,
     pub revision: Option<String>,
     pub complete: bool,
+    pub gaps: BTreeMap<String, usize>,
 }
 
 /// The evidence of a run: the observations of every file given, and the coverage the files
@@ -248,7 +254,7 @@ fn intent_findings(
     predicates: &dyn GraphPredicates,
     links: &BTreeMap<String, String>,
     counts: &mut BTreeMap<String, usize>,
-) -> (Vec<Draft>, policy::Checked) {
+) -> Vec<Draft> {
     let checked = policy::check(resolved, predicates);
     let mut drafts = Vec::new();
     counts.insert(TS003.to_string(), checked.cycles.len());
@@ -345,7 +351,7 @@ fn intent_findings(
             evidence: owned(&ids),
         });
     }
-    (drafts, checked)
+    drafts
 }
 
 /// The edge type a dependency assertion asserts, if it asserts one.
@@ -397,14 +403,23 @@ fn comparison(
             *head = (*head).max(seen);
         }
     }
-    let head_of = |source: &str, revision: &str| -> Option<&str> {
-        heads
-            .get(source)
-            .map(|&(_, head)| head)
-            .filter(|head| *head != revision)
+    /// How evidence of a repository at a revision stands against the repository's head.
+    #[derive(PartialEq)]
+    enum Freshness {
+        AtHead,
+        Stale,
+        Unknown,
+    }
+    let freshness = |source: Option<&str>, revision: &str| -> Freshness {
+        match source.and_then(|source| heads.get(source)) {
+            None => Freshness::Unknown,
+            Some(&(_, head)) if head == revision => Freshness::AtHead,
+            Some(_) => Freshness::Stale,
+        }
     };
 
     let mut stale: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
+    let mut unknown: BTreeMap<(String, String, String), Vec<String>> = BTreeMap::new();
     let mut unresolved: BTreeMap<(String, String), Vec<String>> = BTreeMap::new();
     let mut observed_systems: BTreeSet<String> = BTreeSet::new();
     let mut observed: BTreeMap<(EdgeType, String, String), Vec<String>> = BTreeMap::new();
@@ -413,12 +428,22 @@ fn comparison(
         let label = subject
             .clone()
             .unwrap_or_else(|| format!("{} {}", o.subject.kind, o.subject.id));
-        if head_of(&o.source, &o.revision).is_some() {
-            stale
-                .entry((label, o.source.clone(), o.revision.clone()))
-                .or_default()
-                .push(o.id.clone());
-            continue;
+        match freshness(Some(&o.source), &o.revision) {
+            Freshness::AtHead => {}
+            Freshness::Stale => {
+                stale
+                    .entry((label, o.source.clone(), o.revision.clone()))
+                    .or_default()
+                    .push(o.id.clone());
+                continue;
+            }
+            Freshness::Unknown => {
+                unknown
+                    .entry((label, o.source.clone(), o.revision.clone()))
+                    .or_default()
+                    .push(o.id.clone());
+                continue;
+            }
         }
         if o.attribution != Attribution::Exact {
             continue;
@@ -430,10 +455,12 @@ fn comparison(
                 .push(o.id.clone());
             continue;
         };
-        observed_systems.insert(subject.clone());
+        // Repository metadata says nothing of a system's dependencies: it fixes the head of its
+        // repository and makes no system observed (R23 (9)).
         let Some((edge_type, target)) = asserted(&o.assertion) else {
             continue;
         };
+        observed_systems.insert(subject.clone());
         match system_of(EndpointKind::System, target) {
             None => unresolved
                 .entry((subject, target.to_string()))
@@ -447,34 +474,62 @@ fn comparison(
         }
     }
 
-    // Whether each system's manifests were read whole at their head.
+    // Whether each system's manifests were read whole at their head, and the counts of what was
+    // not, summed over its coverage entries at their heads.
     let mut complete: BTreeMap<String, bool> = BTreeMap::new();
+    let mut gaps: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
     for c in &evidence.coverage {
         let Some(system) = system_of(EndpointKind::System, &c.system) else {
             continue;
         };
-        let fresh = match (&c.source, &c.revision) {
-            (Some(source), Some(revision)) => {
-                if head_of(source, revision).is_some() {
+        let fresh = match &c.revision {
+            Some(revision) => match freshness(c.source.as_deref(), revision) {
+                Freshness::AtHead => true,
+                Freshness::Stale => {
+                    let source = c.source.clone().unwrap_or_default();
                     stale
-                        .entry((system.clone(), source.clone(), revision.clone()))
+                        .entry((system.clone(), source, revision.clone()))
                         .or_default();
                     false
-                } else {
-                    true
                 }
-            }
-            (None, Some(_)) => true,
-            (_, None) => false,
+                Freshness::Unknown => {
+                    let source = c.source.clone().unwrap_or_else(|| "no repository".into());
+                    unknown
+                        .entry((system.clone(), source, revision.clone()))
+                        .or_default();
+                    false
+                }
+            },
+            None => false,
         };
         if fresh {
             observed_systems.insert(system.clone());
+            let counts = gaps.entry(system.clone()).or_default();
+            for (name, n) in &c.gaps {
+                *counts.entry(name.clone()).or_default() += n;
+            }
         }
         let whole = complete.entry(system).or_insert(true);
         *whole &= fresh && c.complete;
     }
 
     let mut drafts = Vec::new();
+    for ((subject, source, revision), ids) in unknown {
+        drafts.push(Draft {
+            rule: TS017.to_string(),
+            code: TS017,
+            finding_type: FindingType::FreshnessUnknown,
+            enforced: false,
+            message: format!(
+                "{subject}: evidence of {source} read at {revision}, and no repository observation gives its head; it proves nothing"
+            ),
+            entities: vec![subject.clone()],
+            subject,
+            expected: format!("a repository observation of {source}"),
+            observed: format!("evidence of {source} at {revision}, head unknown"),
+            evidence: ids,
+        });
+    }
     for ((subject, source, revision), ids) in stale {
         let head = heads[source.as_str()].1;
         drafts.push(Draft {
@@ -603,19 +658,52 @@ fn comparison(
         });
     }
     for system in &systems {
-        if observed_systems.contains(*system) {
+        if !observed_systems.contains(*system) {
+            drafts.push(Draft {
+                rule: TS017.to_string(),
+                code: TS017,
+                finding_type: FindingType::MissingObservation,
+                enforced: false,
+                subject: system.to_string(),
+                message: format!(
+                    "{system} has no evidence of its dependencies: no coverage entry at its head and no dependency observation"
+                ),
+                entities: vec![system.to_string()],
+                expected: format!(
+                    "a coverage entry of {system} at its head, or a dependency observation of {system}"
+                ),
+                observed: "none".to_string(),
+                evidence: Vec::new(),
+            });
             continue;
         }
+        if complete.get(*system) == Some(&true) {
+            continue;
+        }
+        let observed = match (complete.contains_key(*system), gaps.get(*system)) {
+            (false, _) => "no coverage entry".to_string(),
+            (true, None) => "no coverage entry at its head".to_string(),
+            (true, Some(counts)) if counts.is_empty() => {
+                "a coverage entry not read whole at its head".to_string()
+            }
+            (true, Some(counts)) => counts
+                .iter()
+                .map(|(name, n)| format!("{name} {n}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        };
         drafts.push(Draft {
             rule: TS017.to_string(),
             code: TS017,
-            finding_type: FindingType::MissingObservation,
+            finding_type: FindingType::IncompleteCoverage,
             enforced: false,
             subject: system.to_string(),
-            message: format!("{system} has no observation"),
+            message: format!(
+                "{system}: its evidence is not whole ({observed}); a dependency behind it is not seen, so no finding is no proof"
+            ),
             entities: vec![system.to_string()],
-            expected: format!("an observation of {system}"),
-            observed: "none".to_string(),
+            expected: format!("the whole evidence of {system} at its head"),
+            observed,
             evidence: Vec::new(),
         });
     }
@@ -634,7 +722,7 @@ pub fn check(
 ) -> Report {
     let links = GraphDocument::project(resolved).link_ids();
     let mut counts = BTreeMap::new();
-    let (mut drafts, checked) = intent_findings(resolved, strict, predicates, &links, &mut counts);
+    let mut drafts = intent_findings(resolved, strict, predicates, &links, &mut counts);
     let mut not_run = Vec::new();
     match evidence {
         Some(evidence) => {
@@ -656,18 +744,21 @@ pub fn check(
     } else {
         Verdict::Pass
     };
-    let (violations, warnings): (Vec<Draft>, Vec<Draft>) =
-        drafts.into_iter().partition(|d| d.enforced);
-    let layer_violations = checked.findings.iter().filter(|f| f.code == TS004).count();
+    // A KPI that counts the findings of a code counts every finding of the answer with that code:
+    // TS003 the built-in check's and the `graph: acyclic` policies' (R23 (11)), TS004 the
+    // policies'.
+    let findings_of = |code: &str| drafts.iter().filter(|d| d.code == code).count();
     let kpis: BTreeMap<String, u64> = [
-        ("build_cycle_count", checked.cycles.len()),
+        ("build_cycle_count", findings_of(TS003)),
         ("duplicate_identity_count", 0),
-        ("layer_violation_count", layer_violations),
+        ("layer_violation_count", findings_of(TS004)),
         ("unresolved_reference_count", 0),
     ]
     .into_iter()
     .map(|(id, value)| (id.to_string(), value as u64))
     .collect();
+    let (violations, warnings): (Vec<Draft>, Vec<Draft>) =
+        drafts.into_iter().partition(|d| d.enforced);
     let topology = &resolved.topology;
     Report {
         format: FORMAT,

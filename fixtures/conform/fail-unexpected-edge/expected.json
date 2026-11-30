@@ -7,7 +7,7 @@
   "counts": {
     "TS003": 0,
     "TS006": 1,
-    "TS017": 0
+    "TS017": 2
   },
   "violations": [
     {
@@ -29,7 +29,38 @@
       "fingerprint": "sha256:7b82b8ee942ff5b2b1874248547bff73d1a1e84b1bbb3cfdc3ef437cb86cb631"
     }
   ],
-  "warnings": [],
+  "warnings": [
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "incomplete-coverage",
+      "gate": false,
+      "subject": "demo:alpha",
+      "message": "demo:alpha: its evidence is not whole (no coverage entry); a dependency behind it is not seen, so no finding is no proof",
+      "entities": [
+        "demo:alpha"
+      ],
+      "expected": "the whole evidence of demo:alpha at its head",
+      "observed": "no coverage entry",
+      "evidence": [],
+      "fingerprint": "sha256:8f0f00ecdc2de08a6a9722c8a68aee8beff9e6329ccedd42ab3e464c08f53e14"
+    },
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "missing-observation",
+      "gate": false,
+      "subject": "demo:beta",
+      "message": "demo:beta has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
+      "entities": [
+        "demo:beta"
+      ],
+      "expected": "a coverage entry of demo:beta at its head, or a dependency observation of demo:beta",
+      "observed": "none",
+      "evidence": [],
+      "fingerprint": "sha256:8e88dc1099056ec65ab97efde720d57dd54997ba0608e23c0c138886f1eb1548"
+    }
+  ],
   "not_run": [],
   "kpis": {
     "build_cycle_count": 0,

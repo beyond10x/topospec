@@ -1,5 +1,5 @@
 {
-  "schema": "topospec-observations/0.1",
+  "schema": "topospec-cargo-evidence/0.1",
   "observations": [
     {
       "id": "github:demo:alpha/repository",
@@ -23,5 +23,31 @@
       "confidence": "exact-api",
       "attribution": "exact"
     }
-  ]
+  ],
+  "coverage": {
+    "systems": [
+      {
+        "system": "demo:alpha",
+        "binding": "demo:alpha/repository",
+        "status": "observed",
+        "repository": "example-org/alpha",
+        "revision": "a000000000000000000000000000000000000001",
+        "manifests": [
+          "Cargo.toml"
+        ],
+        "unread": [],
+        "observations": 0,
+        "internal": 0,
+        "unresolved": 0,
+        "ambiguous": 0,
+        "unexamined": 0
+      }
+    ],
+    "bindings": [],
+    "relationships": [],
+    "unresolved": [],
+    "ambiguous": [],
+    "unexamined": [],
+    "registry": []
+  }
 }

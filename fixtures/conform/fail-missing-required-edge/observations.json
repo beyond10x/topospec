@@ -1,6 +1,51 @@
 {
   "schema": "topospec-cargo-evidence/0.1",
-  "observations": [],
+  "observations": [
+    {
+      "id": "github:demo:alpha/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:alpha"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:alpha/repository",
+        "locator": "https://github.com/example-org/alpha",
+        "repository": "example-org/alpha",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/alpha",
+      "revision": "a000000000000000000000000000000000000001",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    },
+    {
+      "id": "github:demo:beta/repository",
+      "subject": {
+        "kind": "system",
+        "id": "demo:beta"
+      },
+      "assertion": {
+        "type": "repository",
+        "binding": "demo:beta/repository",
+        "locator": "https://github.com/example-org/beta",
+        "repository": "example-org/beta",
+        "visibility": "public",
+        "archived": false,
+        "default_branch": "main"
+      },
+      "source": "https://github.com/example-org/beta",
+      "revision": "b000000000000000000000000000000000000001",
+      "collector": "topospec-github@0.1.0",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
+    }
+  ],
   "coverage": {
     "systems": [
       {

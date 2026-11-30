@@ -7,10 +7,25 @@
   "counts": {
     "TS003": 0,
     "TS006": 0,
-    "TS017": 1
+    "TS017": 3
   },
   "violations": [],
   "warnings": [
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "missing-observation",
+      "gate": false,
+      "subject": "demo:alpha",
+      "message": "demo:alpha has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
+      "entities": [
+        "demo:alpha"
+      ],
+      "expected": "a coverage entry of demo:alpha at its head, or a dependency observation of demo:alpha",
+      "observed": "none",
+      "evidence": [],
+      "fingerprint": "sha256:233d63c0de41f1eadf4eeff443ec9bc9f7bbe31bdba9498742ca6362614b279b"
+    },
     {
       "rule": "TS017",
       "code": "TS017",
@@ -27,6 +42,21 @@
         "cargo:demo:alpha/Cargo.toml/dependencies.beta"
       ],
       "fingerprint": "sha256:fa75a8a469f7f1815e19618104bcd9285c5ad047191e6179e1e077a9ff3a49d2"
+    },
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "missing-observation",
+      "gate": false,
+      "subject": "demo:beta",
+      "message": "demo:beta has no evidence of its dependencies: no coverage entry at its head and no dependency observation",
+      "entities": [
+        "demo:beta"
+      ],
+      "expected": "a coverage entry of demo:beta at its head, or a dependency observation of demo:beta",
+      "observed": "none",
+      "evidence": [],
+      "fingerprint": "sha256:8e88dc1099056ec65ab97efde720d57dd54997ba0608e23c0c138886f1eb1548"
     }
   ],
   "not_run": [],

@@ -170,6 +170,16 @@ fn evidence(paths: &[String]) -> Result<Evidence, String> {
                     .map_err(|error| format!("{path}: {error}"))?;
                 for system in &read.coverage.systems {
                     let observed = system.status == SystemStatus::Observed;
+                    let gaps = [
+                        ("ambiguous", system.ambiguous),
+                        ("unexamined", system.unexamined),
+                        ("unread", system.unread.len()),
+                        ("unresolved", system.unresolved),
+                    ]
+                    .into_iter()
+                    .filter(|&(_, n)| n > 0)
+                    .map(|(name, n)| (name.to_string(), n))
+                    .collect();
                     evidence.coverage.push(Coverage {
                         system: system.system.clone(),
                         source: system
@@ -182,6 +192,7 @@ fn evidence(paths: &[String]) -> Result<Evidence, String> {
                             && system.unresolved == 0
                             && system.ambiguous == 0
                             && system.unexamined == 0,
+                        gaps,
                     });
                 }
                 read.observations
