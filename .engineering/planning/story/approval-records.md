@@ -10,6 +10,7 @@ relations:
 - depends_on: story:audit-once
 - depends_on: story:load-speed
 - depends_on: story:example-sources
+- depends_on: story:declared-lifecycle
 scope:
 - confidence: cited
   path: crates/topospec-core/src/load.rs

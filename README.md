@@ -1,11 +1,19 @@
 # TopoSpec
 
-TopoSpec describes the architecture of a software ecosystem as a typed graph: logical systems,
-their purpose and boundaries, the contracts and capabilities they offer, typed relationships
-between them (a build dependency, a contract in use, a specification realized, a runtime call),
-ownership and lifecycle. It checks that graph against policies such as "no build cycles" or
-"foundations do not depend on their consumers", compares it with what repositories and package
-manifests show, and reports a verdict with the evidence and the coverage behind it.
+TopoSpec is a specification of system compositions in general, built on ESS (Executable System
+Specifications). It describes systems and their parts, typed relationships between them, layers,
+lifecycle, policies, evidence and conformance. It checks a composition against policies, compares
+it with what can be observed, and reports a verdict with the evidence and the coverage behind it.
+Software architecture is one domain pack. Others are planned, for example organizations, read from
+orgspec documents.
+
+The current format, `topospec/0.1`, and the checker cover the software-architecture domain:
+repositories, packages, contracts, and build and test edges, with a GitHub reader and a Cargo
+reader. A system there has a purpose and boundaries, offers contracts and capabilities, and is tied
+to others by typed relationships (a build dependency, a contract in use, a specification realized, a
+runtime call). Policies such as "no build cycles" or "foundations do not depend on their consumers"
+run over that graph. The general core and the boundary between the core and a domain pack are
+planned (design v0.2, not written yet).
 
 A system's identity does not depend on where its code lives. A repository can move to another
 organization, or a system can graduate under a new brand, without the system becoming a different

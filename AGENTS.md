@@ -1,10 +1,15 @@
 # AGENTS.md: topospec
 
-TopoSpec specifies the architecture of a software ecosystem as a typed graph of logical systems,
-contracts, capabilities, relationships, ownership and lifecycle, checks it against policies and
-compares it with observed repositories and manifests. Humans start at [`README.md`](README.md);
-the design is [`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md), and its § 22 is the
-decision record.
+TopoSpec specifies system compositions in general, on ESS (Executable System Specifications):
+systems and their parts, typed relationships, layers, lifecycle, policies, evidence and
+conformance. Software architecture is one domain pack; others are planned, for example
+organizations, read from orgspec documents. What exists is `topospec/0.1` and the checker for the
+software-architecture domain: repositories, packages, contracts, build and test edges, and the
+GitHub and Cargo readers. The general core and the domain-pack boundary are planned (design v0.2,
+not written yet): do not describe or build a pack mechanism or an orgspec reader as existing.
+Humans start at [`README.md`](README.md); the design is
+[`docs/design/topospec-v0.1.md`](docs/design/topospec-v0.1.md), and its § 22 is the decision
+record.
 
 ## State
 
