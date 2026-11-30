@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T04:12:19Z",
+  "actor": "human:operator",
+  "artifact": "story:spec-layers",
+  "kind": "story",
+  "revision": 8,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "CI check on integration/slice-1 b2788c3, task check 161 tests",
+    "reference": "https://github.com/beyond10x/topospec/actions/runs/46351659817/job/141626364212"
+  }
+}

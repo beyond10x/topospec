@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:build-graph
 kind: story
-status: active
+status: implemented
 title: 'M2: build-cycle check (TS003) on the build projection and a mermaid rendering of it'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -22,10 +22,11 @@ scope:
   path: fixtures/b10x/generated/build.mmd
 - confidence: cited
   path: fixtures/graph
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":2}}}
 - {from: "proposed", to: "active", at: "2026-11-30T03:42:47Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":2}}}
+- {from: "active", to: "implemented", at: "2026-11-30T04:12:19Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"test_result":1,"review_outcome":3}}}
 ---
 ## Epic
 

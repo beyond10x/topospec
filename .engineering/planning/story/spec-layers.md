@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:spec-layers
 kind: story
-status: active
+status: implemented
 title: 'Pack: one ESS domain per block in numbered layer directories'
 relations:
 - decomposes: epic:metaspec-pack
@@ -26,10 +26,11 @@ scope:
   path: docs/format.md
 - confidence: cited
   path: spec
-revision: 8
+revision: 9
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T03:42:47Z", actor: "human:operator", revision: 8, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T04:12:19Z", actor: "human:operator", revision: 9, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 
