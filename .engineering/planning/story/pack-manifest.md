@@ -21,7 +21,7 @@ scope:
   path: docs/metaspec-pack-check.json
 - confidence: cited
   path: docs/metaspec-pack.md
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 3}
 ---
@@ -39,7 +39,7 @@ MetaSpec keeps the manifest of each pack it knows in its own repository; until i
 ## Scope
 
 - Adds the `documents` section to `ci/pack-manifest.yaml`: class `ecosystem`, `paths:
-  [fixtures/b10x/generated/*.yaml]`, `formats: [topospec-graph/1]`, `shape: parts-links/1`, `name:
+  [fixtures/b10x/generated/*.yaml]`, `shape: parts-links/1` (MetaSpec 0.2.0 refuses a `formats` key), `name:
   ecosystem`, `contain: {in: in}`, `ignore: [source]`, views per edge family (build, contracts,
   runtime, lineage; `collapse.groups by: layer` for the build view, owner's answer 2).
 - `docs/metaspec-pack.md`: how to build `metaspec` (tag 0.2.0, `cargo install` through slot) and run

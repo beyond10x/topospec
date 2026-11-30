@@ -1,0 +1,11 @@
+schema: topospec/0.1
+policies:
+  - id: b10x:acyclic-build
+    select: {edge_types: [build_depends_on, generated_from]}
+    assert: {graph: acyclic}
+    severity: error
+    mode: report
+    explanation: >-
+      No system builds, directly or through others, on itself: a build cycle has no order in which
+      its systems can be built (design § 9.2 TS003). Generated code counts as a build input,
+      since the consuming system compiles it.
