@@ -17,7 +17,7 @@ scope:
   path: crates/topospec-cli/tests/negative.rs
 - confidence: cited
   path: fixtures/negative/upward-build-edge
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:48Z", actor: "human:operator", revision: 5, decided_on: {"recorded":{"review_outcome":2}}}
 - {from: "proposed", to: "active", at: "2026-11-30T07:14:11Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":2}}}
@@ -51,3 +51,10 @@ strictly against the layer policy; conformance of intent against observations ru
 
 The demonstration pull request's `check` job fails in the `topospec validate --strict` step with
 a TS004 finding, and the pull request's URL is written in this story's body.
+
+## Demonstration
+
+https://github.com/beyond10x/topospec/pull/4 (draft, closed unmerged): its `check` job, run
+https://github.com/beyond10x/topospec/actions/runs/46374038791, failed in the step `topospec validate
+--strict on the b10x fixture` with TS004 (`b10x:ess` semantics depends on `b10x:slot` execution) and three
+TS005 findings; the check, upload and gate steps were skipped.
