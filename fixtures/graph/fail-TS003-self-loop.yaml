@@ -1,0 +1,30 @@
+# TS003: a system that build_depends_on itself is a cycle of one. The edge names the system
+# through an alias, which resolves to the system before the check.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+  - id: demo:beta
+    kind: tool
+    domain: engineering
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Check the nouns
+aliases:
+  - name: alpha
+    target: demo:alpha
+relationships:
+  - id: demo:alpha-builds-on-itself
+    type: build_depends_on
+    source: {kind: system, id: demo:alpha}
+    target: {kind: system, id: alpha}
+  - id: demo:beta-builds-on-alpha
+    type: build_depends_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:alpha}
