@@ -18,7 +18,7 @@ scope:
   path: crates/topospec-core/tests/load_speed.rs
 - confidence: cited
   path: crates/topospec-core/tests/main.rs
-revision: 9
+revision: 10
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T08:29:12Z", actor: "human:operator", revision: 8}
 - {from: "proposed", to: "active", at: "2026-11-30T08:29:12Z", actor: "human:operator", revision: 9}
@@ -53,3 +53,14 @@ keeps the target out of the test step.
 
 `task slow` runs a benchmark that validates a topology of 1,000 systems and 20,000 relationships as
 the CLI does and passes within 5 s, where today no task measures or bounds that time.
+
+## Measured (2026-11-30, story branch, same build host, three runs each)
+
+Load grows linearly: 0.52, 0.95, 1.68, 3.32 and 6.58 s at 2,500, 5,000, 10,000, 20,000 and 40,000
+relationships. Phase times before and after the two load fixes (R28):
+
+- load: 1.98-3.51 s before, 1.26-1.93 s after
+- resolve: 0.09-0.20 s before, 0.10-0.16 s after
+- graph checks: 0.05-0.09 s before, 0.05-0.08 s after
+- policy evaluation: 0.18-0.32 s before, 0.20-0.31 s after
+- total: 2.30-4.06 s before, 1.78-2.48 s after; one red run on a busier host took 5.78 s
