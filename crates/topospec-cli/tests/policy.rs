@@ -84,18 +84,22 @@ fn a_report_mode_finding_is_printed_and_the_run_exits_0_with_its_digest() {
     );
 }
 
+/// `--strict` makes the same finding exit 1; the digest identifies the input, not its verdict,
+/// so it is printed all the same, and it is the digest of the run without `--strict` (design
+/// § 22 R18 (10)).
 #[test]
-fn strict_makes_the_same_finding_exit_1_without_a_digest() {
-    let output = topospec(&[
-        "validate",
-        "--spec",
-        &fixture("policy/fail-TS004-upward.yaml"),
-        "--strict",
-        "--digest",
-    ]);
+fn strict_makes_the_same_finding_exit_1_and_prints_the_same_digest() {
+    let spec = fixture("policy/fail-TS004-upward.yaml");
+    let output = topospec(&["validate", "--spec", &spec, "--strict", "--digest"]);
     assert_eq!(output.status.code(), Some(1), "stderr: {}", stderr(&output));
     assert_eq!(stderr(&output), TS004);
-    assert!(output.stdout.is_empty());
+    let report = topospec(&["validate", "--spec", &spec, "--digest"]);
+    assert_eq!(report.status.code(), Some(0), "stderr: {}", stderr(&report));
+    assert!(
+        String::from_utf8_lossy(&output.stdout).starts_with("sha256:"),
+        "{output:?}"
+    );
+    assert_eq!(output.stdout, report.stdout);
 }
 
 #[test]

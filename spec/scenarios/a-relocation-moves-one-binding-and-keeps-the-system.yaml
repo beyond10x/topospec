@@ -1,13 +1,14 @@
 # An authored scenario (design § 11.2 Relocate, § 17, § 22 R18): a relocation moves one binding
 # to a new locator and keeps the system's ID, its state and its fields. It is refused, unchanged,
-# when it names another system than the binding's, which answers before a stale locator where
-# both hold, and when the binding is no longer at the locator it moves it from (a stale base).
+# when it names another system than the binding's, which answers before a locator the binding
+# does not hold where both hold, and when the binding is not at the locator it moves it from
+# (TS002 in the CLI, § 22 R18 (8)).
 type: ess-scenario/1
 domain: topospec.change
 scenario: a-relocation-moves-one-binding-and-keeps-the-system
 summary: >-
-  A binding of one system is relocated; a relocation naming another system with a stale locator
-  is refused as another system's, a stale one as stale, and the system is unchanged throughout.
+  A binding is relocated; one naming another system and a locator it is not at is refused as
+  another system's, one not at its locator as such, and the system is unchanged.
 
 arrange:
   - instance: alpha
@@ -79,7 +80,7 @@ timeline:
       from: https://example.org/demo/elsewhere
       to: https://example.org/other/alpha
       base_revision: sha256:0000
-    outcome: stale-base
+    outcome: not-at-from
 
   - at: 2026-11-30T11:00:05Z
     command: topospec.change.RelocateSystem

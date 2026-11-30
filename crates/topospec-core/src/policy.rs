@@ -11,7 +11,7 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::graph::{GraphPredicates, Projection};
+use crate::graph::{BuildCycle, GraphPredicates, Projection, build_cycles};
 use crate::model::{EdgeType, Layer, closed_enum};
 use crate::resolve::Resolved;
 
@@ -315,4 +315,40 @@ pub fn evaluate(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Vec<Fi
     }
     findings.sort();
     findings
+}
+
+/// What `topospec validate` checks on a topology that resolves, and what `topospec change
+/// validate` checks on a post-state (design § 22 R18 (3), (7)): the built-in TS003 cycles of the
+/// build projection (`docs/graph.md`), then the findings of the policies in the order [`evaluate`]
+/// returns them (`docs/policy.md`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Checked {
+    pub cycles: Vec<BuildCycle>,
+    pub findings: Vec<Finding>,
+}
+
+impl Checked {
+    /// Whether the run fails: a TS003 cycle, or an enforced finding ([`Finding::enforced`]).
+    pub fn failed(&self, strict: bool) -> bool {
+        !self.cycles.is_empty() || self.findings.iter().any(|f| f.enforced(strict))
+    }
+
+    /// One line per TS003 cycle, then one per finding, each ending in a newline, in that order and
+    /// not sorted again as text.
+    pub fn lines(&self) -> String {
+        self.cycles
+            .iter()
+            .map(ToString::to_string)
+            .chain(self.findings.iter().map(ToString::to_string))
+            .map(|line| format!("{line}\n"))
+            .collect()
+    }
+}
+
+/// The checks of [`Checked`] on `resolved`, each found through `predicates`.
+pub fn check(resolved: &Resolved, predicates: &dyn GraphPredicates) -> Checked {
+    Checked {
+        cycles: build_cycles(resolved, predicates),
+        findings: evaluate(resolved, predicates),
+    }
 }

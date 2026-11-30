@@ -6,14 +6,18 @@
 //! resolved again, and the diff names the bindings, systems and edges that changed. The one
 //! operation of this release is `relocate` (§ 11.2 Relocate): it moves the bindings of a system
 //! from one locator to another and changes nothing else, so the system IDs and the edges are the
-//! same before and after (§ 17).
+//! same before and after (§ 17). A relationship that names the artifact at a relocated locator is
+//! a consumer reference (`TS-CONSUMER-REFERENCE`, § 11.2 Relocate).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
 use crate::graph::{GraphPredicates, Projection};
-use crate::model::{Binding, Code, Diagnostic, EdgeType, System, Topology, write_escaped};
+use crate::model::{
+    Binding, Code, Diagnostic, EdgeType, EndpointKind, System, Topology, canonical_order,
+    write_escaped,
+};
 use crate::resolve::{Resolved, resolve};
 
 /// The code of a change written against another revision than the topology's (§ 11.2).
@@ -93,11 +97,66 @@ impl fmt::Display for Refusal {
     }
 }
 
-/// A change applied: the post-state and its diff from the pre-state.
+/// The code of a relationship that still names a locator the change relocates (§ 11.2 Relocate:
+/// "verify redirects and consumer references"); an enforced violation, exit 1 (§ 12.2).
+pub const CONSUMER_REFERENCE: &str = "TS-CONSUMER-REFERENCE";
+
+/// An end of a relationship.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Side {
+    Source,
+    Target,
+}
+
+impl Side {
+    /// The field of the relationship that holds the end.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Side::Source => "source",
+            Side::Target => "target",
+        }
+    }
+}
+
+/// A consumer reference: the `side` of `relationship` names the artifact at `locator`, a locator
+/// the change relocates to `to`, so the reference names where the binding no longer is. It prints
+/// as one line, `TS-CONSUMER-REFERENCE $.relationships[<id>].<side>: <message>`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct ConsumerReference {
+    pub relationship: String,
+    pub side: Side,
+    pub locator: String,
+    pub to: String,
+}
+
+impl ConsumerReference {
+    /// The code of the finding.
+    pub fn code(&self) -> &'static str {
+        CONSUMER_REFERENCE
+    }
+}
+
+impl fmt::Display for ConsumerReference {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{CONSUMER_REFERENCE} $.relationships[")?;
+        write_escaped(f, &self.relationship)?;
+        write!(f, "].{}: relationship `", self.side.as_str())?;
+        write_escaped(f, &self.relationship)?;
+        f.write_str("` names the artifact `")?;
+        write_escaped(f, &self.locator)?;
+        f.write_str("`, which the change relocates to `")?;
+        write_escaped(f, &self.to)?;
+        f.write_str("`")
+    }
+}
+
+/// A change applied: the post-state, its diff from the pre-state, and the consumer references
+/// of the locators it relocated, in order of relationship, side and locator.
 #[derive(Debug, Clone)]
 pub struct Applied {
     pub resolved: Resolved,
     pub diff: Diff,
+    pub references: Vec<ConsumerReference>,
 }
 
 /// The bindings, systems and edges that differ between two topologies, each list sorted.
@@ -223,31 +282,56 @@ pub fn apply(
         }]);
     }
     let mut topology = resolved.topology.clone();
-    let mut refusals = Vec::new();
+    let mut diagnostics = Vec::new();
     for (index, operation) in change.operations.iter().enumerate() {
         let path = format!("$.change.operations[{index}]");
         match operation {
             Operation::Relocate(relocation) => {
                 if let Err(diagnostic) = relocate(&mut topology, resolved, relocation, &path) {
-                    refusals.push(Refusal::Diagnostic(diagnostic));
+                    diagnostics.push(diagnostic);
                 }
             }
         }
     }
-    if !refusals.is_empty() {
-        return Err(refusals);
-    }
-    let after = resolve(&topology).map_err(|diagnostics| {
-        diagnostics
+    let refused = |diagnostics: Vec<Diagnostic>| -> Vec<Refusal> {
+        canonical_order(diagnostics)
             .into_iter()
             .map(Refusal::Diagnostic)
-            .collect::<Vec<_>>()
-    })?;
+            .collect()
+    };
+    if !diagnostics.is_empty() {
+        return Err(refused(diagnostics));
+    }
+    let after = resolve(&topology).map_err(refused)?;
     let diff = diff(resolved, &after, predicates);
+    let references = consumer_references(&after.topology, change);
     Ok(Applied {
         resolved: after,
         diff,
+        references,
     })
+}
+
+/// Every end of a relationship of `topology` that names the artifact at a locator an operation
+/// of `change` relocates, once, in order of relationship, side and locator.
+fn consumer_references(topology: &Topology, change: &Change) -> Vec<ConsumerReference> {
+    let mut references = BTreeSet::new();
+    for operation in &change.operations {
+        let Operation::Relocate(relocation) = operation;
+        for r in &topology.relationships {
+            for (end, side) in [(&r.source, Side::Source), (&r.target, Side::Target)] {
+                if end.kind == EndpointKind::Artifact && end.id == relocation.from {
+                    references.insert(ConsumerReference {
+                        relationship: r.id.clone(),
+                        side,
+                        locator: relocation.from.clone(),
+                        to: relocation.to.clone(),
+                    });
+                }
+            }
+        }
+    }
+    references.into_iter().collect()
 }
 
 /// Moves every binding of the system `relocation` names at its `from` locator to `to`.

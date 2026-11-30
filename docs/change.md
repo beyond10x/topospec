@@ -47,22 +47,45 @@ system's ID and every other field, every other binding and every relationship st
 
 The change file is read under the loader's rules ([`format.md`](format.md)): the 16 MiB bound
 (`TS-INPUT-SIZE`), `TS-YAML`, `TS-DUPLICATE-KEY`, `TS-SCHEMA` for a missing, unknown or wrong
-field and `TS-ID-CHARS` for an ID outside R11's set. Then, in this order:
+field (and for a `to` equal to `from`) and `TS-ID-CHARS` for an ID outside R11's set. Then, in
+this order:
 
 | code | finding |
 |---|---|
 | `TS-STALE-BASE` | `base_revision` is not the digest of the topology of `--spec`; the change was written against another revision and nothing is applied, so no other finding is reported (§ 11.2: a stale base revision is rejected) |
-| `TS002` | an operation names a system the topology does not declare (`$.change.operations[<n>].system`), or a locator no binding of that system holds (`$.change.operations[<n>].from`) |
+| `TS002` | an operation names a system the topology does not declare (`$.change.operations[<n>].system`), or a locator no binding of that system holds at the current base (`$.change.operations[<n>].from`) |
+
+Every finding of the change, and of a spec that does not load, exits 2, one finding line as in
+[`format.md`](format.md) each, in the typed order of the core (code, then path, then message), the
+order `topospec validate` prints its loader findings in; not sorted as text.
 
 The post-state is then resolved again (its findings as in [`format.md`](format.md)) and checked
-as `topospec validate` checks a topology: a build cycle (TS003) or an enforced policy finding
-exits 1 and prints its lines ([`graph.md`](graph.md), [`policy.md`](policy.md)); a `mode: report`
-finding is printed on stderr and does not fail the run. Every finding of the change exits 2, a
-finding line as in [`format.md`](format.md), sorted.
+as `topospec validate` checks a topology, by the one function both commands call
+(`policy::check`): its lines are printed on stderr in the order `topospec validate` prints them,
+the TS003 lines of [`graph.md`](graph.md) first, then the policy findings in the order of
+[`policy.md`](policy.md), not sorted again as text. A build cycle (TS003) or an enforced policy
+finding exits 1; a `mode: report` finding is printed and does not fail the run.
+
+Then the change's consumer references (§ 11.2 Relocate: "verify redirects and consumer
+references"): each end of a relationship that names the artifact at a locator the change
+relocates still names the old locator. Each is one line after the post-state's lines, in order of
+relationship ID, end (`source`, then `target`) and locator, and exits 1, an enforced violation
+(§ 12.2):
+
+```text
+TS-CONSUMER-REFERENCE $.relationships[demo:docs-link].target: relationship `demo:docs-link` names the artifact `https://example.org/demo/alpha`, which the change relocates to `https://example.org/elsewhere/alpha`
+```
+
+| code | finding |
+|---|---|
+| `TS-CONSUMER-REFERENCE` | a relationship's `source` or `target` is `{kind: artifact, id: <from>}` for the `from` of a relocation; exit 1 |
 
 ## Output
 
-On success, stdout holds the post-state digest and the diff of the pre-state and the post-state:
+When the change applies and the post-state resolves, stdout holds the post-state digest and the
+diff of the pre-state and the post-state, whether the run exits 0 or 1: the digest identifies the
+post-state, not its verdict, as `topospec validate --digest` prints the digest of a topology with
+a TS003 cycle (design § 22 R18 (10)).
 
 ```text
 post-state sha256:<hex>
@@ -84,10 +107,19 @@ edges changed: 0
 Each count is the number of lines under it. Text from the input is escaped as in a finding, so
 every entry is one line.
 
+## Fixtures
+
+`fixtures/change/` holds `pass-<name>` and `fail-<code>[-<case>]` cases. A case that is a file is a
+change file read against `fixtures/b10x/ecosystem.yaml`; a case that is a directory holds its own
+`ecosystem.yaml` and `change.yaml`, for a topology the b10x fixture does not show
+(`fail-TS-CONSUMER-REFERENCE/`, an artifact endpoint at a relocated locator).
+
 ## The ESS command
 
 `RelocateSystem` in `spec/6-evolution/change.yaml` states the same operation for the ESS model:
-it addresses the binding it moves by its ID, refuses a binding of another system
-(`BindingOfAnotherSystem`) and a binding that no longer holds `from` (`StaleBase`, the part of the
-stale-base rule one binding decides), and otherwise sets the binding's locator and nothing else.
-`BindSystem` in `spec/2-model/system.yaml` creates the binding it moves (§ 22 R18).
+it addresses the binding it moves by its ID and refuses what the CLI refuses, in the CLI's order
+(§ 22 R18 (8)): a relocation to the locator it moves from (`SameLocator`; `TS-SCHEMA` in the
+CLI), a binding of another system (`BindingOfAnotherSystem`) and a binding not at `from`
+(`BindingNotAtFrom`; both `TS002` in the CLI at a current base). Otherwise it sets the binding's
+locator and nothing else. The ESS model holds no topology digest, so `TS-STALE-BASE` has no ESS
+refusal. `BindSystem` in `spec/2-model/system.yaml` creates the binding it moves (§ 22 R18).

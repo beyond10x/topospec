@@ -1102,7 +1102,8 @@ fn relocate_system_changes_a_binding_and_nothing_else() {
         "a relocation sets the locator and nothing else"
     );
     for (name, error) in [
-        ("stale-base", "topospec.change.StaleBase"),
+        ("same-locator", "topospec.change.SameLocator"),
+        ("not-at-from", "topospec.change.BindingNotAtFrom"),
         (
             "binding-of-another-system",
             "topospec.change.BindingOfAnotherSystem",
@@ -1111,12 +1112,38 @@ fn relocate_system_changes_a_binding_and_nothing_else() {
         let refused = outcome(&ir, name);
         assert_eq!(refused["error"], error, "{refused}");
     }
+    let first = &ir["commands"]["outcomes"][0];
+    assert_eq!(
+        first["name"], "same-locator",
+        "a relocation to the locator it moves from is refused before anything else, as the CLI refuses it when it reads the change file: {first}"
+    );
     let view = inspect("topospec.system.BindingById");
     assert_eq!(
         names(&view["views"]["fields"]),
         field_names("topospec.system.Binding"),
         "BindingById publishes the identity and every field of a binding"
     );
+}
+
+/// Design § 22 R18 (8): each refusal of `RelocateSystem` names the code `topospec change validate`
+/// prints for the same case, so the ESS model and the CLI agree. A binding not at `from` at a
+/// current base is `TS002` in the CLI, not `TS-STALE-BASE` (a stale base is the digest's, which ESS
+/// does not hold), and `from` equal to `to` is `TS-SCHEMA`.
+#[test]
+fn each_relocate_system_refusal_names_the_code_the_cli_prints() {
+    for (error, code) in [
+        ("topospec.change.SameLocator", "TS-SCHEMA"),
+        ("topospec.change.BindingNotAtFrom", "TS002"),
+        ("topospec.change.BindingOfAnotherSystem", "TS002"),
+    ] {
+        let ir = inspect(error);
+        let summary = ir["errors"]["summary"].as_str().expect("a summary");
+        assert!(summary.contains(code), "{error} names no {code}: {summary}");
+        assert!(
+            !summary.contains("TS-STALE-BASE"),
+            "{error} names TS-STALE-BASE, which the CLI prints only for a stale digest: {summary}"
+        );
+    }
 }
 
 /// Run one `ess` command in `spec/`, returning its exit status and its standard output.
@@ -1223,12 +1250,19 @@ fn the_conformance_suite_passes_against_the_reference_implementation() {
     for outcome in ["bound", "identity-taken", "unknown-system"] {
         required.push(format!("topospec.system.BindSystem/outcome/{outcome}"));
     }
-    for outcome in ["relocated", "stale-base", "binding-of-another-system"] {
+    for outcome in [
+        "relocated",
+        "same-locator",
+        "not-at-from",
+        "binding-of-another-system",
+    ] {
         required.push(format!("topospec.change.RelocateSystem/outcome/{outcome}"));
     }
     required.push(
         "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system".to_string(),
     );
+    required
+        .push("topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it".to_string());
     let missing: Vec<&String> = required.iter().filter(|s| !passed.contains(*s)).collect();
     assert!(
         missing.is_empty(),
