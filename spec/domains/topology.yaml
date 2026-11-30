@@ -17,12 +17,21 @@ types:
         A canonical ecosystem-qualified system ID such as `b10x:weft` (§ 6.2). Immutable within
         an ecosystem and never reused after retirement.
 
-  # UNMAPPED: § 6.3 lists specification, library, runtime, service, tool, application,
-  # documentation and research as "Example values"; it does not say the set is closed. Typed
-  # as text until the owner says whether it is an enumeration.
   - name: topospec.topology.SystemKind
-    kind: newtype
-    of: String
+    kind: enum
+    variants:
+      - specification
+      - library
+      - runtime
+      - service
+      - tool
+      - application
+      - documentation
+      - research
+    naming:
+      summary: >-
+        The primary kind of a system (§ 6.3), a closed set; a new value is a design change
+        (§ 22 R10).
 
   - name: topospec.topology.OwnerRef
     kind: newtype
@@ -36,12 +45,20 @@ types:
     kind: newtype
     of: String
 
-  # UNMAPPED: § 6.6 says bindings "include" repositories, repository subpaths, packages,
-  # container images, deployments, documentation sites and source archives; it does not say
-  # the set is closed. Typed as text until the owner says whether it is an enumeration.
   - name: topospec.topology.BindingKind
-    kind: newtype
-    of: String
+    kind: enum
+    variants:
+      - repository
+      - repository_subpath
+      - package
+      - container_image
+      - deployment
+      - documentation_site
+      - source_archive
+    naming:
+      summary: >-
+        The kinds of binding § 6.6 lists, a closed set; a new value is a design change
+        (§ 22 R10).
 
   - name: topospec.topology.RelationshipId
     kind: newtype
@@ -54,6 +71,34 @@ types:
       summary: >-
         A qualified ID of any entity of the topology, such as `b10x:weft` or
         `b10x:substrate/confined-execution` (§ 6.2, § 8).
+
+  - name: topospec.topology.EndpointKind
+    kind: enum
+    variants:
+      - system
+      - capability
+      - contract
+      - component
+      - authority
+      - infrastructure
+      - artifact
+    naming:
+      summary: >-
+        What an edge endpoint or an observation subject is: the kinds § 7 and § 8 name, a
+        closed set (§ 22 R10).
+
+  - name: topospec.topology.EndpointRef
+    kind: struct
+    fields:
+      - name: kind
+        type: topospec.topology.EndpointKind
+      - name: id
+        type: topospec.topology.TopologyRef
+    naming:
+      summary: >-
+        An endpoint of a relationship, or the subject of an observation: its kind and its
+        qualified ID. No ESS relation carries it, since its target entity depends on its kind;
+        the TopoSpec resolver checks that the ID resolves (TS002, § 22 R10).
 
   - name: topospec.topology.EdgeType
     kind: enum
@@ -91,18 +136,28 @@ types:
     kind: newtype
     of: String
 
-  # UNMAPPED: § 6.5 says contract kinds "include" package API, protocol, service API, event
-  # schema, specification schema, CLI, plugin interface and data format; it does not say the
-  # set is closed. Typed as text until the owner says whether it is an enumeration.
   - name: topospec.topology.ContractKind
-    kind: newtype
-    of: String
+    kind: enum
+    variants:
+      - package_api
+      - protocol
+      - service_api
+      - event_schema
+      - specification_schema
+      - cli
+      - plugin_interface
+      - data_format
+    naming:
+      summary: >-
+        The contract kinds § 6.5 lists, a closed set; a new value is a design change (§ 22 R10).
 
-  # UNMAPPED: § 6.3 lists `internal`, `unstable`, `stable` under "Example values"; it does not
-  # say the set is closed. Typed as text until the owner says whether it is an enumeration.
   - name: topospec.topology.Stability
-    kind: newtype
-    of: String
+    kind: enum
+    variants: [internal, unstable, stable]
+    naming:
+      summary: >-
+        The stability of a contract (§ 6.3), a closed set; a new value is a design change
+        (§ 22 R10).
 
   - name: topospec.topology.PolicyId
     kind: newtype
@@ -128,11 +183,13 @@ types:
         A reference to the actor who proposes a change. Actors are OrgSpec's; TopoSpec
         references their identities (§ 4).
 
-  # UNMAPPED: § 9.1 shows only `error`; no set of severities is designed. Typed as text until
-  # the owner names the set.
   - name: topospec.topology.Severity
-    kind: newtype
-    of: String
+    kind: enum
+    variants: [error]
+    naming:
+      summary: >-
+        The severity of a policy: the one value § 9.1 lists. A closed set; a new value is a
+        design change (§ 22 R10).
 
   - name: topospec.topology.EcosystemId
     kind: newtype
@@ -157,11 +214,10 @@ entities:
         target: topospec.topology.Policy
         cardinality: many
         via: policy_refs
-    # UNMAPPED: an ecosystem "contains related systems" (§ 6.1), and system IDs are qualified
-    # by their ecosystem (§ 6.2), but § 6.1 gives a System no ecosystem field and the design
-    # does not say whether a system stands on its own beyond its ecosystem. No relation from
-    # Ecosystem to System is written until the owner decides its kind and its carrier field.
-    # UNMAPPED: the design gives an ecosystem no lifecycle; ESS requires one. One placeholder state.
+    # The systems an ecosystem contains are its `contains` edges (§ 7), not an ESS relation or
+    # a field (§ 22 R10).
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -182,9 +238,9 @@ entities:
       - name: owner
         type: topospec.topology.OwnerRef
     relations:
-      # Contradiction for the owner: § 6.6 says bindings "are many-to-many with systems"; § 6.1
-      # gives a Binding one `system`, and the story scope says System owns Binding. Written as
-      # the story scope says.
+      # A Binding belongs to one System, and a System has many Bindings. One repository that
+      # hosts several systems is several Bindings with the same locator; that is the
+      # many-to-many of § 6.6 (§ 22 R10).
       - name: bindings
         kind: owns
         target: topospec.topology.Binding
@@ -234,7 +290,8 @@ entities:
       - name: locator
         type: String
         summary: Where the binding is, such as a repository URL (§ 8).
-    # UNMAPPED: the design gives a binding no lifecycle; ESS requires one. One placeholder state.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -249,22 +306,14 @@ entities:
       name: relationship_id
       type: topospec.topology.RelationshipId
     fields:
-      # UNMAPPED: which entity a source and a target are. § 7 and § 8 show a System as source
-      # and, by edge type, a System (`realizes`), a Capability (`requires_capability`), an
-      # internal component (`contains`), an authority (`governed_by`), infrastructure
-      # (`deploys_on`) or an artifact (`generated_from`) as target, and an artifact as the
-      # source of `generated_from`. An ESS relation names one target entity, so the
-      # `references` entries for source and target are not written; the owner decides whether
-      # an endpoint is one entity per edge type, a union, or stays a qualified reference.
       - name: source
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef
       - name: target
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef
       - name: type
         type: topospec.topology.EdgeType
-    # UNMAPPED: § 8 gives a relationship `status: proposed` and says proposed edges do not
-    # authorize dependencies until approved; no state machine for a relationship is designed.
-    # One placeholder state until it is.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -281,20 +330,20 @@ entities:
     fields:
       - name: context
         type: topospec.topology.BoundedContext
-      # UNMAPPED: § 6.1 names one required "provider/authority"; § 6.4 separates the authority
-      # that defines a capability from the providers that implement it, and § 7 allows many
-      # providers through `provides_capability` edges. Written as the one system the
-      # capability is declared by (`role: provider` under a system in § 8); whether that system
-      # is its provider or its authority is open.
       - name: provider
         type: topospec.topology.SystemId
+        summary: >-
+          The system that provides the capability. Further providers are
+          `provides_capability` edges (§ 7); authority over a capability is an OrgSpec
+          reference, outside the first slice (§ 22 R10).
     relations:
       - name: provided_by
         kind: references
         target: topospec.topology.System
         cardinality: one
         via: provider
-    # UNMAPPED: the design gives a capability no lifecycle; ESS requires one. One placeholder state.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -309,22 +358,25 @@ entities:
       name: contract_id
       type: topospec.topology.ContractId
     fields:
-      # UNMAPPED: a contract's provider is a system (§ 6.5, glossary), but nothing says whether
-      # a contract stands on its own when its provider is retired or removed (`references`) or
-      # has no meaning without it (`owns`, declared on System). The relation entry is not
-      # written until the owner decides.
       - name: provider
         type: topospec.topology.SystemId
       - name: kind
         type: topospec.topology.ContractKind
       - name: stability
         type: topospec.topology.Stability
-      # Contradiction for the owner: § 6.1 lists the reference as required; § 6.5 says "an
-      # artifact reference or digest where available". Written as required, per § 6.1.
+      # Required: the minimum fields of § 6.1 govern over "where available" in § 6.5
+      # (§ 22 R10).
       - name: reference
         type: String
         summary: The artifact reference or digest of the contract (§ 6.5).
-    # UNMAPPED: the design gives a contract no lifecycle; ESS requires one. One placeholder state.
+    relations:
+      - name: provided_by
+        kind: references
+        target: topospec.topology.System
+        cardinality: one
+        via: provider
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -339,10 +391,8 @@ entities:
       name: policy_id
       type: topospec.topology.PolicyId
     fields:
-      # UNMAPPED: § 9.1 shows the scope as a `select:` mapping (`edge_types`, `source_layer`)
-      # and the predicate as an `assert:` mapping (`graph`, `target_layers`,
-      # `contract_access`), with built-in predicates first; neither grammar is designed. Both
-      # are held as JSON until it is.
+      # Scope and predicate are JSON in the ESS model for v0.1; the Rust checker types them,
+      # and its policies TS001-TS017 are built in (§ 22 R10).
       - name: scope
         type: Json
         summary: The scope selector (`select:` in § 9.1).
@@ -351,7 +401,8 @@ entities:
       - name: predicate
         type: Json
         summary: The deterministic predicate (`assert:` in § 9.1).
-    # UNMAPPED: the design gives a policy no lifecycle; ESS requires one. One placeholder state.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -367,10 +418,6 @@ entities:
       name: exception_id
       type: topospec.topology.ExceptionId
     fields:
-      # UNMAPPED: an exception names one policy (§ 6.1, § 9.4), but nothing says whether it
-      # stands on its own when the policy is removed (`references`) or has no meaning without
-      # it (`owns`, declared on Policy). The relation entry is not written until the owner
-      # decides.
       - name: policy_id
         type: topospec.topology.PolicyId
       - name: scope
@@ -378,14 +425,20 @@ entities:
         summary: The edge or system the deviation is authorized for (§ 9.4).
       - name: rationale
         type: String
-      # UNMAPPED: who approves an exception is open (§ 20 item 8); the approval is held as
-      # text until the owner decides what it references.
+      # UNMAPPED: who approves an exception is open (§ 20 item 8, the owner's); the approval is
+      # held as text until the owner decides what it references.
       - name: approval
         type: String
       - name: expiry
         type: Timestamp
-    # UNMAPPED: § 9.4 says an exception expires; no state machine for it is designed (an
-    # expiry is a time, not a held state). One placeholder state.
+    relations:
+      - name: policy
+        kind: references
+        target: topospec.topology.Policy
+        cardinality: one
+        via: policy_id
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -396,20 +449,16 @@ entities:
       summary: >-
         An evidence-backed assertion about the current realization, at one revision, by one
         collector (§ 6.1, § 10.3).
-    # § 6.1 lists no ID for an observation; the record of § 10.3 carries `id`, taken here as
-    # its identity.
+    # § 6.1 lists no ID for an observation; it keeps the `id` of its record in § 10.3
+    # (§ 22 R10).
     identity:
       name: observation_id
       type: topospec.topology.ObservationId
     fields:
-      # UNMAPPED: the subject is a System in § 10.3 (`b10x:weft`); the design does not say an
-      # observation's subject is always a system. Held as a qualified reference, with no
-      # relation entry, until the owner decides.
       - name: subject
-        type: topospec.topology.TopologyRef
-      # UNMAPPED: § 10.3 shows an edge assertion (`type`, `target`, `scope`); the design does
-      # not say every assertion is an edge (§ 10.2 also lists metadata, bindings and
-      # responsibilities as evidence). Held as JSON until the owner names its shape.
+        type: topospec.topology.EndpointRef
+      # JSON in the ESS model for v0.1 (an edge assertion in § 10.3); the Rust checker types it
+      # (§ 22 R10).
       - name: assertion
         type: Json
       - name: source
@@ -421,8 +470,8 @@ entities:
       - name: collector
         type: String
         summary: The collector and its version, such as `cargo-adapter@0.1.0` (§ 10.3).
-    # UNMAPPED: the design gives an observation no lifecycle (§ 10.5 names stale evidence,
-    # without a state machine); ESS requires one. One placeholder state.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -439,16 +488,14 @@ entities:
     fields:
       - name: base_revision
         type: String
-      # UNMAPPED: § 11.2 names the transition operations (Introduce, Extract, Split,
-      # Consolidate, Delegate, Graduate, Relocate, Deprecate, Retire) but not the shape of one
-      # operation in a change, nor whether a change also holds plain edits of entities and
-      # edges. Held as a list of JSON values until the owner names the shape.
+      # JSON in the ESS model for v0.1 (the operations of § 11.2); the Rust checker types them
+      # (§ 22 R10).
       - name: operations
         type: List<Json>
       - name: actor
         type: topospec.topology.ActorRef
-    # UNMAPPED: § 11.2 says a change is applied or rejected (a stale base is rejected or
-    # rebased); no state machine for a change is designed. One placeholder state.
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10).
     lifecycle:
       initial: Declared
       states: [Declared]
@@ -461,13 +508,11 @@ errors:
       - name: state
         type: topospec.topology.System.State
 
-# One command per transition of § 11.1. The preconditions § 11.2 and § 11.3 name are not written
-# as guards here; see the markers on each command.
+# One command per transition of § 11.1. The preconditions of § 11.2 and § 11.3 are checked by
+# the TopoSpec policies, not as ESS guards in v0.1 (§ 22 R10): every transition is authorized
+# under TS013 (lifecycle transitions authorized, with approval evidence), graduation also
+# under the graduation policy of § 11.3.
 commands:
-  # UNMAPPED: § 11.2 and § 11.3 make graduation depend on a graduation policy (defined purpose
-  # and boundaries, named maintainers, versioned public contracts, conformance evidence, …)
-  # and § 9.2 TS013 on approval evidence; who authorizes a transition is open (§ 20 item 8).
-  # No guard is written for any transition until those are typed.
   # The entry `[*] --> experimental` of § 11.1: § 11.2 Introduce sets a new immutable identity,
   # its purpose and owner, and the initial lifecycle.
   - name: topospec.topology.IntroduceSystem
@@ -568,8 +613,8 @@ commands:
         error: topospec.topology.SystemStateConflict
         summary: The system is not validated, so nothing moved.
 
-  # UNMAPPED: § 11.2 Deprecate publishes a replacement or migration plan and a support window;
-  # neither is typed here.
+  # The replacement or migration plan and the support window of § 11.2 Deprecate are checked by
+  # TS013 (lifecycle transitions authorized), not by an ESS guard (§ 22 R10).
   - name: topospec.topology.DeprecateSystem
     naming:
       wire: deprecate-system
@@ -593,8 +638,9 @@ commands:
         error: topospec.topology.SystemStateConflict
         summary: The system is not incubating, validated or graduated, so nothing moved.
 
-  # UNMAPPED: § 11.2 Retire requires no unresolved mandatory consumers (§ 9.2 TS016), a
-  # reverse-reachability check the Rust checker holds (§ 22 R7); it is not a guard here.
+  # § 11.2 Retire requires no unresolved mandatory consumers: TS016 (retired systems have no
+  # unresolved required consumers), a reverse-reachability check of the Rust checker (§ 22 R7),
+  # not an ESS guard (§ 22 R10).
   - name: topospec.topology.RetireSystem
     naming:
       wire: retire-system

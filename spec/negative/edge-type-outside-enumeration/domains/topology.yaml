@@ -9,6 +9,25 @@ types:
     kind: newtype
     of: String
 
+  - name: topospec.topology.EndpointKind
+    kind: enum
+    variants:
+      - system
+      - capability
+      - contract
+      - component
+      - authority
+      - infrastructure
+      - artifact
+
+  - name: topospec.topology.EndpointRef
+    kind: struct
+    fields:
+      - name: kind
+        type: topospec.topology.EndpointKind
+      - name: id
+        type: topospec.topology.TopologyRef
+
   # The 14 edge types of design § 7, as spec/domains/topology.yaml declares them.
   - name: topospec.topology.EdgeType
     kind: enum
@@ -35,9 +54,9 @@ entities:
       type: topospec.topology.RelationshipId
     fields:
       - name: source
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef
       - name: target
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef
       - name: type
         type: topospec.topology.EdgeType
     lifecycle:
@@ -56,6 +75,6 @@ views:
       - name: relationship_id
         type: topospec.topology.RelationshipId
       - name: source
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef
       - name: target
-        type: topospec.topology.TopologyRef
+        type: topospec.topology.EndpointRef

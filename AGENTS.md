@@ -19,7 +19,7 @@ Slice 1 in progress (2026-11-30): the Rust workspace and gate exist; every subco
 | `.engineering/planning/` | AEP store: epics M0–M4, stories of the § 18.1 vertical slice, critic reviews |
 | `crates/topospec-core/` | the pure core: model, load, resolve, graph, policy, change, observe, conform; no network IO |
 | `crates/topospec-cli/` | the `topospec` CLI, one file per subcommand under `src/cmd/` |
-| `Taskfile.yml` | `task check`: files, no Python, the plan, fmt, clippy and the tests (120 s step, 60 s per test) |
+| `Taskfile.yml` | `task check`: files, no Python, the plan, the ESS specification (`spec`), fmt, clippy and the tests (120 s step, 60 s per test) |
 
 ## Owns
 
