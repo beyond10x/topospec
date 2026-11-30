@@ -7,7 +7,8 @@
 //!
 //! Exit codes (design § 12.2): 0 written; 2 invalid arguments, spec or recording; 4 the adapter
 //! failed (a rate limit, no or an unexpected response, a request over its timeout) or the output
-//! could not be written. Nothing is written to `--output` unless the run succeeds.
+//! could not be written. Nothing is written to `--output` unless the run succeeds; the output is
+//! written beside it and renamed into place, so a failed write leaves a previous file as it was.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -25,9 +26,19 @@ const USAGE: &str = "usage: topospec discover --adapter github --spec <file> --o
 /// The longest `--timeout` accepted, in seconds.
 const MAX_TIMEOUT_SECS: u64 = 300;
 
-/// `--api`'s value as a base URL: `https://`, a host, no query, fragment or whitespace; a final
-/// `/` is dropped.
+/// `--api`'s value as a base URL: `https://`, a host, no user information, query, fragment or
+/// whitespace; a final `/` is dropped. A value with a user or password is refused without
+/// echoing it, since every adapter message and recording names the URLs built on it.
 fn api_base(value: &str) -> Result<&str, String> {
+    let after_scheme = value.split_once("://").map_or(value, |(_, rest)| rest);
+    let authority = after_scheme.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.contains('@') {
+        return Err(
+            "--api names a user or password; give the URL without them (the adapter sends no \
+             credential)"
+                .to_string(),
+        );
+    }
     let base = value.strip_suffix('/').unwrap_or(value);
     let host = base.strip_prefix("https://").unwrap_or("");
     if host.is_empty()
@@ -185,11 +196,31 @@ pub fn run(args: &[String]) -> ExitCode {
         return ExitCode::from(4);
     }
     drop(stderr);
-    match std::fs::write(output, discovery.observations.to_json()) {
+    match write_replacing(Path::new(output), &discovery.observations.to_json()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => to_stderr(
             &format!("topospec discover: cannot write {output}: {error}\n"),
             4,
         ),
     }
+}
+
+/// Writes `text` to a temporary file beside `path` and renames it to `path`, so a failed write
+/// leaves a previous file at `path` as it was; the temporary file is removed on failure.
+fn write_replacing(path: &Path, text: &str) -> io::Result<()> {
+    let name = path
+        .file_name()
+        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
+    let mut temporary = name.to_os_string();
+    temporary.push(format!(".{}.tmp", std::process::id()));
+    let temporary = path.with_file_name(format!(".{}", temporary.to_string_lossy()));
+    let mut file = std::fs::File::create_new(&temporary)?;
+    let renamed = file
+        .write_all(text.as_bytes())
+        .and_then(|()| file.sync_all())
+        .and_then(|()| std::fs::rename(&temporary, path));
+    if renamed.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    renamed
 }

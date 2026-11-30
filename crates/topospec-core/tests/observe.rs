@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::model::{BindingKind, EndpointKind, EndpointRef};
 use topospec_core::observe::{
-    Assertion, Observation, ObservationSet, RepositoryAssertion, SCHEMA, Visibility, is_commit,
+    Assertion, Attribution, Observation, ObservationSet, RepositoryAssertion, SCHEMA, Visibility,
+    is_commit,
 };
 
 const COMMIT_A: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -36,6 +37,8 @@ fn observation(system: &str, name: &str, revision: &str) -> Observation {
         revision: revision.to_string(),
         collector: "topospec-github@0.1.0".to_string(),
         observed_at: "2026-11-30T12:00:00Z".to_string(),
+        confidence: "exact-api".to_string(),
+        attribution: Attribution::Exact,
     }
 }
 
@@ -100,12 +103,14 @@ fn a_malformed_field_is_refused_with_its_path() {
             "$.observations[0].collector",
         ),
         ("id", "github:demo alpha", "$.observations[0].id"),
+        ("confidence", "", "$.observations[0].confidence"),
     ] {
         let mut observation = observation("demo:alpha", "alpha", COMMIT_A);
         match field {
             "revision" => observation.revision = bad.to_string(),
             "observed_at" => observation.observed_at = bad.to_string(),
             "collector" => observation.collector = bad.to_string(),
+            "confidence" => observation.confidence = bad.to_string(),
             _ => observation.id = bad.to_string(),
         }
         let refusal = ObservationSet::new(vec![observation]).expect_err(bad);
@@ -124,6 +129,12 @@ fn the_json_form_refuses_an_unknown_key_a_wrong_schema_and_an_unknown_kind() {
         ("\"kind\": \"system\"", "\"kind\": \"planet\""),
         ("\"type\": \"repository\"", "\"type\": \"weather\""),
         ("\"visibility\": \"public\"", "\"visibility\": \"secret\""),
+        (
+            "\"attribution\": \"exact\"",
+            "\"attribution\": \"probable\"",
+        ),
+        ("\"confidence\": \"exact-api\",\n", ""),
+        (",\n      \"attribution\": \"exact\"", ""),
     ] {
         let bad = good.replacen(from, to, 1);
         assert_ne!(bad, good, "{from} is not in the JSON form");
@@ -132,6 +143,29 @@ fn the_json_form_refuses_an_unknown_key_a_wrong_schema_and_an_unknown_kind() {
             "accepted with {to}: {bad}"
         );
     }
+}
+
+/// The two fields of the ESS `Observation` that say how far to trust it (design § 6.6, § 10.3):
+/// `confidence` follows `observed_at`, then `attribution`, `exact` or `ambiguous`; both survive
+/// the JSON form.
+#[test]
+fn confidence_and_attribution_are_written_after_observed_at_and_read_back() {
+    let mut ambiguous = observation("demo:beta", "alpha", COMMIT_B);
+    ambiguous.attribution = Attribution::Ambiguous;
+    let set = ObservationSet::new(vec![
+        observation("demo:alpha", "alpha", COMMIT_A),
+        ambiguous,
+    ])
+    .expect("a valid set");
+    let json = set.to_json();
+    assert!(
+        json.contains(
+            "\"observed_at\": \"2026-11-30T12:00:00Z\",\n      \"confidence\": \"exact-api\",\n      \"attribution\": \"exact\"\n"
+        ),
+        "{json}"
+    );
+    assert!(json.contains("\"attribution\": \"ambiguous\""), "{json}");
+    assert_eq!(ObservationSet::from_json(&json), Ok(set));
 }
 
 #[test]
@@ -191,6 +225,13 @@ fn the_b10x_observations_hold_one_per_repository_binding_at_a_commit() {
             assert!(is_commit(&o.revision), "{}: {}", o.id, o.revision);
             assert_eq!(a.visibility, Visibility::Public, "{}", o.id);
             assert_eq!(o.source, a.locator, "{}: renamed or moved", o.id);
+            assert_eq!(o.confidence, "exact-api", "{}", o.id);
+            assert_eq!(
+                o.attribution,
+                Attribution::Exact,
+                "{}: one system each",
+                o.id
+            );
             (o.subject.id.clone(), a.binding.clone(), a.locator.clone())
         })
         .collect();

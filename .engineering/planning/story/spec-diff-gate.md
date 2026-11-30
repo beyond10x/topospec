@@ -2,7 +2,7 @@
 format: aep.planning-md/3
 id: story:spec-diff-gate
 kind: story
-status: active
+status: implemented
 title: 'M2: a breaking change to spec/ fails the gate until acknowledged'
 relations:
 - decomposes: epic:m2-semantic-mvp
@@ -21,10 +21,11 @@ scope:
   path: crates/topospec-core/tests/spec_diff.rs
 - confidence: cited
   path: spec/acknowledgements.yaml
-revision: 6
+revision: 7
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:45Z", actor: "human:operator", revision: 3}
 - {from: "proposed", to: "active", at: "2026-11-30T05:51:50Z", actor: "human:operator", revision: 6, decided_on: {"recorded":{"review_outcome":12}}}
+- {from: "active", to: "implemented", at: "2026-11-30T06:19:56Z", actor: "human:operator", revision: 7, decided_on: {"recorded":{"test_result":1,"review_outcome":13}}}
 ---
 ## Epic
 

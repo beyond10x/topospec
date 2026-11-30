@@ -38,6 +38,19 @@ pub struct Observation {
     pub collector: String,
     /// When the collector read the evidence, `YYYY-MM-DDTHH:MM:SSZ`.
     pub observed_at: String,
+    /// How sure the collector is of the assertion, such as `exact-manifest` (§ 10.3).
+    pub confidence: String,
+    /// Whether the observation is attributable to its subject alone (§ 6.6).
+    pub attribution: Attribution,
+}
+
+/// Whether an observation is attributable to its subject or ambiguous, as an observation of a
+/// repository bound to several systems is (§ 6.6; `topospec.shared.Attribution`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Attribution {
+    Exact,
+    Ambiguous,
 }
 
 /// What an observation asserts, typed by its `type` (§ 22 R10 item 7).
@@ -168,6 +181,8 @@ struct WireObservation {
     revision: String,
     collector: String,
     observed_at: String,
+    confidence: String,
+    attribution: Attribution,
 }
 
 #[derive(Deserialize)]
@@ -253,6 +268,8 @@ impl ObservationSet {
                 revision: o.revision,
                 collector: o.collector,
                 observed_at: o.observed_at,
+                confidence: o.confidence,
+                attribution: o.attribution,
             });
         }
         Self::new(observations)
@@ -320,6 +337,9 @@ fn check(path: &str, observation: &Observation) -> Result<(), Refusal> {
                 observation.observed_at
             ),
         );
+    }
+    if observation.confidence.trim().is_empty() {
+        return refuse("confidence", "is empty".to_string());
     }
     Ok(())
 }

@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T06:24:57Z",
+  "actor": "human:operator",
+  "artifact": "story:github-inventory",
+  "kind": "story",
+  "revision": 5,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "merge 1224bb1: fix/github-inventory",
+    "review": "review-result:adversary-github-inventory",
+    "outcome": "fixed"
+  }
+}
