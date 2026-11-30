@@ -1,14 +1,21 @@
 # A relocation-only change (design § 11.4, § 18.1): Weft's repository binding moves to another
 # organization's locator, at the base revision of fixtures/b10x/ecosystem.yaml (its digest,
 # `topospec validate --spec fixtures/b10x/ecosystem.yaml --digest`). Hypothetical: no repository
-# transfer is implied (§ 11.4).
+# transfer is implied (§ 11.4). The owner of Weft, `b10x:maintainers`, approves it at that
+# revision, as the b10x rule for changes requires (design § 22 R31).
 schema: topospec/0.1
 change:
   id: b10x:relocate-weft-example
-  base_revision: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  base_revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
   actor: b10x:maintainers
   operations:
     - op: relocate
       system: b10x:weft
       from: https://github.com/beyond10x/weft
       to: https://github.com/weft-systems/weft
+  approvals:
+    - id: b10x:relocate-weft-example/approval
+      approver: b10x:maintainers
+      subject: {kind: change, id: b10x:relocate-weft-example}
+      revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
+      approved_at: 2026-11-30T12:00:00Z

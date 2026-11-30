@@ -1,6 +1,6 @@
 $ topospec check --spec fixtures/b10x/ecosystem.yaml --observations fixtures/b10x/observations/github.json fixtures/b10x/observations/cargo.json --format text
 verdict UNKNOWN
-revision sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+revision sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
 warning TS017 incomplete-coverage b10x:cloudspec: b10x:cloudspec: its evidence is not whole (unexamined 8, unresolved 1); a dependency behind it is not seen, so no finding is no proof
 warning TS017 incomplete-coverage b10x:cortex: b10x:cortex: its evidence is not whole (unexamined 28); a dependency behind it is not seen, so no finding is no proof
 warning TS017 incomplete-coverage b10x:ess: b10x:ess: its evidence is not whole (unexamined 147, unread 10, unresolved 1); a dependency behind it is not seen, so no finding is no proof

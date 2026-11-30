@@ -187,8 +187,9 @@ errors:
 
 # One command per transition of § 11.1. The preconditions of § 11.2 and § 11.3 are checked by
 # the TopoSpec policies, not as ESS guards in v0.1 (§ 22 R10): every transition is authorized
-# under TS013 (lifecycle transitions authorized, with approval evidence), graduation also
-# under the graduation policy of § 11.3.
+# under TS013 (lifecycle transitions authorized), its approval evidence the Approval records
+# of `topospec.policy` that the ecosystem's approval rule for transitions requires (§ 22 R31),
+# graduation also under the graduation policy of § 11.3.
 commands:
   # The entry `[*] --> experimental` of § 11.1: § 11.2 Introduce sets a new immutable identity,
   # its purpose and owner, and the initial lifecycle. It takes and sets every field of a system,

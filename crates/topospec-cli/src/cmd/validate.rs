@@ -7,23 +7,35 @@
 //! Otherwise the lines of `policy::check` are printed on stderr: every TS003 line, then every
 //! policy finding in the order `evaluate` returns them (code, policy ID, message;
 //! `docs/policy.md`), not sorted again as text; then the findings of `lifecycle::check`
-//! (TS-ASSESSMENT-NAME, TS-ASSESSMENT-READING, TS-LIFECYCLE-STATE, by code, path and message).
-//! The run exits 1 when there is a TS003 cycle, an enforced policy finding (an `error` finding of
-//! a `mode: enforce` policy, or of any policy with `--strict`) or a lifecycle finding, and else
-//! exits 0, so that a `mode: report` finding is printed and does not fail the run. With `--digest` the digest is printed either way: it
-//! identifies the input, not its verdict (design § 22 R18 (10)). Exit 4 when the output cannot be
+//! (TS-ASSESSMENT-NAME, TS-ASSESSMENT-READING, TS-LIFECYCLE-STATE, by code, path and message);
+//! then the TS015 findings of `approval::exceptions` at the time of the run (`docs/policy.md`
+//! "Exceptions and approvals", by code, path and message). The run exits 1 when there is a TS003
+//! cycle, an enforced policy finding (an `error` finding of a `mode: enforce` policy, or of any
+//! policy with `--strict`), a lifecycle finding, or with `--strict` a TS015 finding, and else
+//! exits 0, so that a `mode: report` finding is printed and does not fail the run. With
+//! `--digest` the digest is printed either way: it identifies the input, not its verdict (design
+//! § 22 R18 (10)). Exit 4 when the output cannot be
 //! written (design § 12.2).
 
 use std::io::{self, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
+use topospec_core::approval;
 use topospec_core::graph::LocalPredicates;
 use topospec_core::lifecycle;
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::policy::check;
 
 const USAGE: &str = "usage: topospec validate --spec <file> [--digest] [--strict]";
+
+/// The time of the run, in seconds since 1970-01-01T00:00:00Z: an exception expires against it
+/// (TS015). The core reads no clock; the command passes it.
+pub(crate) fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(i64::MAX))
+}
 
 /// Writes `text` to stderr; a failed write is exit 4, else `code`.
 fn to_stderr(text: &str, code: u8) -> ExitCode {
@@ -72,12 +84,18 @@ pub fn run(args: &[String]) -> ExitCode {
     };
     let checked = check(&resolved, &LocalPredicates);
     let lifecycle = lifecycle::check(&resolved);
-    let code = if checked.failed(strict) || !lifecycle.is_empty() {
-        1
-    } else {
-        0
-    };
-    let lines: String = lifecycle.iter().map(|f| format!("{f}\n")).collect();
+    let exceptions = approval::exceptions(&resolved, now());
+    let code =
+        if checked.failed(strict) || !lifecycle.is_empty() || (strict && !exceptions.is_empty()) {
+            1
+        } else {
+            0
+        };
+    let lines: String = lifecycle
+        .iter()
+        .chain(&exceptions)
+        .map(|f| format!("{f}\n"))
+        .collect();
     let mut stderr = io::stderr().lock();
     if stderr
         .write_all(format!("{}{lines}", checked.lines()).as_bytes())

@@ -203,6 +203,99 @@ pub struct Topology {
     /// so a topology without policies keeps the digest it had before policies were read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub policies: Vec<Policy>,
+    /// The exceptions of the topology (§ 9.4, design § 22 R31); absent from the canonical form
+    /// when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exceptions: Vec<Exception>,
+    /// The approvals of its exceptions (design § 22 R31); absent from the canonical form when
+    /// there are none. The approvals of a change are held in its change file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub approvals: Vec<Approval>,
+}
+
+closed_enum! {
+    /// What an approval approves, and what an approval rule names (design § 22 R31): an
+    /// exception (§ 9.4), a lifecycle transition of a change (§ 11.1; a graduation is one), or a
+    /// change's other operations, on one system or on several (§ 11.2).
+    ApprovalSubjectKind {
+        Exception => "exception",
+        Transition => "transition",
+        Change => "change",
+    }
+}
+
+closed_enum! {
+    /// A role over the topology that names approvers (design § 22 R31).
+    ApproverRole {
+        OwnerOfEachAffectedSystem => "owner_of_each_affected_system",
+    }
+}
+
+/// Who an approval rule requires: the owners a role names, or one named owner. Authored as
+/// `{role: owner_of_each_affected_system}` or `{owner: <owner>}`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(untagged)]
+pub enum Approver {
+    Role { role: ApproverRole },
+    Owner { owner: String },
+}
+
+/// The approvers an ecosystem requires for one kind of decision (design § 22 R31).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ApprovalRule {
+    pub subject: ApprovalSubjectKind,
+    pub approvers: Vec<Approver>,
+}
+
+/// What an approval approves: an exception by its ID, or the transitions or the other
+/// operations of a change by the change's ID.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct ApprovalSubject {
+    pub kind: ApprovalSubjectKind,
+    pub id: String,
+}
+
+/// An approval (design § 22 R31): who approved what, at which topology revision, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Approval {
+    pub id: String,
+    /// An owner, as a system's `owner` names one.
+    pub approver: String,
+    pub subject: ApprovalSubject,
+    /// The topology revision the approval was given at: an exception's `created_revision`, a
+    /// change's `base_revision`.
+    pub revision: String,
+    /// When it was given, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub approved_at: String,
+}
+
+closed_enum! {
+    /// What an exception's scope names: one system or one relationship (§ 9.4, design § 22 R14).
+    ExceptionScopeKind {
+        System => "system",
+        Relationship => "relationship",
+    }
+}
+
+/// The edge or system an exception authorizes a deviation for (§ 9.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ExceptionScope {
+    pub kind: ExceptionScopeKind,
+    pub id: String,
+}
+
+/// A time-bounded authorization for a deviation from one policy (§ 6.1, § 9.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Exception {
+    pub id: String,
+    pub policy_id: String,
+    pub scope: ExceptionScope,
+    pub rationale: String,
+    /// The IDs of its approvals.
+    pub approval: Vec<String>,
+    pub created_revision: String,
+    /// When it expires, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub expiry: String,
 }
 
 /// The governance scope of the topology (§ 6.1), with the system lifecycle and the assessments
@@ -219,6 +312,10 @@ pub struct Ecosystem {
     pub system_lifecycle: Option<SystemLifecycle>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub assessments: Vec<AssessmentKind>,
+    /// Who approves which kind of decision, at most one rule per kind (design § 22 R31); absent
+    /// from the canonical form when it declares none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub approval_rules: Vec<ApprovalRule>,
 }
 
 /// The lifecycle an ecosystem declares for its systems, in place of the six default states and

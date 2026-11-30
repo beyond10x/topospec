@@ -148,6 +148,85 @@ when the topology it is in has no system to judge: `target_layers: []` and `reac
 refuse every layered target, and a matrix row for a layer that is not selected is not judged
 but does not make the policy refused.
 
+## Exceptions and approvals
+
+Design § 9.4, § 14, § 20 item 8, § 22 R31. An exception authorizes a deviation from one policy
+for one system or one edge, until its expiry. An approval is a record: an owner approves a
+decision at a topology revision, at a time. An ecosystem's approval rules say, per kind of
+decision, whose approval it needs. The mechanism is TopoSpec's; the rule is each ecosystem's
+data.
+
+```yaml
+ecosystem:
+  id: demo
+  approval_rules:                            # optional, at most one rule per subject
+    - subject: exception                     # required: exception, transition or change
+      approvers:                             # required, at least one
+        - {role: owner_of_each_affected_system}
+        - {owner: demo:architecture-board}   # a named owner
+exceptions:                                  # optional, in the ecosystem file
+  - id: demo:alpha-may-build-up              # required, an ID (one namespace, TS001)
+    policy_id: demo:layers                   # required, a declared policy (TS002)
+    scope: {kind: system, id: demo:alpha}    # required: a system (or alias) or a relationship
+    rationale: Alpha builds up until its interface moves down   # required, text
+    approval: [demo:alpha-may-build-up/approval]   # optional, declared approvals (TS002)
+    created_revision: sha256:<hex>           # required: the revision it was created at
+    expiry: 2027-06-30T00:00:00Z             # required, UTC, YYYY-MM-DDTHH:MM:SSZ
+approvals:                                   # optional, in the ecosystem file
+  - id: demo:alpha-may-build-up/approval     # required, an ID (one namespace, TS001)
+    approver: demo:maintainers               # required, an owner as a system's `owner` names one
+    subject: {kind: exception, id: demo:alpha-may-build-up}   # a declared exception (TS002)
+    revision: sha256:<hex>                   # required: the revision approved
+    approved_at: 2026-11-30T12:00:00Z        # required, UTC, YYYY-MM-DDTHH:MM:SSZ
+```
+
+- The subjects: `exception`, an exception; `transition`, the lifecycle transitions of a change
+  (§ 11.1; a graduation is one); `change`, the other operations of a change, on one system or on
+  several (§ 11.2). An approval in the ecosystem file approves an exception; the approvals of a
+  change are held in its change file ([`change.md`](change.md) "Approvals"), since an approval
+  added to the topology would change the digest the change is based on.
+- `owner_of_each_affected_system` requires the owner of each system the decision affects: the
+  system of an exception's scope, or the systems at both ends of the relationship of its scope (a
+  capability or contract end stands for its provider, as in a projection); the system a
+  transition or a relocation moves. A named `owner` is required whatever the decision affects.
+  Each required owner is required once.
+- An ecosystem without a rule for a subject requires no approval of it. A rule, an approver, an
+  exception or an approval that is malformed is `TS-SCHEMA`: an unknown subject, a subject with
+  two rules, no approver, an approver with both or neither of `role` and `owner`, a time not in
+  the form above, a scope of another kind, an approval in the ecosystem file of another subject
+  than an exception.
+- Exceptions are not applied to the findings of policies yet: an exception authorizes a
+  deviation, and its finding stays printed (§ 9.4: an exception never suppresses evidence).
+
+`topospec validate` then checks each exception against the time of the run and the rule for
+exceptions, and prints its findings after the lifecycle findings, sorted by code, path and
+message. With `--strict` a `TS015` finding exits 1 (§ 9.4: "Expired exceptions fail strict
+validation"); without it the finding is printed and does not fail the run, as a finding of a
+`mode: report` policy. `topospec change validate` prints the post-state's `TS015` lines in the same
+place and, having no `--strict`, does not fail on them.
+
+| code | finding |
+|---|---|
+| `TS015` | an exception has expired: its `expiry` is not after the time of the run (`$.exceptions[<id>].expiry`); or it references no approval by an owner its rule requires of the subject `{kind: exception, id: <its ID>}` at its `created_revision` (`$.exceptions[<id>].approval`, one line per owner) |
+
+```text
+TS015 $.exceptions[demo:alpha-may-build-up].approval: exception `demo:alpha-may-build-up` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: exception, id: demo:alpha-may-build-up}` and revision its created revision `sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4`; the ecosystem's approval rule for exceptions requires one
+```
+
+[`../fixtures/approval/`](../fixtures/approval/) holds the cases: `fail-TS015-unapproved.yaml`, an
+exception approved by another owner than its system's, and `fail-TS015-expired.yaml`, one that
+expired, each with its twin that passes (`pass-TS015-approved.yaml`, `pass-TS015-unexpired.yaml`);
+and the change cases of [`change.md`](change.md) "Approvals".
+
+The b10x rule (the owner, 2026-11-30): the owner of each affected system approves its exceptions,
+lifecycle transitions and changes, `owner_of_each_affected_system` for every subject
+([`../fixtures/b10x/ecosystem.yaml`](../fixtures/b10x/ecosystem.yaml)).
+
+In the ESS model (`spec/1-governance/policy.yaml`) an approval is the entity `Approval`, recorded by
+`RecordApproval`, which refuses a taken ID; an exception's `approval` and a change's `approvals`
+reference approvals by ID, and the rules are the `Ecosystem` field `approval_rules`. Whether the
+approvals of a decision meet its rule is the Rust checker's, as the predicates of policies are.
+
 ## The b10x policies
 
 [`../fixtures/b10x/policies/`](../fixtures/b10x/policies/) holds the three reviewed boundary

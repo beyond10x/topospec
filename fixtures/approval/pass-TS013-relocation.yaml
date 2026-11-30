@@ -1,0 +1,19 @@
+# The twin of fail-TS013-relocation.yaml: the change carries the approval of `demo:maintainers`,
+# the owner of `demo:alpha`, at its base revision, as the rule for changes requires
+# (docs/policy.md). `topospec change validate` exits 0.
+schema: topospec/0.1
+change:
+  id: demo:relocate-alpha
+  base_revision: sha256:ec4c77b91d4fd67dbf9af8af01ad281d2224c32e3304b44437e47e1040f01b30
+  actor: demo:maintainers
+  operations:
+    - op: relocate
+      system: demo:alpha
+      from: https://example.org/incubator/alpha
+      to: https://example.org/steward/alpha
+  approvals:
+    - id: demo:relocate-alpha/approval
+      approver: demo:maintainers
+      subject: {kind: change, id: demo:relocate-alpha}
+      revision: sha256:ec4c77b91d4fd67dbf9af8af01ad281d2224c32e3304b44437e47e1040f01b30
+      approved_at: 2026-11-30T12:00:00Z

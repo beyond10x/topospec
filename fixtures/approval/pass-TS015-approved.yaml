@@ -1,0 +1,39 @@
+# The twin of fail-TS015-unapproved.yaml: the exception carries the approval of `demo:maintainers`,
+# the owner of `demo:alpha`, as the rule for exceptions requires (docs/policy.md).
+# `topospec validate --strict` exits 0.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+  purpose: Show who approves what
+  approval_rules:
+    - {subject: exception, approvers: [{role: owner_of_each_affected_system}]}
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    layer: primitives
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Hold the parts
+policies:
+  - id: demo:layers
+    select: {edge_types: [build_depends_on]}
+    assert: {target_layers: [semantics, primitives]}
+    severity: error
+    mode: report
+    explanation: Primitives build down or across
+exceptions:
+  - id: demo:alpha-may-build-up
+    policy_id: demo:layers
+    scope: {kind: system, id: demo:alpha}
+    rationale: Alpha may build on an execution system until its interface moves down
+    approval: [demo:alpha-may-build-up/approval]
+    created_revision: sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4
+    expiry: 2099-12-31T00:00:00Z
+approvals:
+  - id: demo:alpha-may-build-up/approval
+    approver: demo:maintainers
+    subject: {kind: exception, id: demo:alpha-may-build-up}
+    revision: sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4
+    approved_at: 2026-11-30T12:00:00Z

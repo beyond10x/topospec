@@ -10,7 +10,8 @@
 //! relationship that names the artifact at a relocated locator is a consumer reference
 //! (`TS-CONSUMER-REFERENCE`, § 11.2 Relocate). A transition moves a system to another lifecycle
 //! state; one its ecosystem's lifecycle does not list is `TS-LIFECYCLE-TRANSITION`
-//! (`crate::lifecycle`).
+//! (`crate::lifecycle`). An operation that lacks the approval the ecosystem's rule for its kind
+//! requires is TS013 (`crate::approval`, design § 22 R31).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -19,7 +20,7 @@ use std::path::Path;
 use crate::graph::{GraphPredicates, Projection};
 use crate::lifecycle;
 use crate::model::{
-    Binding, Code, Diagnostic, EdgeType, EndpointKind, System, Topology, canonical_order,
+    Approval, Binding, Code, Diagnostic, EdgeType, EndpointKind, System, Topology, canonical_order,
     write_escaped,
 };
 use crate::resolve::{Resolved, resolve};
@@ -35,6 +36,9 @@ pub struct Change {
     pub base_revision: String,
     pub actor: String,
     pub operations: Vec<Operation>,
+    /// The approvals of the change, held in its change file (design § 22 R31): each of the
+    /// change's ID, of its transitions or its other operations, at its base revision.
+    pub approvals: Vec<Approval>,
 }
 
 /// One operation of a change (§ 11.2).
@@ -165,14 +169,18 @@ impl fmt::Display for ConsumerReference {
 }
 
 /// A change applied: the post-state, its diff from the pre-state, the consumer references of the
-/// locators it relocated, in order of relationship, side and locator, and each transition the
-/// ecosystem's lifecycle does not list (TS-LIFECYCLE-TRANSITION), in order of operation.
+/// locators it relocated, in order of relationship, side and locator, each transition the
+/// ecosystem's lifecycle does not list (TS-LIFECYCLE-TRANSITION), in order of operation, and each
+/// operation that lacks an approval the ecosystem's rule requires (TS013).
 #[derive(Debug, Clone)]
 pub struct Applied {
     pub resolved: Resolved,
     pub diff: Diff,
     pub references: Vec<ConsumerReference>,
     pub transitions: Vec<lifecycle::Finding>,
+    /// Each operation that lacks an approval its rule requires (TS013, `crate::approval::change`),
+    /// in order of operation.
+    pub approvals: Vec<lifecycle::Finding>,
 }
 
 /// The bindings, systems and edges that differ between two topologies, each list sorted.
@@ -327,11 +335,13 @@ pub fn apply(
     after.system_files = resolved.system_files.clone();
     let diff = diff(resolved, &after, predicates);
     let references = consumer_references(&after.topology, change);
+    let approvals = crate::approval::change(resolved, change);
     Ok(Applied {
         resolved: after,
         diff,
         references,
         transitions,
+        approvals,
     })
 }
 

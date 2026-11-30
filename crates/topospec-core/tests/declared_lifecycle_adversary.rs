@@ -104,6 +104,7 @@ timeline:
       ecosystem_id: demo
       schema_version: topospec/0.1
       aliases: []
+      approval_rules: []
       assessments: []
     outcome: declared
 
@@ -170,6 +171,7 @@ timeline:
       ecosystem_id: demo
       schema_version: topospec/0.1
       aliases: []
+      approval_rules: []
       assessments:
         - {name: graduation, readings: [\"true\", \"false\", later]}
     outcome: declared

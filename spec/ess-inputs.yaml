@@ -12,6 +12,7 @@ specification:
   - 5-evidence/observation.yaml
   - 6-evolution/change.yaml
 scenarios:
+  - scenarios/a-graduation-is-approved-by-the-owner.yaml
   - scenarios/a-placeholder-is-marked-and-settled.yaml
   - scenarios/a-relocation-is-refused-as-the-cli-refuses-it.yaml
   - scenarios/a-relocation-moves-one-binding-and-keeps-the-system.yaml

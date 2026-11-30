@@ -13,13 +13,19 @@ decisions behind this page are design § 22 R18.
 schema: topospec/0.1
 change:
   id: b10x:relocate-weft-example
-  base_revision: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  base_revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
   actor: b10x:maintainers
   operations:
     - op: relocate
       system: b10x:weft
       from: https://github.com/beyond10x/weft
       to: https://github.com/weft-systems/weft
+  approvals:
+    - id: b10x:relocate-weft-example/approval
+      approver: b10x:maintainers
+      subject: {kind: change, id: b10x:relocate-weft-example}
+      revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
+      approved_at: 2026-11-30T12:00:00Z
 ```
 
 | field | meaning |
@@ -29,6 +35,7 @@ change:
 | `change.base_revision` | the digest of the topology the change was written against, as `topospec validate --digest` prints it |
 | `change.actor` | who proposes the change (an OrgSpec actor reference, text; the § 6.1 minimum) |
 | `change.operations` | the operations, applied in order, each to the result of the one before; at least one |
+| `change.approvals` | optional: the approvals of the change, records as in [`policy.md`](policy.md) "Exceptions and approvals", each of the subject `transition` or `change` (see "Approvals") |
 
 Two operations exist in this release; any other operation of § 11.2 is a `TS-SCHEMA` finding
 until its story lands. `relocate` (§ 11.2 Relocate: change a binding without changing logical
@@ -89,14 +96,22 @@ as `topospec validate` checks a topology, by the one function both commands call
 the TS003 lines of [`graph.md`](graph.md) first, then the policy findings in the order of
 [`policy.md`](policy.md), not sorted again as text, then the lifecycle findings of the post-state
 ([`format.md`](format.md) "Declared lifecycle": `TS-ASSESSMENT-NAME`, `TS-ASSESSMENT-READING`,
-`TS-LIFECYCLE-STATE`). A build cycle (TS003), an enforced policy finding or a lifecycle finding
-exits 1; a `mode: report` finding is printed and does not fail the run.
+`TS-LIFECYCLE-STATE`), then the post-state's `TS015` lines ([`policy.md`](policy.md) "Exceptions
+and approvals"). A build cycle (TS003), an enforced policy finding or a lifecycle finding exits 1;
+a `mode: report` finding and a `TS015` finding are printed and do not fail the run.
 
 Then each transition the lifecycle does not list, one line in order of operation, exit 1, an
 enforced violation (§ 12.2):
 
 ```text
 TS-LIFECYCLE-TRANSITION $.change.operations[0].to: system `demo:delta` moves from `graduation-candidate` to `maintained`, a transition the ecosystem's system_lifecycle does not list
+```
+
+Then each operation that lacks an approval its ecosystem's rule requires (see "Approvals"), one
+line per operation and owner, in order of operation, exit 1, an enforced violation (§ 12.2):
+
+```text
+TS013 $.change.operations[0]: the transition of system `demo:alpha` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: transition, id: demo:graduate-alpha}` and revision the base revision `sha256:ec4c77b91d4fd67dbf9af8af01ad281d2224c32e3304b44437e47e1040f01b30`; the ecosystem's approval rule for transitions requires one
 ```
 
 Then the change's consumer references (§ 11.2 Relocate: "verify redirects and consumer
@@ -112,7 +127,31 @@ TS-CONSUMER-REFERENCE $.relationships[demo:docs-link].target: relationship `demo
 | code | finding |
 |---|---|
 | `TS-LIFECYCLE-TRANSITION` | a `transition` moves a system from its state to `to`, and the ecosystem's lifecycle lists no such transition (§ 11.1 where it declares none); exit 1 |
+| `TS013` | an operation lacks an approval its ecosystem's rule requires (see "Approvals"); exit 1 |
 | `TS-CONSUMER-REFERENCE` | a relationship's `source` or `target` is `{kind: artifact, id: <from>}` for the `from` of a relocation; exit 1 |
+
+## Approvals
+
+Design § 11.4 ("This hypothetical change requires separate approvals"), § 14, § 22 R31. The
+ecosystem's approval rules ([`policy.md`](policy.md) "Exceptions and approvals") name who approves
+a change's operations: the rule for `transition` governs each `transition` (a graduation is one),
+the rule for `change` each other operation, today `relocate`. An operation needs, for each owner
+its rule requires (the owner of the system it moves for `owner_of_each_affected_system`, in the
+topology at the base; a named `owner`), an approval in the change's `approvals` by that owner,
+whose `subject` is `{kind: <transition or change>, id: <the change's ID>}` and whose `revision` is
+the change's `base_revision`. An approval of another change, kind or revision does not count. A
+change file's approval of another subject kind is `TS-SCHEMA`, and an approval ID given twice in
+it is `TS001`. Without a rule for the kind, an operation needs no approval.
+
+The `graduate` operation of § 11.4 and the operations that touch several systems at once (extract,
+split, consolidate) are not read yet; the rule and the record already name their subject kinds
+(`transition`, `change`), so they are checked by the same rule when they land (design § 22 R14
+(12), M7).
+
+[`../fixtures/approval/`](../fixtures/approval/) holds `fail-TS013-relocation.yaml` and
+`fail-TS013-transition.yaml`, each approved by another owner than the system's, and their twins
+`pass-TS013-relocation.yaml` and `pass-TS013-transition.yaml`, all written against
+`ecosystem.yaml` beside them.
 
 ## Output
 
@@ -146,7 +185,8 @@ every entry is one line.
 `fixtures/change/` holds `pass-<name>` and `fail-<code>[-<case>]` cases. A case that is a file is a
 change file read against `fixtures/b10x/ecosystem.yaml`; a case that is a directory holds its own
 `ecosystem.yaml` and `change.yaml`, for a topology the b10x fixture does not show
-(`fail-TS-CONSUMER-REFERENCE/`, an artifact endpoint at a relocated locator).
+(`fail-TS-CONSUMER-REFERENCE/`, an artifact endpoint at a relocated locator). The b10x rule
+requires the approval of the owner of Weft for `pass-relocate-weft.yaml`, which carries it.
 
 ## The ESS command
 

@@ -281,6 +281,13 @@ types:
     kind: newtype
     of: topospec.shared.Id
 
+  - name: topospec.shared.ApprovalId
+    kind: newtype
+    of: topospec.shared.Id
+    naming:
+      summary: >-
+        The ID of an approval, such as `demo:alpha-may-build-up/approval` (§ 22 R31).
+
   - name: topospec.shared.ObservationId
     kind: newtype
     of: topospec.shared.Id

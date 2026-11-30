@@ -4,6 +4,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod approval;
 pub mod change;
 pub mod conform;
 pub mod graph;

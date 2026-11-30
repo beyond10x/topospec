@@ -2,7 +2,8 @@ domain: topospec.ecosystem
 
 summary: >-
   The ecosystem, the governance scope of related systems (design § 6.1), the lifecycle and the
-  assessments it declares for its systems, and the assessments its systems record (§ 22 R30).
+  assessments it declares for its systems, and the assessments its systems record (§ 22 R30),
+  and the approval rules it declares for its decisions (§ 22 R31).
 
 naming:
   wire: ecosystem
@@ -35,6 +36,11 @@ entities:
         summary: >-
           The assessments the ecosystem declares, each with the readings a system's assessment
           of that name may give; empty when it declares none (§ 22 R30).
+      - name: approval_rules
+        type: List<topospec.policy.ApprovalRule>
+        summary: >-
+          Which owners approve which kind of decision, at most one rule per kind; empty when it
+          declares none, and then no decision needs an approval (§ 20 item 8, § 22 R31).
     relations:
       - name: policies
         kind: references
@@ -189,6 +195,8 @@ commands:
         type: List<topospec.system.Alias>
       - name: assessments
         type: List<topospec.shared.AssessmentKind>
+      - name: approval_rules
+        type: List<topospec.policy.ApprovalRule>
     outcomes:
       - name: identity-taken
         existing_instance: true
@@ -203,6 +211,7 @@ commands:
           schema_version: input.schema_version
           aliases: input.aliases
           assessments: input.assessments
+          approval_rules: input.approval_rules
         emits:
           - topospec.ecosystem.EcosystemDeclared
         payload:
@@ -481,6 +490,8 @@ views:
         type: List<topospec.system.Alias>
       - name: assessments
         type: List<topospec.shared.AssessmentKind>
+      - name: approval_rules
+        type: List<topospec.policy.ApprovalRule>
     naming:
       wire: ecosystem-by-id
       display: Ecosystem by ID

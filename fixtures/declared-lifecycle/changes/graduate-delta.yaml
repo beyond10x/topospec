@@ -1,12 +1,25 @@
 # A transition the declared lifecycle lists (docs/change.md "Transition"): `demo:delta` moves
 # from `graduation-candidate` to `graduated`, at the base revision of ../ecosystem.yaml (its
-# digest, `topospec validate --spec fixtures/declared-lifecycle/ecosystem.yaml --digest`).
+# digest, `topospec validate --spec fixtures/declared-lifecycle/ecosystem.yaml --digest`). The
+# graduation is approved by `demo:maintainers`, the owner of `demo:delta`, and by `demo:stewards`,
+# as the ecosystem's approval rule for transitions requires (design § 22 R31).
 schema: topospec/0.1
 change:
   id: demo:graduate-delta
-  base_revision: sha256:b2b39240b945c306f650099acc32c1271b1d415babbf8900fb867f2a9850e120
+  base_revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
   actor: demo:maintainers
   operations:
     - op: transition
       system: demo:delta
       to: graduated
+  approvals:
+    - id: demo:graduate-delta/owner-approval
+      approver: demo:maintainers
+      subject: {kind: transition, id: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T12:00:00Z
+    - id: demo:graduate-delta/steward-approval
+      approver: demo:stewards
+      subject: {kind: transition, id: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T12:30:00Z

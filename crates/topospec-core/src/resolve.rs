@@ -1,18 +1,22 @@
 //! Identity, alias, external reference and declaration composition.
 //!
-//! Every declared ID (ecosystem, system, binding, capability, contract, relationship, policy) is
-//! unique in one namespace (TS001). An alias names a system, directly or through other aliases,
-//! without ambiguity (TS-ALIAS-AMBIGUOUS) or a cycle (TS-ALIAS-CYCLE). Every reference TopoSpec owns
-//! resolves (TS002); endpoints another specification owns (authority, infrastructure, artifact)
-//! are not resolved here. Every ID is an ASCII letter or digit followed by ASCII letters, digits,
-//! `.`, `_`, `:`, `/` or `-` (TS-ID-CHARS, design § 22 R9 and R11), so it never holds `->`, `#`, `?`,
-//! a space, a line break or a character with a Unicode-normalization twin. Every declared system ID
-//! carries the qualifier `<ecosystem id>:` of the ecosystem that declares it (TS-QUALIFIER, design
-//! § 22 R14); a reference to a system of another ecosystem is not a declaration and is unaffected.
+//! Every declared ID (ecosystem, system, binding, capability, contract, relationship, policy,
+//! exception, approval) is unique in one namespace (TS001). An alias names a system, directly or
+//! through other aliases, without ambiguity (TS-ALIAS-AMBIGUOUS) or a cycle (TS-ALIAS-CYCLE). Every
+//! reference TopoSpec owns resolves (TS002), an exception's policy, scope and approvals and the
+//! exception an approval approves among them (design § 22 R31); endpoints another specification
+//! owns (authority, infrastructure, artifact) are not resolved here. Every ID is an ASCII letter or
+//! digit followed by ASCII letters, digits, `.`, `_`, `:`, `/` or `-` (TS-ID-CHARS, design § 22 R9
+//! and R11), so it never holds `->`, `#`, `?`, a space, a line break or a character with a
+//! Unicode-normalization twin. Every declared system ID carries the qualifier `<ecosystem id>:` of
+//! the ecosystem that declares it (TS-QUALIFIER, design § 22 R14); a reference to a system of
+//! another ecosystem is not a declaration and is unaffected.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::model::{Code, Diagnostic, EndpointKind, Topology, canonical_order};
+use crate::model::{
+    Approver, Code, Diagnostic, EndpointKind, ExceptionScopeKind, Topology, canonical_order,
+};
 
 /// A topology whose identities and references resolve.
 #[derive(Debug, Clone)]
@@ -43,6 +47,7 @@ pub fn resolve(topology: &Topology) -> Result<Resolved, Vec<Diagnostic>> {
     let declared = declared_ids(topology, &mut diagnostics);
     let aliases = resolve_aliases(topology, &declared, &mut diagnostics);
     endpoints(topology, &declared, &aliases, &mut diagnostics);
+    exception_references(topology, &declared, &aliases, &mut diagnostics);
 
     if diagnostics.is_empty() {
         let aliases = aliases
@@ -110,6 +115,34 @@ fn id_fields(topology: &Topology) -> Vec<(String, &str)> {
     for p in &topology.policies {
         fields.push((format!("$.policies[{}].id", p.id), &p.id));
     }
+    for rule in &topology.ecosystem.approval_rules {
+        for approver in &rule.approvers {
+            if let Approver::Owner { owner } = approver {
+                fields.push((
+                    format!(
+                        "$.ecosystem.approval_rules[{}].approvers[{owner}].owner",
+                        rule.subject
+                    ),
+                    owner,
+                ));
+            }
+        }
+    }
+    for e in &topology.exceptions {
+        let path = format!("$.exceptions[{}]", e.id);
+        fields.push((format!("{path}.id"), &e.id));
+        fields.push((format!("{path}.policy_id"), &e.policy_id));
+        fields.push((format!("{path}.scope.id"), &e.scope.id));
+        for approval in &e.approval {
+            fields.push((format!("{path}.approval[{approval}]"), approval));
+        }
+    }
+    for a in &topology.approvals {
+        let path = format!("$.approvals[{}]", a.id);
+        fields.push((format!("{path}.id"), &a.id));
+        fields.push((format!("{path}.approver"), &a.approver));
+        fields.push((format!("{path}.subject.id"), &a.subject.id));
+    }
     fields
 }
 
@@ -161,6 +194,10 @@ struct Declared<'a> {
     systems: BTreeSet<&'a str>,
     capabilities: BTreeSet<&'a str>,
     contracts: BTreeSet<&'a str>,
+    relationships: BTreeSet<&'a str>,
+    policies: BTreeSet<&'a str>,
+    exceptions: BTreeSet<&'a str>,
+    approvals: BTreeSet<&'a str>,
 }
 
 /// Collects the declared IDs and reports each ID declared more than once (TS001), at the first
@@ -174,6 +211,14 @@ fn declared_ids<'a>(topology: &'a Topology, diagnostics: &mut Vec<Diagnostic>) -
         systems: BTreeSet::new(),
         capabilities: BTreeSet::new(),
         contracts: BTreeSet::new(),
+        relationships: topology
+            .relationships
+            .iter()
+            .map(|r| r.id.as_str())
+            .collect(),
+        policies: topology.policies.iter().map(|p| p.id.as_str()).collect(),
+        exceptions: topology.exceptions.iter().map(|e| e.id.as_str()).collect(),
+        approvals: topology.approvals.iter().map(|a| a.id.as_str()).collect(),
     };
     for system in &topology.systems {
         let path = format!("$.systems[{}]", system.id);
@@ -196,6 +241,12 @@ fn declared_ids<'a>(topology: &'a Topology, diagnostics: &mut Vec<Diagnostic>) -
     }
     for p in &topology.policies {
         declare(&p.id, format!("$.policies[{}]", p.id));
+    }
+    for e in &topology.exceptions {
+        declare(&e.id, format!("$.exceptions[{}]", e.id));
+    }
+    for a in &topology.approvals {
+        declare(&a.id, format!("$.approvals[{}]", a.id));
     }
     for (id, mut paths) in locations {
         declared.all.insert(id);
@@ -350,6 +401,56 @@ fn endpoints(
                     message,
                 ));
             }
+        }
+    }
+}
+
+/// Reports each reference of an exception or an approval that does not resolve (TS002, design
+/// § 22 R31): an exception's policy, the system (or alias) or relationship of its scope and each
+/// approval it references, and the exception an approval approves.
+fn exception_references(
+    topology: &Topology,
+    declared: &Declared<'_>,
+    aliases: &BTreeMap<&str, AliasState<'_>>,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let mut unresolved = |path: String, message: String| {
+        diagnostics.push(Diagnostic::new(Code::Unresolved, path, message));
+    };
+    for e in &topology.exceptions {
+        let path = format!("$.exceptions[{}]", e.id);
+        if !declared.policies.contains(e.policy_id.as_str()) {
+            unresolved(
+                format!("{path}.policy_id"),
+                format!("policy `{}` is not declared", e.policy_id),
+            );
+        }
+        let id = e.scope.id.as_str();
+        let scoped = match e.scope.kind {
+            ExceptionScopeKind::System => declared.systems.contains(id) || aliases.contains_key(id),
+            ExceptionScopeKind::Relationship => declared.relationships.contains(id),
+        };
+        if !scoped {
+            unresolved(
+                format!("{path}.scope"),
+                format!("{} `{id}` is not declared", e.scope.kind),
+            );
+        }
+        for approval in &e.approval {
+            if !declared.approvals.contains(approval.as_str()) {
+                unresolved(
+                    format!("{path}.approval[{approval}]"),
+                    format!("approval `{approval}` is not declared"),
+                );
+            }
+        }
+    }
+    for a in &topology.approvals {
+        if !declared.exceptions.contains(a.subject.id.as_str()) {
+            unresolved(
+                format!("$.approvals[{}].subject", a.id),
+                format!("exception `{}` is not declared", a.subject.id),
+            );
         }
     }
 }

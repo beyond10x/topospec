@@ -2,7 +2,7 @@ format: topospec-graph/1
 ecosystem: beyond10x
 summary: Incubate and graduate specification-native systems
 source:
-  digest: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  digest: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
 parts:
   b10x:cloudspec:
     block: system

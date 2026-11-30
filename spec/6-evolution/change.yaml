@@ -26,6 +26,17 @@ entities:
         type: List<Json>
       - name: actor
         type: topospec.shared.ActorRef
+      - name: approvals
+        type: List<topospec.shared.ApprovalId>
+        summary: >-
+          The approvals of the change's transitions and other operations, held in its change
+          file (§ 22 R31); the Rust checker holds them to the ecosystem's approval rules (TS013).
+    relations:
+      - name: approvals
+        kind: references
+        target: topospec.policy.Approval
+        cardinality: many
+        via: approvals
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
     # One placeholder state (§ 22 R10, R14).
     lifecycle:

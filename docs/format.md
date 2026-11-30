@@ -20,6 +20,8 @@ ecosystem:                           # required
     transitions: [{from: experimental, to: retired, note: abandonment}]
   assessments:                       # optional; see "Declared lifecycle"
     - {name: graduation, readings: [true, false, later]}
+  approval_rules:                    # optional; see policy.md "Exceptions and approvals"
+    - {subject: exception, approvers: [{role: owner_of_each_affected_system}]}
 system_files:                        # optional, a list; see "System files"
   - systems/gamma.yaml
 policy_files:                        # optional, a list; see policy.md
@@ -57,6 +59,20 @@ policies:                            # optional; see policy.md
     severity: error
     mode: report
     explanation: Build down or across
+exceptions:                          # optional; see policy.md "Exceptions and approvals"
+  - id: demo:alpha-may-build-up
+    policy_id: demo:layers
+    scope: {kind: system, id: demo:alpha}
+    rationale: Alpha builds up until its interface moves down
+    approval: [demo:alpha-may-build-up/approval]
+    created_revision: sha256:<hex>
+    expiry: 2027-06-30T00:00:00Z
+approvals:                           # optional; the approvals of the exceptions
+  - id: demo:alpha-may-build-up/approval
+    approver: demo:maintainers
+    subject: {kind: exception, id: demo:alpha-may-build-up}
+    revision: sha256:<hex>
+    approved_at: 2026-11-30T12:00:00Z
 ```
 
 - The file is UTF-8, at most 16 MiB (16,777,216 bytes); a byte order mark at its start is
@@ -66,7 +82,9 @@ policies:                            # optional; see policy.md
 - Every field not listed is refused. Every string is non-empty. A `null` value counts as absent.
   A number is never a string: `1`, `1.0` and an integer of any size are a wrong type, and the keys
   `1`, `1.0` and `'1'` are three different keys.
-- Every ID (each `id`, `owner`, `domain`, alias `name` and `target`, endpoint `id`) matches
+- Every ID (each `id`, `owner`, `domain`, alias `name` and `target`, endpoint `id`, an
+  exception's `policy_id`, scope `id` and `approval` entries, an approval's `approver` and
+  subject `id`, an approval rule's `owner`) matches
   `^[A-Za-z0-9][A-Za-z0-9._:/-]*$`: ASCII only, no space, no line break, no `->`, `#` or `?`,
   and no `/` at the start (design § 22 R9, R11). A scoped ID uses `/`, as in `demo:alpha/parse`.
 - Closed sets: system `kind`, `layer`, binding `kind`, contract `kind` and `stability`, endpoint
@@ -116,7 +134,8 @@ refuses each of these as an unknown field until a story makes it read them:
 | `Ecosystem` | `policy_refs` (`schema_version` is the file's `schema`, and `aliases` are read at the top of the file) |
 | `Assessment`, `SystemLifecycle` | none: each is a field of the authored form (below) |
 | `Policy` | none: every field is read ([`policy.md`](policy.md)) |
-| `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+| `Exception`, `Approval` | none: every field is read ([`policy.md`](policy.md) "Exceptions and approvals") |
+| `Observation`, `Change` | the entities: a topology declares none of them; a change is a change file ([`change.md`](change.md)) |
 
 The reverse holds too: every field the loader reads is a field or a relation of its ESS entity
 (design § 22 R14, R15), under the same name except where the model holds it another way:
@@ -128,6 +147,10 @@ The reverse holds too: every field the loader reads is a field or a relation of 
 | a system's `assessments` | the `Assessment` entities that name the system (`spec/4-composition/ecosystem.yaml`) |
 | an ecosystem's `system_lifecycle` | the `SystemLifecycle` entity that names the ecosystem, absent where it declares none |
 | a policy's `select` and `assert` (§ 9.1) | the fields `scope` and `predicate` (§ 6.1) |
+| an exception's `scope`, `{kind, id}` | the union `ExceptionScope`, tagged by `kind`, its ID the content |
+| an approval's `subject`, `{kind, id}` | the union `ApprovalSubject`, tagged by `kind`, its ID the content |
+| an approver, `{role: owner_of_each_affected_system}` or `{owner: <owner>}` | the union `Approver`, tagged by `role`: the unit variant `owner_of_each_affected_system`, or `owner` with the owner as its content |
+| a change file's `approvals`, records ([`change.md`](change.md)) | `Approval` entities that the `Change` field `approvals` references by ID |
 | each `id` | the entity's identity, such as `system_id` |
 
 The ID character set of the model (the newtype `Id`, its alphabet and invariants) is the one
@@ -250,7 +273,9 @@ have one digest. With system files the canonical form is that of the merged topo
 the content of every file read, and neither the order of `system_files` nor which file declares a
 system changes it. A topology split over files and the same topology in one file have one digest.
 Policies and policy files follow the same rules; a topology without policies has no `policies` key
-in its canonical form ([`policy.md`](policy.md)). The digest identifies the input, not its
+in its canonical form ([`policy.md`](policy.md)); so do exceptions, approvals and approval rules,
+sorted by ID (the rules by subject kind, an exception's approvals and a rule's approvers sorted,
+each once), and a topology without them has no such keys. The digest identifies the input, not its
 verdict: `--digest` prints it whenever the file loads and resolves (no exit-2 finding), also when
 a TS003 cycle or an enforced policy finding makes the run exit 1, so a change to such a topology
 can name it as its base revision ([`change.md`](change.md); design § 22 R18 (10)).
@@ -271,8 +296,8 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 | `TS-YAML` | the text is not UTF-8, not one YAML document, holds a YAML tag, or the tag pass cannot read it |
 | `TS-DUPLICATE-KEY` | a key given twice in one mapping |
 | `TS-SCHEMA` | a missing or unknown `schema`, an unknown field, a missing field, a wrong type, an empty string or a value outside a closed set |
-| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract, relationship and policy IDs share one namespace |
-| `TS002` | a reference that does not resolve: an endpoint, or an alias target that is neither a system nor an alias |
+| `TS001` | an ID declared twice; ecosystem, system, binding, capability, contract, relationship, policy, exception and approval IDs share one namespace |
+| `TS002` | a reference that does not resolve: an endpoint, an alias target that is neither a system nor an alias, or an exception's policy, scope or approval, or the exception an approval approves ([`policy.md`](policy.md)) |
 | `TS-ALIAS-AMBIGUOUS` | an alias declared twice, or an alias that is also a declared ID |
 | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
 | `TS-ID-CHARS` | an ID outside `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (design § 22 R9, R11) |
@@ -300,4 +325,6 @@ A file without these findings is then checked against the graph checks of
 evaluated ([`policy.md`](policy.md)): `TS003`, `TS004` and `TS005` findings of a `mode: report`
 policy are printed and exit 0; with `--strict`, or of a `mode: enforce` policy, an `error` finding
 exits 1. Then the systems are checked against the ecosystem's lifecycle and assessments (see
-"Declared lifecycle"); each such finding exits 1.
+"Declared lifecycle"); each such finding exits 1. Then the exceptions are checked against their
+expiry and the ecosystem's approval rules ([`policy.md`](policy.md) "Exceptions and approvals"):
+with `--strict` a `TS015` finding exits 1.

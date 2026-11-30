@@ -21,6 +21,7 @@ timeline:
       schema_version: topospec/0.1
       aliases: []
       assessments: []
+      approval_rules: []
     outcome: declared
 
   - at: 2026-11-30T16:00:01Z
