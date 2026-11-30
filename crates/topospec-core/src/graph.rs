@@ -196,9 +196,9 @@ impl Projection {
 /// The graph predicates of design § 9.2 and § 12.1 over a [`Projection`] (design § 22 R7).
 ///
 /// The trait holds what the checks built so far use: cycles (TS003), the layer matrix (TS004),
-/// reachability from many starts, each a tree that gives a witness path (TS005), and the graph
-/// diff (`topospec change validate`). Reverse reachability and the containment tree join it with
-/// the first check that needs each, and with nothing else.
+/// reachability from many starts, each a tree, and the forest of the nearest start, which gives
+/// a witness path (TS005), and the graph diff (`topospec change validate`). Reverse reachability
+/// and the containment tree join it with the first check that needs each, and with nothing else.
 pub trait GraphPredicates {
     /// Every cycle of `graph`: each strongly connected component of two or more nodes, and each
     /// node with an edge to itself (a cycle of one). Each cycle is its member labels in byte order,
@@ -211,6 +211,14 @@ pub trait GraphPredicates {
     /// itself only through a cycle. The adjacency of `graph` is built once for all starts. Each
     /// start is a position of [`Projection::position`]; another one panics.
     fn reachable(&self, graph: &Projection, starts: &[usize]) -> Vec<Reach>;
+
+    /// The breadth-first forest of all `starts` at once, as a [`Forest`]: each node any start
+    /// reaches, with its parent on a shortest path from the start nearest to it. The starts are
+    /// taken in the order given and the targets of each node in byte order, so a node at the same
+    /// distance from two starts belongs to the one whose frontier reaches it first. The work is
+    /// one search over the edges of `graph`, however many starts there are. Each start is a
+    /// position of [`Projection::position`]; another one panics.
+    fn nearest(&self, graph: &Projection, starts: &[usize]) -> Forest;
 
     /// Every edge of `graph` that the layer matrix `matrix` refuses, as `(source, target)` in the
     /// order of [`Projection::edges`]: both ends have a layer in `layers`, the source's layer has
@@ -269,6 +277,34 @@ impl Reach {
             at = self
                 .parent(at)
                 .expect("a node on a witness path is reached");
+        }
+        path.reverse();
+        Some(path)
+    }
+}
+
+/// The breadth-first forest of many starts in a [`Projection`] ([`GraphPredicates::nearest`]),
+/// every node named by its position.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Forest {
+    /// For each node position: the node itself for a start, the node before it on a shortest
+    /// path from the nearest start for a node a start reaches, and `None` for any other node.
+    pub parent: Vec<Option<usize>>,
+}
+
+impl Forest {
+    /// The positions of a shortest path from the start nearest to `to` to `to`, both ends
+    /// included: `[to]` when `to` is a start, `None` when no start reaches it.
+    pub fn path(&self, to: usize) -> Option<Vec<usize>> {
+        let mut at = to;
+        let mut path = vec![at];
+        loop {
+            let parent = self.parent.get(at).copied().flatten()?;
+            if parent == at {
+                break;
+            }
+            path.push(parent);
+            at = parent;
         }
         path.reverse();
         Some(path)
@@ -339,6 +375,27 @@ impl GraphPredicates for LocalPredicates {
                 Reach { start, reached }
             })
             .collect()
+    }
+
+    fn nearest(&self, graph: &Projection, starts: &[usize]) -> Forest {
+        let (_, adjacency) = adjacency(graph);
+        let mut parent: Vec<Option<usize>> = vec![None; adjacency.len()];
+        let mut queue = VecDeque::new();
+        for &start in starts {
+            if parent[start].is_none() {
+                parent[start] = Some(start);
+                queue.push_back(start);
+            }
+        }
+        while let Some(v) = queue.pop_front() {
+            for &w in &adjacency[v] {
+                if parent[w].is_none() {
+                    parent[w] = Some(v);
+                    queue.push_back(w);
+                }
+            }
+        }
+        Forest { parent }
     }
 
     fn layer_violations(

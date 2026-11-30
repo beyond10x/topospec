@@ -144,3 +144,30 @@ tasks:
             echo "test: no $junit"
           fi
           exit "$status"
+
+  slow:
+    desc: >-
+      The slow lane, never run by task check (design § 22 R5, R28), one step after another: the
+      benchmark of design § 16, the whole of validate --strict --digest as the command runs it, its
+      lines and digest written to a sink, over 1,000 systems and 20,000 relationships in the test
+      profile, once over a clean topology and once with an upward chain through all 1,000 systems,
+      its heap allocations and allocated bytes bounded by the committed baseline and its margin,
+      and the same run with work added expected over the bound; it prints the wall time, CPU time,
+      allocations and bytes of each phase, the wall time against the 5 s target, not asserted
+      (load_speed::the_work_bound_holds_and_fails_on_added_work in
+      crates/topospec-core/tests/load_speed.rs, design § 22 R28 (8)); then the ESS mutation audit
+      of spec/ (slow:audit).
+    cmds:
+      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture -E 'test(=load_speed::the_work_bound_holds_and_fails_on_added_work)'
+      - task: slow:audit
+
+  slow:audit:
+    desc: >-
+      The ESS mutation audit of spec/, one group of mutant classes at a time, each within the 60 s
+      of a test: each group's result compared byte for byte with its committed file the test step
+      reads, which it rewrites when they differ, and held to the audit's assertions with the exit
+      status of ess; each group prints its mutant count, its time and the load average
+      (crates/topospec-core/tests/mutation_audit.rs, design § 22 R29). task slow calls it; the CI
+      lane slow (.github/workflows/slow.yml) runs it alone.
+    cmds:
+      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture --test-threads 1 -E 'test(=mutation_audit::the_refusals_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_writes_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_guards_group_is_a_regeneration_of_spec) | test(=mutation_audit::the_outcomes_group_is_a_regeneration_of_spec)'

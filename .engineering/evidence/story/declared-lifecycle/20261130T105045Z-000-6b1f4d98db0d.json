@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T10:50:45Z",
+  "actor": "human:operator",
+  "artifact": "story:declared-lifecycle",
+  "kind": "story",
+  "revision": 10,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fix/declared-lifecycle merged as b49093e",
+    "review": "review-result:adversary-declared-lifecycle",
+    "outcome": "fixed"
+  }
+}

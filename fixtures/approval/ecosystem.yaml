@@ -1,0 +1,23 @@
+# The topology the change cases of this directory are written against (docs/policy.md, design
+# § 22 R31): the owner of each affected system approves its exceptions, lifecycle transitions
+# and changes. `demo:alpha` is owned by `demo:maintainers`; `demo:stewards` owns no system here.
+# Neutral names: no system here is a real one.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+  purpose: Show who approves what
+  approval_rules:
+    - {subject: exception, approvers: [{role: owner_of_each_affected_system}]}
+    - {subject: transition, approvers: [{role: owner_of_each_affected_system}]}
+    - {subject: change, approvers: [{role: owner_of_each_affected_system}]}
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    layer: primitives
+    lifecycle: validated
+    owner: demo:maintainers
+    purpose: Hold the parts
+    bindings:
+      - {id: demo:alpha/repository, kind: repository, locator: https://example.org/incubator/alpha}

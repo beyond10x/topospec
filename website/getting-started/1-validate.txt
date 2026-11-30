@@ -1,0 +1,4 @@
+$ topospec validate --spec fixtures/b10x/ecosystem.yaml --strict --digest
+sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
+$ echo $?
+0

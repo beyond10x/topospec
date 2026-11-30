@@ -4,9 +4,11 @@
 
 #![forbid(unsafe_code)]
 
+pub mod approval;
 pub mod change;
 pub mod conform;
 pub mod graph;
+pub mod lifecycle;
 pub mod load;
 pub mod model;
 pub mod observe;

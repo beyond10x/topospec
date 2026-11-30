@@ -38,6 +38,7 @@ fn relocation(base: &str, system: &str, from: &str, to: &str) -> Change {
             from: from.to_string(),
             to: to.to_string(),
         })],
+        approvals: Vec::new(),
     }
 }
 
@@ -219,7 +220,8 @@ fn topology_of(n: usize, edges: &[(usize, Vec<usize>)], kinds: &[usize]) -> Topo
             kind: SystemKind::Library,
             domain: "systems".to_string(),
             layer: None,
-            lifecycle: Lifecycle::Experimental,
+            lifecycle: Lifecycle::Experimental.as_str().to_string(),
+            assessments: Vec::new(),
             owner: "demo:maintainers".to_string(),
             purpose: format!("System {i}"),
             bindings: (0..=i % 3)
@@ -261,11 +263,16 @@ fn topology_of(n: usize, edges: &[(usize, Vec<usize>)], kinds: &[usize]) -> Topo
             id: "demo".to_string(),
             name: None,
             purpose: None,
+            system_lifecycle: None,
+            assessments: Vec::new(),
+            approval_rules: Vec::new(),
         },
         systems,
         aliases: Vec::new(),
         relationships,
         policies: Vec::new(),
+        exceptions: Vec::new(),
+        approvals: Vec::new(),
     }
 }
 
@@ -318,7 +325,8 @@ fn generated(systems: &[SystemGen], edges: &[EdgeGen], policies: &[(bool, usize)
             kind: SystemKind::Library,
             domain: "systems".to_string(),
             layer: layer.map(|l| Layer::ALL[l % Layer::ALL.len()]),
-            lifecycle: Lifecycle::Experimental,
+            lifecycle: Lifecycle::Experimental.as_str().to_string(),
+            assessments: Vec::new(),
             owner: "demo:maintainers".to_string(),
             purpose: format!("System {i}"),
             bindings: bindings
@@ -410,11 +418,16 @@ fn generated(systems: &[SystemGen], edges: &[EdgeGen], policies: &[(bool, usize)
             id: "demo".to_string(),
             name: None,
             purpose: None,
+            system_lifecycle: None,
+            assessments: Vec::new(),
+            approval_rules: Vec::new(),
         },
         systems: declared,
         aliases,
         relationships,
         policies,
+        exceptions: Vec::new(),
+        approvals: Vec::new(),
     }
 }
 

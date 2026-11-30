@@ -1,17 +1,27 @@
 //! The one integration-test binary of `topospec-core`: one module per core module, and the
 //! check that the core reaches no network crate.
 
+mod approval;
+mod audit_in_parts_adversary;
+mod audit_lane;
+mod benchmark_cpu_time_adversary;
 mod change;
 mod conform;
 mod conform_adversary;
+mod declared_lifecycle_adversary;
 mod graph;
 mod graph_adversary;
 mod kpis;
 mod kpis_adversary;
 mod layout;
+mod lifecycle;
 mod load;
 mod load_adversary;
+mod load_speed;
+mod load_speed_adversary;
 mod model;
+mod mutation_audit;
+mod mutation_audit_adversary;
 mod no_network;
 mod observe;
 mod observe_adversary;

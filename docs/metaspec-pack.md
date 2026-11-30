@@ -4,7 +4,7 @@
 of [`../spec/`](../spec/) in their numbered layers, the KPI catalogue
 [`../kpis/catalogue.yaml`](../kpis/catalogue.yaml), the b10x topology as a parts/links document,
 the projection [`../fixtures/b10x/generated/b10x.topospec-graph.yaml`](../fixtures/b10x/generated/b10x.topospec-graph.yaml)
-([`projection.md`](projection.md)), an example of a finding as a second document, and its tool,
+([`projection.md`](projection.md)), three examples of findings as a second document class, and its tool,
 `topospec check`, whose findings MetaSpec draws on the parts and links they name. MetaSpec keeps the manifest of each pack it knows in its own
 repository; until it adds topospec's, topospec carries the draft
 [`../ci/pack-manifest.yaml`](../ci/pack-manifest.yaml), passed with `--manifest` (the MetaSpec
@@ -44,7 +44,7 @@ metaspec pack check --manifest ci/pack-manifest.yaml --pack . --json > docs/pack
 metaspec docs build --manifest ci/pack-manifest.yaml --pack . --out target/metaspec-docs
 ```
 
-`pack check` loads the pack and prints its counts: 9 blocks in 7 layers, 19 KPIs, 2 documents in 2
+`pack check` loads the pack and prints its counts: 9 blocks in 7 layers, 19 KPIs, 4 documents in 2
 classes, the tool `target/debug/topospec` found and not run, 0 errors and 0 warnings; it declares
 level L3 (L2 before the tool). With `--json` it prints `metaspec-pack-check/1`;
 [`pack-check.json`](pack-check.json) is that output over the manifest as committed, recorded by hand
@@ -60,8 +60,8 @@ MetaSpec's pack-directory check refuses a pack directory that holds a file named
 it removes a file there that it did not write and refuses a directory that holds other files, so
 give it a directory of its own (under `target/`, which git ignores). It writes, for the pack, one
 page per block of `spec/` (9), the layer map, the KPI catalogue, the planned blocks, the index of
-each document class (2), one page per document (2), one focus page per part of each (8), the
-pack page and the rules page: 26 pages.
+each document class (2), one page per document (4), one focus page per part of each (13), the
+pack page and the rules page: 33 pages.
 
 ## The document class `ecosystem`
 
@@ -120,20 +120,22 @@ metaspec render --manifest ci/pack-manifest.yaml --pack . --out target/metaspec-
 
 `render` writes one page per document and prints one line per page;
 [`metaspec-pack-render.txt`](metaspec-pack-render.txt) is that output over the manifest as
-committed, recorded by hand like `pack-check.json`. The check ran on both documents: the b10x
-page is valid and lists the two rules not run, the example page is not valid and marks its TS003
-finding on the link `example:alpha->example:beta:build_depends_on`.
+committed, recorded by hand like `pack-check.json`. The check ran on every document, each against
+its own source: the b10x page is valid and lists the two rules not run; the `fail-TS003` page is
+not valid and marks its TS003 finding on the link `example:alpha->example:beta:build_depends_on`,
+the `fail-TS004` page is not valid and marks its TS004 finding on the link
+`upward:kernel->upward:engine:build_depends_on`, and the `pass-layers` page is valid and lists the
+two rules not run.
 
 | key of `verbs.check` | value | why |
 |---|---|---|
-| `args` | `[check, --format, json, --projection]` | MetaSpec appends the document's path; `--projection` checks the projection's source, found beside it (R23 (7)) |
+| `args` | `[check, --format, json, --projection]` | MetaSpec appends the document's path; `--projection` checks the projection's source, which `check` finds by the projection's path (R26), so no class needs an entry of its own in `classes` |
 | `exit` | `[0, 1, 3]` | PASS, FAIL and UNKNOWN come with an answer; exit 2 does not, and MetaSpec 0.2.0 reads `error` first and reports the check as refused, with the text at `error` |
 | `error` | `/error` | the answer of exit 2, `{"error": …}` |
 | `valid`, `counts`, `kpis` | `/valid`, `/counts`, `/kpis` | as the answer names them |
 | `findings` | `/violations` with `gate` from the entry, `/warnings` with `gate: false` | `rule`, `message` and `subject` from the finding; a `subject` that holds `->` is a link (`link_when_contains`), any other a part |
 | `not_run` | `at: /not_run`, `message` (below) | TS006 and TS017 without observations, each a finding about the document that does not gate |
 | `ignore` | `[format, ecosystem, verdict, revision]` | the members MetaSpec has no use for; any other unread member would be an `unread_member` finding |
-| `classes` | `example`: `[check, --format, json, --spec, fixtures/pack/src/fail-TS003.yaml, --projection]` | below |
 
 MetaSpec 0.2.0 has no UNKNOWN outcome (the MetaSpec owner's answer 3): an UNKNOWN answer is
 valid, with its gaps as warnings (`gate: false`) and the rules that did not run in `not_run`. The
@@ -150,22 +152,29 @@ evidence) is the answer's `verdict` member, shown this way until MetaSpec has an
 
 The second class, `example`, reads `fixtures/pack/*.topospec-graph.yaml` as `ecosystem` reads the
 b10x projection, with one view, `build` (`build_depends_on`, `test_depends_on`, `contains`; layout
-`rows`). Each example is the projection of an authored topology under `fixtures/pack/src/`:
-`fail-TS003.topospec-graph.yaml` is written by
+`rows`). Each example `<name>.topospec-graph.yaml` is the projection of its own authored topology
+`fixtures/pack/src/<name>.yaml`, written by
 
 ```console
-topospec graph --spec fixtures/pack/src/fail-TS003.yaml --format parts-links
+topospec graph --spec fixtures/pack/src/<name>.yaml --format parts-links
 ```
 
-and projects two systems, `example:alpha` and `example:beta`, that build-depend on each other. Its
-cycle links are `example:alpha->example:beta:build_depends_on` and
-`example:beta->example:alpha:build_depends_on`; the TS003 finding names the smaller one (R23 (6)).
+| example | ecosystem | what it shows | check without observations |
+|---|---|---|---|
+| `fail-TS003` | `example` | two systems, `example:alpha` and `example:beta`, that build-depend on each other | FAIL: TS003 on `example:alpha->example:beta:build_depends_on`, the smaller of the two cycle links (R23 (6)) |
+| `fail-TS004` | `upward` | the primitives system `upward:kernel` builds on the execution system `upward:engine`, under an enforced layer matrix | FAIL: TS004 (rule `upward:layer-matrix`) on `upward:kernel->upward:engine:build_depends_on` |
+| `pass-layers` | `layered` | three systems whose build edges go down the same enforced matrix | UNKNOWN (exit 3): no violation, but not PASS for want of observations; no finding drawn, a valid page with TS006 and TS017 not run. The name says it has no violation, not that its verdict is PASS (R26 (3)) |
 
-`topospec check --projection` finds a source only in the projection's directory or the one above
-it, and `fixtures/pack/src/` is neither, so the adapter's entry for the class `example` names the
-source with `--spec`. Such an entry is per class, so the class holds one example; a Rust test
-fails when it holds another before the check can find each example's own source (R24 (2)).
-
-A second example document in the class is checked against the same source, so its projection does
-not match that source. `topospec check` refuses it with the stale-projection text (a digest that
-differs), when the real cause is a wrong source for that document.
+`topospec check --projection` finds each example's own source by the projection's path: for
+`<dir>/<name>.topospec-graph.yaml` the first that exists of `<dir>/src/<name>.yaml`,
+`<dir>/ecosystem.yaml` and `<dir>/../ecosystem.yaml` ([`conformance.md`](conformance.md), R26). So
+the class runs the adapter's `args` like `ecosystem`, the manifest has no `classes` entry, and the
+class holds any number of examples. A new example is a source under `fixtures/pack/src/` and its
+projection beside it, in an ecosystem of its own: a projection checked against a source of another
+ecosystem is refused as the wrong source, and one checked against a changed source of its own
+ecosystem as stale; both name the file, relative to the working directory, and say that the
+lookup found it. The lookup takes `src/<name>.yaml` whenever it exists, so one that does not load
+is refused with a line naming it before its diagnostics, even with a valid `ecosystem.yaml` beside
+it ([`conformance.md`](conformance.md) has the texts). Rust tests check each example against its own source,
+through the library and through the command as MetaSpec runs it, and hold that no two examples
+share a source or an ecosystem.

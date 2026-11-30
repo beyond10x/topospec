@@ -12,28 +12,63 @@ topospec check --projection <file> [--observations <file>...] [--strict] [--form
 
 - `--spec`: the declaration file, read as `topospec validate` reads it ([`format.md`](format.md)).
 - `--projection`: a `topospec-graph/1` projection ([`projection.md`](projection.md)). Its source is
-  `--spec`, or else the `ecosystem.yaml` in the projection's directory, or else the one in the
-  directory above it. A projection whose `source.digest` is not the digest of its source is stale
-  and refused (exit 2). A current one is checked as its source is. This is the form a MetaSpec
-  pack's `tool` section runs, which passes the document's path last.
+  `--spec`, or else the first that exists of: `<dir>/src/<name>.yaml` for a projection
+  `<dir>/<name>.topospec-graph.yaml`, the `ecosystem.yaml` in the projection's directory, the one in
+  the directory above it (design § 22 R26). The first that exists is taken even when it does not
+  load. With none of them the run is refused naming all of them (exit 2). A projection whose
+  `source.digest` is not the digest of its source is refused (exit 2): as the wrong source when the
+  source is of another ecosystem than the projection's `ecosystem` member, and else as stale. A
+  current one is checked as its source is.
+
+  Every refusal about the source names the file: relative to the working directory (`..` for each
+  directory above it; a `..` in the path stays as written), followed by `found by the lookup` or
+  `given by --spec`. The texts, with `<file>` that path and `<taken>` one of the two phrases:
+
+  | case | text |
+  |---|---|
+  | no candidate exists | `the projection has no source: none of <candidates> exists, and no --spec` |
+  | another ecosystem | `the wrong source: the projection is of the ecosystem "<projection's>", and <file>, <taken>, is of the ecosystem "<source's>"` |
+  | stale | `the projection is stale: its source.digest <digest> is not the digest of its source, <digest>; its source is <file>, <taken>` |
+  | the source the lookup took does not load or resolve | the line `the lookup took <file> as the projection's source, and it does not load or resolve:`, then the diagnostics, as `--spec` gives them for that file |
+  | the source the lookup took has a system outside its lifecycle | the line `the lookup took <file> as the projection's source, and its systems are not in its lifecycle:`, then the findings, as `--spec` gives them for that file |
+  This is the form a MetaSpec pack's `tool` section runs, which passes the document's path last.
 - `--observations`: one or more files, each `topospec-observations/0.1`
   ([`observations.md`](observations.md)) or `topospec-cargo-evidence/0.1`
   ([`cargo-evidence.md`](cargo-evidence.md)), whose coverage section is read too. Two files that
   hold one observation ID are refused.
 - `--strict`: every `error` finding of a policy is a violation, as in `topospec validate --strict`,
-  and a `proposed` relationship authorizes no dependency (design § 8).
+  a `proposed` relationship authorizes no dependency (design § 8), and the exceptions are checked
+  as `topospec validate --strict` checks them (TS015, below). Without `--strict` no exception is
+  checked.
 - `--format`: `text` (the default) or `json`.
 
 Exit codes: 0 PASS, 1 FAIL, 3 UNKNOWN; 2 bad arguments, a file that does not load or resolve,
-an observation file a reader refuses, or a stale projection; 4 the output cannot be written. A
-FAIL outranks UNKNOWN: a run with a violation exits 1 whatever its coverage.
+a file with a system in a state its lifecycle does not hold or with an assessment its ecosystem
+does not declare, an observation file a reader refuses, or a projection without a source, of the
+wrong source or stale; 4 the output cannot be written. A FAIL outranks UNKNOWN: a run with a
+violation exits 1 whatever its coverage.
+
+A system's state and assessments are checked as `topospec validate` checks them
+([`format.md`](format.md) "Declared lifecycle"), after the file loads and resolves and before
+anything else. Each `TS-LIFECYCLE-STATE`, `TS-ASSESSMENT-NAME` or `TS-ASSESSMENT-READING` finding
+refuses the run with exit 2, and the refusal is the lines `topospec validate` prints, each naming
+the file and the field (design § 22 R30 (4)): before the declared lifecycle such a state was a
+loader finding, and a verdict over a topology `validate` refuses would pass the `check` step. A
+change's transitions are not read here: `TS-LIFECYCLE-TRANSITION` is `topospec change
+validate`'s.
 
 ## What a run checks
 
 1. What `topospec validate` checks, through the same function (`policy::check`): the built-in
    TS003 of the build projection ([`graph.md`](graph.md)) and the policies of the topology
    ([`policy.md`](policy.md)).
-2. With observations, the comparison (TS006) and the evidence (TS017) below. Without observations
+2. With `--strict`, the exceptions, through the same function as `topospec validate --strict`
+   (`approval::exceptions`, [`policy.md`](policy.md) "TS015"), at the time of the run: an
+   exception that has expired (`expired-exception`) and each approval its rule requires that it
+   lacks (`unapproved-exception`), each a violation of the rule `TS015` (design § 9.4: "Expired
+   exceptions fail strict validation"; § 22 R31 (11)). The rule runs when the topology declares an
+   exception, and only then has a count.
+3. With observations, the comparison (TS006) and the evidence (TS017) below. Without observations
    neither runs: both are listed in `not_run`, and the verdict is UNKNOWN unless there is a
    violation.
 
@@ -75,14 +110,16 @@ Missing observations never prove a relationship absent: only evidence that is wh
 ## Verdict
 
 - FAIL: a violation. Violations are the built-in TS003 cycles, the `error` findings of `mode:
-  enforce` policies (of every policy with `--strict`), `unexpected-edge` and
-  `missing-required-edge`.
+  enforce` policies (of every policy with `--strict`), the TS015 findings with `--strict`,
+  `unexpected-edge` and `missing-required-edge`.
 - UNKNOWN: no violation, and a TS017 finding or a rule in `not_run`. Every declared system has
   to be observed with whole evidence for a run to pass: zero violations under incomplete coverage
   is no success (§ 10.5, § 18.2).
 - PASS: neither. A `mode: report` finding without `--strict` is a warning and does not change the
   verdict.
-- PASS_WITH_EXCEPTIONS is not given: this version reads no exceptions (§ 9.4).
+- PASS_WITH_EXCEPTIONS is not given: exceptions are read, and with `--strict` checked (TS015), but
+  no exception is applied to a finding yet (§ 9.4, § 10.4 step 6), so none turns a violation into
+  a pass.
 
 An undeclared dependency behind an `unexamined`, `unresolved` or `ambiguous` entry is not seen;
 `incomplete-coverage` keeps such a run UNKNOWN (R23 (10)). The KPIs that would count those
@@ -105,7 +142,7 @@ The JSON form, two-space indented, keys in this order, a final newline:
 | `verdict` | `PASS`, `FAIL`, `UNKNOWN` (`PASS_WITH_EXCEPTIONS` is reserved) |
 | `valid` | false only when there is a violation |
 | `revision` | the digest of the topology, as `topospec validate --digest` prints it |
-| `counts` | per rule that ran, its number of findings: `TS003` (built-in), each policy ID, and `TS006` and `TS017` with observations |
+| `counts` | per rule that ran, its number of findings: `TS003` (built-in), each policy ID, `TS015` with `--strict` over a topology that declares an exception, and `TS006` and `TS017` with observations |
 | `violations` | the findings that fail the run, `gate: true` |
 | `warnings` | every other finding, `gate: false` |
 | `not_run` | the rules that did not run: `TS006` and `TS017` without observations |
@@ -115,21 +152,22 @@ A finding has, in this order:
 
 | key | value |
 |---|---|
-| `rule` | the policy ID, or the code of a built-in check (`TS003`, `TS006`, `TS017`) |
+| `rule` | the policy ID, or the code of a built-in check (`TS003`, `TS015`, `TS006`, `TS017`) |
 | `code` | the § 9.2 code |
-| `type` | `build-cycle` (TS003), `layer-violation` (TS004), `reach-violation` (TS005), or one of the comparison's types above |
+| `type` | `build-cycle` (TS003), `layer-violation` (TS004), `reach-violation` (TS005), `expired-exception` or `unapproved-exception` (TS015), or one of the comparison's types above |
 | `gate` | true for a violation |
-| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's selected system; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system) |
+| `subject` | a part ID or a derived link ID of the projection `topospec-graph/1` (R16 (4)): a cycle's smallest link ID in byte order among the links within it; a refused edge's smallest link ID; a TS005 finding's nearest selected system, where its witness path starts; `unexpected-edge`, `incomplete-coverage` and `missing-observation` of a system, that system; `missing-required-edge` and `missing-observation` of a dependency, the smallest link ID of its relationships; `stale-evidence`, `freshness-unknown` and `unresolved-target`, the subject of the evidence (`<kind> <id>` when it is no declared system); a TS015 finding, the system of the exception's scope, or the link ID of the relationship of its scope |
 | `message` | one line of explanation |
-| `entities` | the systems or nodes the finding names |
-| `expected` | what the topology says |
-| `observed` | what was found |
-| `evidence` | the relationship or observation IDs it rests on, in byte order |
+| `entities` | the systems or nodes the finding names; for TS015 the systems the exception affects |
+| `expected` | what the topology says; for TS015 `an expiry after the time of the run`, or `an approval by <owner> at the exception's digest <digest>` |
+| `observed` | what was found; for TS015 `expired at <expiry>` or `no such approval` |
+| `evidence` | the relationship or observation IDs it rests on, in byte order; for TS015 the exception's ID |
 | `fingerprint` | `sha256:` and the hex digest of the JSON array `[rule, type, subject, entities, expected, observed]` |
 
 The fingerprint holds no time, no evidence ID and no message, so it is the same for a run over the
 same facts in another order or observed at another time. Findings come in this order: the built-in
-TS003 cycles and the policy findings in the order `topospec validate` prints them, then the
+TS003 cycles and the policy findings in the order `topospec validate` prints them, then with
+`--strict` the TS015 findings in the order `topospec validate` prints them, then the
 comparison's, by code, rule and message; none is sorted as text.
 
 An exit 2 prints `{"error": "<text>"}` on stdout in the JSON form, and `topospec check: <text>`
@@ -143,8 +181,12 @@ run <rule>` per rule that did not run.
 `expected.json`, the answer of `topospec check --strict --format json` over them, and `reordered/`,
 the same two inputs with lists and keys in another order, which give the same bytes.
 `error-stale-projection/` holds `ecosystem.yaml`, a `projection.yaml` made before the system's
-purpose changed, and `expected.json`, the error of `topospec check --format json --projection`.
-The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`.
+purpose changed, `expected.json`, the error of `topospec check --format json --projection
+projection.yaml` run in that directory, and `expected-spec.json`, the error when `--spec
+ecosystem.yaml` names the source.
+The tests are `crates/topospec-cli/tests/conform.rs` and `crates/topospec-core/tests/conform.rs`;
+where `--projection` finds a source, and the wrong-source refusal, are tested in
+`crates/topospec-cli/tests/projection_source.rs` over the examples of `fixtures/pack/`.
 
 ## In CI
 

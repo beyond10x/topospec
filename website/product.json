@@ -1,0 +1,42 @@
+{
+  "format": "b10x-product-landing/1",
+  "product": {
+    "name": "TopoSpec",
+    "mark": "T",
+    "promise": ["Declare how systems fit together.", "Check it against what exists."],
+    "lede": "TopoSpec is a specification of system compositions in general, built on ESS (Executable System Specifications). It describes systems and their parts, typed relationships between them, layers, lifecycle, policies, evidence and conformance. It checks a composition against policies, compares it with what can be observed, and reports a verdict with the evidence and the coverage behind it. Software architecture is one domain pack. Others are planned, for example organizations, read from orgspec documents.",
+    "description": "Declare a composition of systems, check it against policies, and compare it with what can be observed.",
+    "actions": [
+      {"label": "Get started", "href": "/docs/getting-started", "kind": "primary"},
+      {"label": "Declaration format", "href": "/docs/format"},
+      {"label": "Conformance", "href": "/docs/conformance"},
+      {"label": "Design", "href": "/docs/design/topospec-v0.1"}
+    ],
+    "meta": "YAML declarations · runs locally · Apache-2.0"
+  },
+  "sections": [
+    {
+      "kind": "flow",
+      "eyebrow": "How it works",
+      "title": "From a declaration to a verdict.",
+      "lede": "The software-architecture domain is the first: repositories, packages, contracts, and build and test edges.",
+      "steps": [
+        {"label": "declare", "title": "Declare the systems", "description": "Write an ecosystem file and one file per system: purpose, layer, bindings to repositories and typed relationships."},
+        {"label": "validate", "title": "Validate the graph", "description": "Run topospec validate. Build cycles and the findings of the topology's policies fail the run."},
+        {"label": "observe", "title": "Observe what exists", "description": "Run topospec discover to record what GitHub and the Cargo manifests show, with the coverage of that evidence."},
+        {"label": "check", "title": "Read the verdict", "description": "Run topospec check. PASS, FAIL or UNKNOWN, with fingerprinted findings and the evidence behind each."}
+      ]
+    },
+    {
+      "kind": "features",
+      "eyebrow": "Reference",
+      "title": "Read the specification.",
+      "items": [
+        {"title": "Declaration format", "description": "The topospec/0.1 files that validate reads, their canonical form and the diagnostic codes.", "href": "/docs/format"},
+        {"title": "Policies", "description": "The predicates TS003 to TS005 over the build graph, and what --strict changes.", "href": "/docs/policy"},
+        {"title": "Conformance", "description": "How check compares a topology with observations, and the answer topospec-check/1.", "href": "/docs/conformance"},
+        {"title": "Design", "description": "The model behind the format: entities, identities, relationships, layers and the decision record.", "href": "/docs/design/topospec-v0.1"}
+      ]
+    }
+  ]
+}

@@ -1,23 +1,31 @@
 //! `topospec check --spec <file> [--projection <file>] [--observations <file>...] [--strict]
 //! [--format json|text]`: loads, normalizes and resolves a declaration file as `topospec validate`
-//! does, checks it as `topospec validate` does (`policy::check`) and compares it with the
-//! observations (`topospec_core::conform`, `docs/conformance.md`). It prints the answer
+//! does, checks it as `topospec validate` does (`policy::check`; with `--strict` also its
+//! exceptions at the time of the run, `approval::exceptions`, each TS015 finding a violation) and
+//! compares it with the observations (`topospec_core::conform`, `docs/conformance.md`). It prints the answer
 //! `topospec-check/1` (JSON) or its text form on stdout and exits by the verdict: 0 PASS, 1 FAIL,
 //! 3 UNKNOWN (design § 10.5, § 12.2). `--projection` reads a `topospec-graph/1` projection and checks
-//! its source: `--spec`, or else the `ecosystem.yaml` in the projection's directory or the one
-//! above it; a projection whose `source.digest` is not its source's digest is refused. Exit 2 on
+//! its source: `--spec`, or else the first that exists of `src/<name>.yaml` beside a projection
+//! named `<name>.topospec-graph.yaml`, the `ecosystem.yaml` in the projection's directory and the
+//! one above it (design § 22 R26). A projection whose `source.digest` is not its source's digest
+//! is refused: as the wrong source when the source is of another ecosystem than the projection's
+//! `ecosystem`, else as stale. Each refusal about the source names its file relative to the working
+//! directory and whether the lookup found it or `--spec` gave it; the diagnostics of a source the
+//! lookup took and that does not load follow a line naming it. Exit 2 on
 //! bad arguments or input, with `{"error": "<text>"}` on stdout in the JSON form and a message on
 //! stderr in the text form; exit 4 when the output cannot be written.
 
 use std::io::{self, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::ExitCode;
 
 use topospec_adapters::cargo::{self, SystemStatus};
 use topospec_core::conform::{self, Coverage, Evidence};
 use topospec_core::graph::LocalPredicates;
+use topospec_core::lifecycle;
 use topospec_core::load::{MAX_INPUT_BYTES, load_and_resolve_file};
 use topospec_core::observe::{self, ObservationSet};
+use topospec_core::project::GraphDocument;
 
 const USAGE: &str = "usage: topospec check --spec <file> [--projection <file>] [--observations <file>...] [--strict] [--format json|text]\n       topospec check --projection <file> [--observations <file>...] [--strict] [--format json|text]";
 
@@ -218,18 +226,104 @@ fn evidence(paths: &[String]) -> Result<Evidence, String> {
     Ok(evidence)
 }
 
-/// The source of the projection at `projection`: the `ecosystem.yaml` in its directory, or else
-/// in the directory above it.
-fn source_of(projection: &str) -> Option<PathBuf> {
-    let dir = Path::new(projection).parent()?;
-    let dir = if dir.as_os_str().is_empty() {
-        Path::new(".")
-    } else {
-        dir
+/// The suffix of a projection's file name that names its source under `src/`.
+const PROJECTION_SUFFIX: &str = ".topospec-graph.yaml";
+
+/// The candidate sources of the projection at `projection`, in order: for
+/// `<dir>/<name>.topospec-graph.yaml` first `<dir>/src/<name>.yaml`, then for every projection
+/// `<dir>/ecosystem.yaml` and `<dir>/../ecosystem.yaml` (design § 22 R26).
+fn candidates(projection: &str) -> Vec<PathBuf> {
+    let path = Path::new(projection);
+    let dir = match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
     };
-    [dir.join("ecosystem.yaml"), dir.join("../ecosystem.yaml")]
-        .into_iter()
-        .find(|path| path.is_file())
+    let mut found = Vec::new();
+    if let Some(name) = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .and_then(|name| name.strip_suffix(PROJECTION_SUFFIX))
+        .filter(|name| !name.is_empty())
+    {
+        found.push(dir.join("src").join(format!("{name}.yaml")));
+    }
+    found.push(dir.join("ecosystem.yaml"));
+    found.push(dir.join("../ecosystem.yaml"));
+    found
+}
+
+/// How the source of a run was taken; a refusal about the source says which.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Taken {
+    /// Found by the lookup of [`source_of`].
+    Lookup,
+    /// Named by `--spec`.
+    Spec,
+}
+
+impl Taken {
+    fn phrase(self) -> &'static str {
+        match self {
+            Taken::Lookup => "found by the lookup",
+            Taken::Spec => "given by --spec",
+        }
+    }
+}
+
+/// `path` as a refusal names it: relative to the working directory, `..` for each directory above
+/// it, without `.` components. A `..` in `path` stays as written, since a symbolic link may stand
+/// before it. Without a working directory, `path` as given.
+fn shown(path: &Path) -> String {
+    let Ok(cwd) = std::env::current_dir() else {
+        return path.display().to_string();
+    };
+    let absolute = cwd.join(path);
+    let parts: Vec<Component> = absolute
+        .components()
+        .filter(|part| *part != Component::CurDir)
+        .collect();
+    let base: Vec<Component> = cwd.components().collect();
+    let common = parts
+        .iter()
+        .zip(&base)
+        .take_while(|(part, base)| part == base)
+        .count();
+    let mut relative = PathBuf::new();
+    for _ in common..base.len() {
+        relative.push("..");
+    }
+    for part in &parts[common..] {
+        relative.push(part.as_os_str());
+    }
+    if relative.as_os_str().is_empty() {
+        ".".to_string()
+    } else {
+        relative.display().to_string()
+    }
+}
+
+/// The source of the projection at `projection`: the first of its candidates that exists, or the
+/// refusal naming them all.
+fn source_of(projection: &str) -> Result<PathBuf, String> {
+    let candidates = candidates(projection);
+    if let Some(found) = candidates.iter().find(|path| path.is_file()) {
+        return Ok(found.clone());
+    }
+    let names: Vec<String> = candidates.iter().map(|path| shown(path)).collect();
+    let listed = match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, _)) => last.clone(),
+        None => String::new(),
+    };
+    Err(format!(
+        "the projection has no source: none of {listed} exists, and no --spec"
+    ))
+}
+
+/// The ecosystem a projection is of, its `ecosystem` member; `None` when it has none.
+fn projected_ecosystem(text: &str) -> Option<String> {
+    let value: serde_yaml_ng::Value = serde_yaml_ng::from_str(text).ok()?;
+    value.get("ecosystem")?.as_str().map(ToString::to_string)
 }
 
 pub fn run(args: &[String]) -> ExitCode {
@@ -238,37 +332,65 @@ pub fn run(args: &[String]) -> ExitCode {
         Err((format, message)) => return refuse(format, &message),
     };
     let format = args.format;
-    let spec = match (&args.spec, &args.projection) {
-        (Some(spec), _) => PathBuf::from(spec),
+    let (spec, taken) = match (&args.spec, &args.projection) {
+        (Some(spec), _) => (PathBuf::from(spec), Taken::Spec),
         (None, Some(projection)) => match source_of(projection) {
-            Some(path) => path,
-            None => {
-                return refuse(
-                    format,
-                    "the projection has no source: no ecosystem.yaml in its directory or the one above it, and no --spec",
-                );
-            }
+            Ok(path) => (path, Taken::Lookup),
+            Err(message) => return refuse(format, &message),
         },
         (None, None) => unreachable!("parse requires one"),
     };
     let resolved = match load_and_resolve_file(&spec) {
         Ok(resolved) => resolved,
         Err(diagnostics) => {
-            let text: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
+            let mut text = Vec::new();
+            if taken == Taken::Lookup {
+                text.push(format!(
+                    "the lookup took {} as the projection's source, and it does not load or resolve:",
+                    shown(&spec)
+                ));
+            }
+            text.extend(diagnostics.iter().map(ToString::to_string));
             return refuse(format, &text.join("\n"));
         }
     };
+    let findings = lifecycle::check(&resolved);
+    if !findings.is_empty() {
+        let mut text = Vec::new();
+        if taken == Taken::Lookup {
+            text.push(format!(
+                "the lookup took {} as the projection's source, and its systems are not in its lifecycle:",
+                shown(&spec)
+            ));
+        }
+        text.extend(findings.iter().map(ToString::to_string));
+        return refuse(format, &text.join("\n"));
+    }
+    let file = format!("{}, {}", shown(&spec), taken.phrase());
     if let Some(projection) = &args.projection {
-        let digest = match read(projection).and_then(|text| conform::projection_digest(&text)) {
+        let text = match read(projection) {
+            Ok(text) => text,
+            Err(message) => return refuse(format, &message),
+        };
+        let digest = match conform::projection_digest(&text) {
             Ok(digest) => digest,
             Err(message) => return refuse(format, &message),
         };
         let current = resolved.topology.digest();
         if digest != current {
+            let source = GraphDocument::project(&resolved).ecosystem;
+            if let Some(projected) = projected_ecosystem(&text).filter(|p| *p != source) {
+                return refuse(
+                    format,
+                    &format!(
+                        "the wrong source: the projection is of the ecosystem {projected:?}, and {file}, is of the ecosystem {source:?}"
+                    ),
+                );
+            }
             return refuse(
                 format,
                 &format!(
-                    "the projection is stale: its source.digest {digest} is not the digest of its source, {current}"
+                    "the projection is stale: its source.digest {digest} is not the digest of its source, {current}; its source is {file}"
                 ),
             );
         }
@@ -281,7 +403,13 @@ pub fn run(args: &[String]) -> ExitCode {
             Err(message) => return refuse(format, &message),
         }
     };
-    let report = conform::check(&resolved, evidence.as_ref(), args.strict, &LocalPredicates);
+    let report = conform::check(
+        &resolved,
+        evidence.as_ref(),
+        args.strict,
+        &LocalPredicates,
+        super::validate::now(),
+    );
     let text = match format {
         Format::Json => report.to_json(),
         Format::Text => report.to_text(),

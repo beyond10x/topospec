@@ -183,7 +183,7 @@ fn a_foundation_reaching_a_consumer_through_an_unlayered_system_is_ts005_with_it
     assert_eq!(
         findings(&resolved),
         [
-            "TS005 $.policies[demo:foundation-independence]: demo:kernel (primitives) reaches demo:studio (composition) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives"
+            "TS005 $.policies[demo:foundation-independence]: demo:tool -> demo:studio (composition) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:kernel (primitives), reaches demo:studio through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives"
         ]
     );
 }
@@ -199,7 +199,7 @@ fn realizes_then_runtime_calls_is_a_path_only_where_the_policy_selects_both_type
     assert_eq!(
         findings(&resolved(&text)),
         [
-            "TS005 $.policies[demo:foundation-independence]: demo:kernel (primitives) reaches demo:portal (experience) in the projection of realizes, runtime_calls through demo:kernel -> demo:protocol -> demo:portal; primitives may reach semantics, primitives"
+            "TS005 $.policies[demo:foundation-independence]: demo:protocol -> demo:portal (experience) in the projection of realizes, runtime_calls is reached from 1 selected system; the nearest, demo:kernel (primitives), reaches demo:portal through demo:kernel -> demo:protocol -> demo:portal; primitives may reach semantics, primitives"
         ]
     );
 }
@@ -276,26 +276,175 @@ fn a_matrix_row_judges_only_systems_of_its_layer_and_an_unlayered_end_is_not_jud
     );
 }
 
+/// Design § 22 R15 (8): one TS005 finding per edge that leaves the allowed layers, from a selected
+/// system or from a system of an allowed layer or of none that a selected system reaches, to a
+/// system of a refused layer. It names the edge, the number of selected systems whose reach
+/// takes it and one shortest witness path from the nearest of them. An edge from a system of a
+/// refused layer is no finding: every system behind it is reached through an edge that is one.
 #[test]
-fn reachable_layers_starts_only_at_selected_systems_and_names_each_reached_system() {
+fn reachable_layers_names_each_edge_out_of_the_allowed_layers_once() {
     let text = document(
         &[
             ("build_depends_on", "nouns", "kernel"),
             ("build_depends_on", "kernel", "tool"),
             ("build_depends_on", "tool", "engine"),
             ("build_depends_on", "engine", "portal"),
+            ("build_depends_on", "nouns", "portal"),
         ],
         FOUNDATION,
     );
     assert_eq!(
         findings(&resolved(&text)),
         [
-            "TS005 $.policies[demo:foundation]: demo:kernel (primitives) reaches demo:engine (execution) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:engine; primitives may reach semantics, primitives",
-            "TS005 $.policies[demo:foundation]: demo:kernel (primitives) reaches demo:portal (experience) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:engine -> demo:portal; primitives may reach semantics, primitives",
-            "TS005 $.policies[demo:foundation]: demo:nouns (semantics) reaches demo:engine (execution) in the projection of build_depends_on through demo:nouns -> demo:kernel -> demo:tool -> demo:engine; semantics may reach semantics, primitives",
-            "TS005 $.policies[demo:foundation]: demo:nouns (semantics) reaches demo:portal (experience) in the projection of build_depends_on through demo:nouns -> demo:kernel -> demo:tool -> demo:engine -> demo:portal; semantics may reach semantics, primitives",
+            "TS005 $.policies[demo:foundation]: demo:nouns -> demo:portal (experience) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:nouns (semantics), reaches demo:portal through demo:nouns -> demo:portal; semantics may reach semantics, primitives",
+            "TS005 $.policies[demo:foundation]: demo:tool -> demo:engine (execution) in the projection of build_depends_on is reached from 2 selected systems; the nearest, demo:kernel (primitives), reaches demo:engine through demo:kernel -> demo:tool -> demo:engine; primitives may reach semantics, primitives",
         ]
     );
+    let found = evaluate(&resolved(&text), &LocalPredicates);
+    assert_eq!(found[1].nodes, ["demo:kernel", "demo:tool", "demo:engine"]);
+    assert_eq!(found[1].omitted, 0);
+}
+
+/// Reach starts only at a selected system: an edge out of the allowed layers from a system no
+/// selected system reaches is no finding, and becomes one once a selected system reaches it.
+#[test]
+fn reachable_layers_starts_only_at_selected_systems() {
+    let semantics = FOUNDATION.replace(
+        "source_layers: [semantics, primitives]",
+        "source_layers: [semantics]",
+    );
+    let unreached = [
+        ("build_depends_on", "kernel", "engine"),
+        ("build_depends_on", "tool", "portal"),
+    ];
+    assert!(findings(&resolved(&document(&unreached, &semantics))).is_empty());
+    let mut reached = unreached.to_vec();
+    reached.push(("build_depends_on", "nouns", "kernel"));
+    assert_eq!(
+        findings(&resolved(&document(&reached, &semantics))),
+        [
+            "TS005 $.policies[demo:foundation]: demo:kernel -> demo:engine (execution) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:nouns (semantics), reaches demo:engine through demo:nouns -> demo:kernel -> demo:engine; semantics may reach semantics, primitives",
+        ]
+    );
+}
+
+/// `n` semantics systems `demo:a<i>` (the selected ones of a TS005 policy that allows semantics
+/// and primitives), a chain of `n` primitives systems `demo:p<i>` that the first semantics system
+/// starts, each with an edge to its own experience system `demo:x<i>`, and an edge from the last
+/// primitives system back to the first semantics system; with a TS003, a TS004 and a TS005
+/// policy. Each primitives system is reached at a distance that grows with `i`, so a witness path
+/// per finding written in full grows with the square of `n`. `reverse` declares every list in the
+/// opposite order.
+fn ladder(n: usize, reverse: bool) -> String {
+    let mut systems = Vec::new();
+    let mut edges = Vec::new();
+    for i in 0..n {
+        let system = |prefix: &str, layer: &str| {
+            format!(
+                "  - {{id: demo:{prefix}{i:04}, kind: library, domain: d, layer: {layer}, lifecycle: experimental, owner: demo:o, purpose: P}}\n"
+            )
+        };
+        systems.push(system("a", "semantics"));
+        systems.push(system("p", "primitives"));
+        systems.push(system("x", "experience"));
+        let edge = |name: &str, source: String, target: String| {
+            format!(
+                "  - {{id: demo:{name}{i:04}, type: build_depends_on, source: {{kind: system, id: demo:{source}}}, target: {{kind: system, id: demo:{target}}}}}\n"
+            )
+        };
+        let previous = if i == 0 {
+            "a0000".to_string()
+        } else {
+            format!("p{:04}", i - 1)
+        };
+        edges.push(edge("chain", previous, format!("p{i:04}")));
+        edges.push(edge("leaf", format!("p{i:04}"), format!("x{i:04}")));
+    }
+    edges.push(format!(
+        "  - {{id: demo:back, type: build_depends_on, source: {{kind: system, id: demo:p{:04}}}, target: {{kind: system, id: demo:a0000}}}}\n",
+        n - 1
+    ));
+    if reverse {
+        systems.reverse();
+        edges.reverse();
+    }
+    let semantics = FOUNDATION.replace(
+        "source_layers: [semantics, primitives]",
+        "source_layers: [semantics]",
+    );
+    format!(
+        "schema: topospec/0.1\necosystem: {{id: demo}}\nsystems:\n{}relationships:\n{}policies:\n{MATRIX}{semantics}  - id: demo:acyclic\n    select: {{edge_types: [build_depends_on]}}\n    assert: {{graph: acyclic}}\n    severity: error\n    mode: report\n    explanation: No cycle.\n",
+        systems.concat(),
+        edges.concat()
+    )
+}
+
+/// Design § 22 R15 (8), the coordinator's decision on the adversary findings of story
+/// `load-speed`: the findings and the output of every policy grow at most linearly in the number
+/// of relationships. A TS005 witness path of more than eight nodes names its first four and last
+/// four and the number left out. Over [`ladder`], twice the relationships give at most about
+/// twice the bytes of lines, for TS003, TS004 and TS005 together.
+#[test]
+fn the_findings_of_every_policy_grow_at_most_linearly_with_the_relationships() {
+    let bytes = |n: usize| -> (usize, usize) {
+        let found = evaluate(&resolved(&ladder(n, false)), &LocalPredicates);
+        let codes: BTreeSet<&str> = found.iter().map(|f| f.code).collect();
+        assert_eq!(codes, BTreeSet::from(["TS003", "TS004", "TS005"]));
+        (
+            found.len(),
+            found.iter().map(|f| f.to_string().len() + 1).sum(),
+        )
+    };
+    let (small_findings, small) = bytes(100);
+    let (large_findings, large) = bytes(200);
+    assert_eq!(
+        small_findings,
+        1 + 101 + 100,
+        "one cycle, one TS004 per upward edge, one TS005 per leaf edge"
+    );
+    assert_eq!(large_findings, 1 + 201 + 200);
+    assert!(
+        large * 100 <= small * 2 * 105,
+        "200 rungs give {large} bytes, 100 give {small}: more than twice"
+    );
+
+    let found = evaluate(&resolved(&ladder(12, false)), &LocalPredicates);
+    let last = found
+        .iter()
+        .rfind(|f| f.code == "TS005")
+        .expect("a TS005 finding");
+    assert_eq!(
+        last.to_string(),
+        "TS005 $.policies[demo:foundation]: demo:p0011 -> demo:x0011 (experience) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:a0000 (semantics), reaches demo:x0011 through demo:a0000 -> demo:p0000 -> demo:p0001 -> demo:p0002 -> (6 more) -> demo:p0009 -> demo:p0010 -> demo:p0011 -> demo:x0011; semantics may reach semantics, primitives"
+    );
+    assert_eq!(
+        last.nodes,
+        [
+            "demo:a0000",
+            "demo:p0000",
+            "demo:p0001",
+            "demo:p0002",
+            "demo:p0009",
+            "demo:p0010",
+            "demo:p0011",
+            "demo:x0011"
+        ]
+    );
+    assert_eq!(last.omitted, 6);
+    let short = found
+        .iter()
+        .find(|f| f.code == "TS005" && f.message.starts_with("demo:p0005 "))
+        .expect("the finding of the sixth rung");
+    assert_eq!(short.omitted, 0, "a witness path of eight nodes is whole");
+    assert_eq!(short.nodes.len(), 8);
+}
+
+/// The findings, their order and their nodes do not depend on the order of the declarations.
+#[test]
+fn ts005_findings_do_not_depend_on_the_order_of_declarations() {
+    let given = evaluate(&resolved(&ladder(12, false)), &LocalPredicates);
+    let reversed = evaluate(&resolved(&ladder(12, true)), &LocalPredicates);
+    assert_eq!(given, reversed);
 }
 
 #[test]
@@ -725,6 +874,58 @@ fn reachable_gives_each_reached_node_once_with_a_shortest_witness_path_in_byte_o
     assert_eq!(trees[1].path(&graph, portal), None);
     assert_eq!(graph.position("demo:absent"), None);
     assert!(LocalPredicates.reachable(&graph, &[]).is_empty());
+}
+
+#[test]
+fn nearest_gives_each_reached_node_a_shortest_path_from_the_nearest_start() {
+    let graph = projection(&[
+        ("kernel", "tool"),
+        ("kernel", "engine"),
+        ("engine", "portal"),
+        ("tool", "portal"),
+        ("portal", "kernel"),
+        ("nouns", "tool"),
+    ]);
+    let at = |label: &str| graph.position(label).expect("a node");
+    let labels = |path: Option<Vec<usize>>| -> Option<Vec<&str>> {
+        path.map(|p| p.into_iter().map(|n| graph.label(n)).collect())
+    };
+    let forest = LocalPredicates.nearest(&graph, &[at("demo:kernel"), at("demo:nouns")]);
+    assert_eq!(
+        labels(forest.path(at("demo:kernel"))),
+        Some(vec!["demo:kernel"])
+    );
+    assert_eq!(
+        labels(forest.path(at("demo:nouns"))),
+        Some(vec!["demo:nouns"])
+    );
+    assert_eq!(
+        labels(forest.path(at("demo:portal"))),
+        Some(vec!["demo:kernel", "demo:engine", "demo:portal"])
+    );
+    assert_eq!(
+        labels(forest.path(at("demo:tool"))),
+        Some(vec!["demo:kernel", "demo:tool"]),
+        "at the same distance from two starts, the first start's frontier comes first"
+    );
+    let forest = LocalPredicates.nearest(&graph, &[at("demo:engine")]);
+    assert_eq!(labels(forest.path(at("demo:nouns"))), None);
+    assert_eq!(
+        labels(forest.path(at("demo:tool"))),
+        Some(vec![
+            "demo:engine",
+            "demo:portal",
+            "demo:kernel",
+            "demo:tool"
+        ])
+    );
+    assert!(
+        LocalPredicates
+            .nearest(&graph, &[])
+            .parent
+            .iter()
+            .all(Option::is_none)
+    );
 }
 
 /// 1,000 primitives systems and 20,000 distinct edges, each from a system to one declared after

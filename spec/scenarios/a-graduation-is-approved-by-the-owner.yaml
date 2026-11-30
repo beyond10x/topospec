@@ -1,0 +1,115 @@
+# An authored scenario (design § 22 R31): an ecosystem declares who approves its lifecycle
+# transitions, the owner of each affected system and one named owner, and both approve the
+# graduation of a change; the owner approves an exception too, and a second approval under a taken
+# ID records nothing. Whether the
+# approvals meet the rule is the Rust checker's (TS013), not an ESS guard.
+type: ess-scenario/7
+covers:
+  - topospec.shared.Id/invariant-wrapped/at/topospec.ecosystem.EcosystemById/approval_rules/e3aaf33a6ffc38174a55d7fc76439b9b5bf55c72ae71eef1fd15b03079cf46e8
+  - topospec.shared.Id/invariant-wrapped/at/topospec.policy.ApprovalById/subject/2724009bc97019f401893a263c66b522b745743d4d13631edbaab213f13865f2
+  - topospec.shared.Id/invariant-wrapped/at/topospec.policy.ApprovalById/subject/60e05c125de36383ed606b42cd1e0d28611702237ae667ed73d128784f60c8e4
+domain: topospec.policy
+scenario: a-graduation-is-approved-by-the-owner
+summary: >-
+  The owner and the named steward approve a graduation, the owner an exception; a taken ID is refused.
+
+arrange:
+  - instance: by-owner
+    entity: topospec.policy.Approval
+  - instance: by-steward
+    entity: topospec.policy.Approval
+  - instance: of-exception
+    entity: topospec.policy.Approval
+
+timeline:
+  - at: 2026-11-30T16:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments: []
+      approval_rules:
+        - subject: transition
+          approvers:
+            - {role: owner_of_each_affected_system}
+            - {role: owner, value: demo:stewards}
+    outcome: declared
+
+  - at: 2026-11-30T16:00:01Z
+    command: topospec.policy.RecordApproval
+    input:
+      approval_id: demo:graduate-delta/approval
+      approver: demo:maintainers
+      subject: {kind: transition, value: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:01Z
+    outcome: recorded
+    capture: {instance: by-owner, event: topospec.policy.ApprovalRecorded, field: approval_id}
+
+  - at: 2026-11-30T16:00:02Z
+    command: topospec.policy.RecordApproval
+    input:
+      approval_id: demo:graduate-delta/steward-approval
+      approver: demo:stewards
+      subject: {kind: transition, value: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:02Z
+    outcome: recorded
+    capture: {instance: by-steward, event: topospec.policy.ApprovalRecorded, field: approval_id}
+
+  - at: 2026-11-30T16:00:03Z
+    command: topospec.policy.RecordApproval
+    input:
+      approval_id: demo:delta-may-build-up/approval
+      approver: demo:maintainers
+      subject: {kind: exception, value: demo:delta-may-build-up}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:03Z
+    outcome: recorded
+    capture: {instance: of-exception, event: topospec.policy.ApprovalRecorded, field: approval_id}
+
+  - at: 2026-11-30T16:00:04Z
+    command: topospec.policy.RecordApproval
+    input:
+      approval_id: demo:graduate-delta/approval
+      approver: demo:stewards
+      subject: {kind: change, value: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:04Z
+    outcome: identity-taken
+    error: {name: topospec.policy.ApprovalIdTaken}
+
+assert:
+  - view: topospec.ecosystem.EcosystemById
+    contains:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments: []
+      approval_rules:
+        - subject: transition
+          approvers:
+            - {role: owner_of_each_affected_system}
+            - {role: owner, value: demo:stewards}
+  - view: topospec.policy.ApprovalById
+    contains:
+      approval_id: {$instance: by-owner}
+      approver: demo:maintainers
+      subject: {kind: transition, value: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:01Z
+  - view: topospec.policy.ApprovalById
+    contains:
+      approval_id: {$instance: by-steward}
+      approver: demo:stewards
+      subject: {kind: transition, value: demo:graduate-delta}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:02Z
+  - view: topospec.policy.ApprovalById
+    contains:
+      approval_id: {$instance: of-exception}
+      approver: demo:maintainers
+      subject: {kind: exception, value: demo:delta-may-build-up}
+      revision: sha256:2c55a4bf3d8aa76dffe1d29dba7bd8e5a66081f583783d84e7730266664ee798
+      approved_at: 2026-11-30T16:00:03Z

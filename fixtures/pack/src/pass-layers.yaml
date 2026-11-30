@@ -1,0 +1,56 @@
+# Every build edge goes down the layer matrix of design § 9.3: the primitives system layered:kernel
+# builds on the semantics system layered:nouns, and the execution system layered:engine on
+# layered:kernel. The example of the pack's document class `example` without a violation:
+# fixtures/pack/pass-layers.topospec-graph.yaml is its projection, and `topospec check` finds no
+# violation; without observations its verdict is UNKNOWN, a valid page (docs/metaspec-pack.md).
+schema: topospec/0.1
+ecosystem:
+  id: layered
+  purpose: Show build edges that keep to the layers
+systems:
+  - id: layered:nouns
+    name: Nouns
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Name the nouns
+  - id: layered:kernel
+    name: Kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Run the nouns
+  - id: layered:engine
+    name: Engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Schedule the work
+relationships:
+  - id: layered:engine-builds-on-kernel
+    type: build_depends_on
+    source: {kind: system, id: layered:engine}
+    target: {kind: system, id: layered:kernel}
+  - id: layered:kernel-builds-on-nouns
+    type: build_depends_on
+    source: {kind: system, id: layered:kernel}
+    target: {kind: system, id: layered:nouns}
+policies:
+  - id: layered:layer-matrix
+    select: {edge_types: [build_depends_on]}
+    assert:
+      target_layers:
+        semantics: [semantics]
+        primitives: [semantics, primitives]
+        execution: [semantics, primitives, execution]
+        composition: [semantics, primitives, execution, composition]
+        experience: [semantics, primitives, execution, composition, experience]
+    severity: error
+    mode: enforce
+    explanation: A system builds on its own layer or a lower one (design § 9.3).

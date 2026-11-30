@@ -13,13 +13,19 @@ decisions behind this page are design § 22 R18.
 schema: topospec/0.1
 change:
   id: b10x:relocate-weft-example
-  base_revision: sha256:7273e44bbb28b1268d39e45ef0000da09ef5c84353c1cd5067179ffb89c47e22
+  base_revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
   actor: b10x:maintainers
   operations:
     - op: relocate
       system: b10x:weft
       from: https://github.com/beyond10x/weft
       to: https://github.com/weft-systems/weft
+  approvals:
+    - id: b10x:relocate-weft-example/approval
+      approver: b10x:maintainers
+      subject: {kind: change, id: b10x:relocate-weft-example}
+      revision: sha256:eb388f036bee227975d30b03a93320b5a9e3b93ae440e5b51c13e6a3cb9c9739
+      approved_at: 2026-11-30T10:00:00Z
 ```
 
 | field | meaning |
@@ -29,19 +35,44 @@ change:
 | `change.base_revision` | the digest of the topology the change was written against, as `topospec validate --digest` prints it |
 | `change.actor` | who proposes the change (an OrgSpec actor reference, text; the § 6.1 minimum) |
 | `change.operations` | the operations, applied in order, each to the result of the one before; at least one |
+| `change.approvals` | optional: the approvals of the change, records as in [`policy.md`](policy.md) "Exceptions and approvals", each of the subject `transition` or `change` (see "Approvals") |
 
-One operation exists in this release, `relocate` (§ 11.2 Relocate: change a binding without
-changing logical identity):
+Two operations exist in this release; any other operation of § 11.2 is a `TS-SCHEMA` finding
+until its story lands. `relocate` (§ 11.2 Relocate: change a binding without changing logical
+identity):
 
 | field | meaning |
 |---|---|
-| `op` | `relocate`; any other operation of § 11.2 is a `TS-SCHEMA` finding until its story lands |
+| `op` | `relocate` |
 | `system` | the system whose binding moves: its ID, or an alias of it (§ 6.2) |
 | `from` | the locator the binding holds now |
 | `to` | the locator it moves to; not `from` |
 
 Every binding of the system whose locator is exactly `from` moves to `to`. Its ID, its kind, the
 system's ID and every other field, every other binding and every relationship stay as they are.
+
+### Transition
+
+`transition` (§ 11.1, design § 22 R30) moves a system to another lifecycle state:
+
+| field | meaning |
+|---|---|
+| `op` | `transition` |
+| `system` | the system that moves: its ID, or an alias of it (§ 6.2) |
+| `to` | the state it moves to; the state it leaves is the one it is in (no `from`: a `from` is an unknown field) |
+
+```yaml
+operations:
+  - op: transition
+    system: demo:delta
+    to: graduated
+```
+
+The system's `lifecycle` becomes `to`; nothing else changes. When the ecosystem's lifecycle
+([`format.md`](format.md) "Declared lifecycle"; without one, the transitions of § 11.1) lists no
+transition from the state the system was in to `to`, the move is `TS-LIFECYCLE-TRANSITION` (below).
+Operations apply in order, so a second transition of the same system leaves the state the first
+one entered.
 
 ## Checks
 
@@ -63,8 +94,25 @@ The post-state is then resolved again (its findings as in [`format.md`](format.m
 as `topospec validate` checks a topology, by the one function both commands call
 (`policy::check`): its lines are printed on stderr in the order `topospec validate` prints them,
 the TS003 lines of [`graph.md`](graph.md) first, then the policy findings in the order of
-[`policy.md`](policy.md), not sorted again as text. A build cycle (TS003) or an enforced policy
-finding exits 1; a `mode: report` finding is printed and does not fail the run.
+[`policy.md`](policy.md), not sorted again as text, then the lifecycle findings of the post-state
+([`format.md`](format.md) "Declared lifecycle": `TS-ASSESSMENT-NAME`, `TS-ASSESSMENT-READING`,
+`TS-LIFECYCLE-STATE`), then the post-state's `TS015` lines ([`policy.md`](policy.md) "Exceptions
+and approvals"). A build cycle (TS003), an enforced policy finding or a lifecycle finding exits 1;
+a `mode: report` finding and a `TS015` finding are printed and do not fail the run.
+
+Then each transition the lifecycle does not list, one line in order of operation, exit 1, an
+enforced violation (§ 12.2):
+
+```text
+TS-LIFECYCLE-TRANSITION $.change.operations[0].to: system `demo:delta` moves from `graduation-candidate` to `maintained`, a transition the ecosystem's system_lifecycle does not list
+```
+
+Then each operation that lacks an approval its ecosystem's rule requires (see "Approvals"), one
+line per operation and owner, in order of operation, exit 1, an enforced violation (§ 12.2):
+
+```text
+TS013 $.change.operations[0]: the transition of system `demo:alpha` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: transition, id: demo:graduate-alpha}` and revision the change's digest `sha256:175190f95201b61a495e9cf7e070b0e8715bcc7f9d2a463e5fdf2bcd1ae64f2c`, given by the time of the run; the ecosystem's approval rule for transitions requires one
+```
 
 Then the change's consumer references (§ 11.2 Relocate: "verify redirects and consumer
 references"): each end of a relationship that names the artifact at a locator the change
@@ -78,7 +126,37 @@ TS-CONSUMER-REFERENCE $.relationships[demo:docs-link].target: relationship `demo
 
 | code | finding |
 |---|---|
+| `TS-LIFECYCLE-TRANSITION` | a `transition` moves a system from its state to `to`, and the ecosystem's lifecycle lists no such transition (§ 11.1 where it declares none); exit 1 |
+| `TS013` | an operation lacks an approval its ecosystem's rule requires (see "Approvals"); exit 1 |
 | `TS-CONSUMER-REFERENCE` | a relationship's `source` or `target` is `{kind: artifact, id: <from>}` for the `from` of a relocation; exit 1 |
+
+## Approvals
+
+Design § 11.4 ("This hypothetical change requires separate approvals"), § 14, § 22 R31. The
+ecosystem's approval rules ([`policy.md`](policy.md) "Exceptions and approvals") name who approves
+a change's operations: the rule for `transition` governs each `transition` (a graduation is one),
+the rule for `change` each other operation, today `relocate`. An operation needs, for each owner
+its rule requires (the owner of the system it moves for `owner_of_each_affected_system`, in the
+topology at the base; a named `owner`), an approval in the change's `approvals` by that owner,
+whose `subject` is `{kind: <transition or change>, id: <the change's ID>}`, whose `revision` is
+the change's digest and whose `approved_at` is not after the time of the run. The digest is
+computed over the change without its approvals (its `id`, `base_revision`, `actor` and
+operations, as written; [`policy.md`](policy.md) "The digest an approval names"), so an edit of
+the change, its base revision among it, takes its approvals away; `topospec approval digest
+--change <file>` prints it. An approval of another change, kind or revision does not count, nor
+the change's `base_revision` as a revision. A change file's approval of another subject kind is
+`TS-SCHEMA`, and an approval ID given twice in it is `TS001`. Without a rule for the kind, an
+operation needs no approval.
+
+The `graduate` operation of § 11.4 and the operations that touch several systems at once (extract,
+split, consolidate) are not read yet; the rule and the record already name their subject kinds
+(`transition`, `change`), so they are checked by the same rule when they land (design § 22 R14
+(12), M7).
+
+[`../fixtures/approval/`](../fixtures/approval/) holds `fail-TS013-relocation.yaml` and
+`fail-TS013-transition.yaml`, each approved by another owner than the system's, and their twins
+`pass-TS013-relocation.yaml` and `pass-TS013-transition.yaml`, all written against
+`ecosystem.yaml` beside them.
 
 ## Output
 
@@ -112,7 +190,8 @@ every entry is one line.
 `fixtures/change/` holds `pass-<name>` and `fail-<code>[-<case>]` cases. A case that is a file is a
 change file read against `fixtures/b10x/ecosystem.yaml`; a case that is a directory holds its own
 `ecosystem.yaml` and `change.yaml`, for a topology the b10x fixture does not show
-(`fail-TS-CONSUMER-REFERENCE/`, an artifact endpoint at a relocated locator).
+(`fail-TS-CONSUMER-REFERENCE/`, an artifact endpoint at a relocated locator). The b10x rule
+requires the approval of the owner of Weft for `pass-relocate-weft.yaml`, which carries it.
 
 ## The ESS command
 
@@ -123,3 +202,10 @@ CLI), a binding of another system (`BindingOfAnotherSystem`) and a binding not a
 (`BindingNotAtFrom`; both `TS002` in the CLI at a current base). Otherwise it sets the binding's
 locator and nothing else. The ESS model holds no topology digest, so `TS-STALE-BASE` has no ESS
 refusal. `BindSystem` in `spec/2-model/system.yaml` creates the binding it moves (§ 22 R18).
+
+`TakeDeclaredTransition` in `spec/4-composition/ecosystem.yaml` states a transition under a
+declared lifecycle: it refuses an ecosystem without one (`NoDeclaredLifecycle`) and a transition
+the declaration does not list (`UndeclaredTransition`, `TS-LIFECYCLE-TRANSITION` in the CLI). The
+state it leaves is input there, not the system's stored state (design § 22 R30). A transition of
+the six default states is one of the System lifecycle's own commands (`IncubateSystem` and the
+rest, `spec/2-model/system.yaml`).

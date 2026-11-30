@@ -10,6 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 
 use topospec_core::graph::{Projection, View};
+use topospec_core::lifecycle;
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::project::GraphDocument;
 
@@ -91,6 +92,11 @@ pub fn run(args: &[String]) -> ExitCode {
             return to_stderr(&text, 2);
         }
     };
+    let findings = lifecycle::check(&resolved);
+    if !findings.is_empty() {
+        let text: String = findings.iter().map(|f| format!("{f}\n")).collect();
+        return to_stderr(&text, 2);
+    }
     let rendering = match view {
         Some(view) => Projection::view(&resolved, view).mermaid(),
         None => GraphDocument::project(&resolved).to_yaml(),

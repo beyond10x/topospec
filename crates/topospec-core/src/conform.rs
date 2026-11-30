@@ -3,8 +3,9 @@
 //!
 //! [`check`] runs what `topospec validate` runs, through [`policy::check`] (the built-in TS003 of
 //! the build projection and the policies), and adds the comparison of declared and observed
-//! dependencies (TS006) and of the evidence's coverage and freshness (TS017). Every finding has
-//! its rule, its § 9.2 code, its type, the subject a reader draws it on, the entities, expected
+//! dependencies (TS006) and of the evidence's coverage and freshness (TS017); a strict run also
+//! checks the exceptions as `topospec validate --strict` does (TS015, [`approval`]). Every finding
+//! has its rule, its § 9.2 code, its type, the subject a reader draws it on, the entities, expected
 //! and observed values, the evidence it rests on and a fingerprint that holds no time and no input
 //! order. The answer is the versioned document `topospec-check/1` ([`Report`]), described with the
 //! rules of the comparison in `docs/conformance.md`. Missing observations never prove a
@@ -16,8 +17,11 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::approval::{self, Lack, TS015};
 use crate::graph::{GraphPredicates, Projection, View};
-use crate::model::{EdgeType, EndpointKind, Relationship, RelationshipStatus, closed_enum};
+use crate::model::{
+    EdgeType, EndpointKind, ExceptionScopeKind, Relationship, RelationshipStatus, closed_enum,
+};
 use crate::observe::{Assertion, Attribution, Observation};
 use crate::policy::{self, TS003, TS004, TS005};
 use crate::project::{self, GraphDocument};
@@ -44,8 +48,8 @@ pub const COMPUTED_KPIS: &[&str] = &[
 ];
 
 closed_enum! {
-    /// The verdict of a run (§ 10.5). This version has no exceptions (§ 9.4), so it never gives
-    /// `PASS_WITH_EXCEPTIONS`.
+    /// The verdict of a run (§ 10.5). This version applies no exception to a finding (§ 9.4,
+    /// § 10.4 step 6), so it never gives `PASS_WITH_EXCEPTIONS`.
     Verdict {
         Pass => "PASS",
         Fail => "FAIL",
@@ -56,11 +60,14 @@ closed_enum! {
 
 closed_enum! {
     /// What a finding is. The first three are the findings of the policies and of the built-in
-    /// build check; the last seven are the comparison's (§ 10.5).
+    /// build check; the next two are the exception checks of a strict run (TS015); the last seven
+    /// are the comparison's (§ 10.5).
     FindingType {
         BuildCycle => "build-cycle",
         LayerViolation => "layer-violation",
         ReachViolation => "reach-violation",
+        ExpiredException => "expired-exception",
+        UnapprovedException => "unapproved-exception",
         UnexpectedEdge => "unexpected-edge",
         MissingRequiredEdge => "missing-required-edge",
         UnresolvedTarget => "unresolved-target",
@@ -322,7 +329,7 @@ fn intent_findings(
                     first.clone(),
                     vec![first, last],
                     format!("a reach that {} allows", f.policy),
-                    nodes.join(" -> "),
+                    policy::witness_text(nodes, f.omitted),
                 )
             }
             _ => {
@@ -711,18 +718,76 @@ fn comparison(
     drafts
 }
 
+/// The TS015 findings of [`approval::exception_findings`] at `now`, each a violation of the rule
+/// `TS015` drawn on the system of the exception's scope or on the link of the relationship of its
+/// scope, in the order `topospec validate` prints them.
+fn exception_findings(
+    resolved: &Resolved,
+    now: i64,
+    links: &BTreeMap<String, String>,
+) -> Vec<Draft> {
+    approval::exception_findings(resolved, now)
+        .into_iter()
+        .filter_map(|found| {
+            let exception = resolved
+                .topology
+                .exceptions
+                .iter()
+                .find(|e| e.id == found.exception)?;
+            let entities = approval::affected_by(resolved, exception);
+            let subject = match exception.scope.kind {
+                ExceptionScopeKind::System => entities.first().cloned(),
+                ExceptionScopeKind::Relationship => links.get(&exception.scope.id).cloned(),
+            }
+            .unwrap_or_else(|| exception.scope.id.clone());
+            let (finding_type, expected, observed) = match found.lack {
+                Lack::Expired => (
+                    FindingType::ExpiredException,
+                    "an expiry after the time of the run".to_string(),
+                    format!("expired at {}", exception.expiry),
+                ),
+                Lack::Approval { owner, digest } => (
+                    FindingType::UnapprovedException,
+                    format!("an approval by {owner} at the exception's digest {digest}"),
+                    "no such approval".to_string(),
+                ),
+            };
+            Some(Draft {
+                rule: TS015.to_string(),
+                code: TS015,
+                finding_type,
+                enforced: true,
+                subject,
+                message: found.finding.message,
+                entities,
+                expected,
+                observed,
+                evidence: vec![exception.id.clone()],
+            })
+        })
+        .collect()
+}
+
 /// Checks `resolved` and, when given, compares it with `evidence`; `strict` makes every `error`
-/// finding of a policy enforced and lets a `proposed` relationship authorize nothing (§ 8). Each
-/// graph predicate is found through `predicates`.
+/// finding of a policy enforced, lets a `proposed` relationship authorize nothing (§ 8) and
+/// checks each exception at `now`, seconds since 1970-01-01T00:00:00Z, as `topospec validate
+/// --strict` does (TS015, a violation each; § 9.4). The core reads no clock: the command passes
+/// it, and it is read only with `strict`. Each graph predicate is found through `predicates`.
 pub fn check(
     resolved: &Resolved,
     evidence: Option<&Evidence>,
     strict: bool,
     predicates: &dyn GraphPredicates,
+    now: i64,
 ) -> Report {
     let links = GraphDocument::project(resolved).link_ids();
     let mut counts = BTreeMap::new();
     let mut drafts = intent_findings(resolved, strict, predicates, &links, &mut counts);
+    if strict && !resolved.topology.exceptions.is_empty() {
+        let found = exception_findings(resolved, now, &links);
+        counts.insert(TS015.to_string(), found.len());
+        drafts.extend(found);
+    }
     let mut not_run = Vec::new();
     match evidence {
         Some(evidence) => {

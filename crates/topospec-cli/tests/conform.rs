@@ -112,34 +112,42 @@ fn each_conform_fixture_exits_with_its_verdict_and_prints_its_expected_document(
 }
 
 /// `fixtures/conform/error-stale-projection/`: a projection whose `source.digest` is not the digest
-/// of its `ecosystem.yaml` is refused with exit 2 and `{"error": …}`, found beside it or named by
-/// `--spec`.
+/// of its `ecosystem.yaml` is refused with exit 2 and `{"error": …}`, run in that directory: found
+/// beside it, `expected.json`, or named by `--spec`, `expected-spec.json`.
 #[test]
 fn a_stale_projection_exits_2_printing_its_expected_error() {
-    let dir = conform().join("error-stale-projection");
-    let expected = std::fs::read_to_string(dir.join("expected.json")).expect("expected.json");
-    let projection = arg(&dir.join("projection.yaml"));
-    let spec = arg(&dir.join("ecosystem.yaml"));
-    for args in [
-        vec![
-            "check",
-            "--strict",
-            "--format",
-            "json",
-            "--projection",
-            &projection,
-        ],
-        vec![
-            "check",
-            "--format",
-            "json",
-            "--spec",
-            &spec,
-            "--projection",
-            &projection,
-        ],
+    let dir = std::fs::canonicalize(conform().join("error-stale-projection")).expect("the fixture");
+    let read = |name: &str| std::fs::read_to_string(dir.join(name)).expect(name);
+    for (expected, args) in [
+        (
+            read("expected.json"),
+            vec![
+                "check",
+                "--strict",
+                "--format",
+                "json",
+                "--projection",
+                "projection.yaml",
+            ],
+        ),
+        (
+            read("expected-spec.json"),
+            vec![
+                "check",
+                "--format",
+                "json",
+                "--spec",
+                "ecosystem.yaml",
+                "--projection",
+                "projection.yaml",
+            ],
+        ),
     ] {
-        let output = topospec(&args);
+        let output = Command::new(env!("CARGO_BIN_EXE_topospec"))
+            .current_dir(&dir)
+            .args(&args)
+            .output()
+            .expect("run topospec");
         assert_eq!(
             output.status.code(),
             Some(2),
@@ -330,4 +338,61 @@ fn the_text_form_names_the_verdict_and_each_finding() {
             .any(|line| line.starts_with("violation TS006 unexpected-edge demo:alpha: ")),
         "{text}"
     );
+}
+
+/// Every YAML file under `dir` and its directories, in byte order.
+fn yaml_files(dir: &Path, found: &mut Vec<PathBuf>) {
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap_or_else(|e| panic!("read {}: {e}", dir.display()))
+        .map(|entry| entry.expect("an entry").path())
+        .collect();
+    entries.sort();
+    for path in entries {
+        if path.is_dir() {
+            yaml_files(&path, found);
+        } else if path.extension().is_some_and(|e| e == "yaml") {
+            found.push(path);
+        }
+    }
+}
+
+/// `topospec check --strict` refuses what `topospec validate --strict` refuses and passes what it
+/// passes, over every declaration file under `fixtures/` (the class of the review finding that
+/// `check --strict` passed an expired exception, design § 22 R31 (11)): without observations,
+/// validate's exit 1 is check's FAIL (1), or its refusal (2) for a lifecycle finding, which
+/// `check` refuses as invalid input (R30 (4)); validate's exit 0 is check's UNKNOWN (3); validate's
+/// exit 2 is check's 2. A file that is no declaration file (a change, a system file) exits 2 in
+/// both.
+#[test]
+fn check_strict_agrees_with_validate_strict_over_every_fixture() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let mut files = Vec::new();
+    yaml_files(&root, &mut files);
+    assert!(files.len() > 50, "{} fixture files", files.len());
+    let mut failures = Vec::new();
+    let mut failing = 0;
+    for path in &files {
+        let file = arg(path);
+        let validate = topospec(&["validate", "--strict", "--spec", &file])
+            .status
+            .code();
+        let check = topospec(&["check", "--strict", "--format", "json", "--spec", &file])
+            .status
+            .code();
+        let agrees = match validate {
+            Some(1) => matches!(check, Some(1 | 2)),
+            Some(0) => check == Some(3),
+            Some(2) => check == Some(2),
+            _ => false,
+        };
+        failing += usize::from(validate == Some(1));
+        if !agrees {
+            failures.push(format!(
+                "{}: validate --strict exits {validate:?}, check --strict {check:?}",
+                path.strip_prefix(&root).unwrap_or(path).display()
+            ));
+        }
+    }
+    assert!(failing >= 5, "{failing} fixtures validate --strict refuses");
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }

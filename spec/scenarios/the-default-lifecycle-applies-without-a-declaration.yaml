@@ -1,0 +1,64 @@
+# An authored scenario (design § 22 R30): an ecosystem that declares no lifecycle keeps the six
+# states of § 6.3 and the transitions of § 11.1, the System lifecycle. A request for a declared
+# state or a declared transition is refused there, as `topospec validate` refuses a system in a
+# state outside the six (TS-LIFECYCLE-STATE); the system keeps its state of the System lifecycle.
+type: ess-scenario/1
+domain: topospec.ecosystem
+scenario: the-default-lifecycle-applies-without-a-declaration
+summary: >-
+  In an ecosystem without a declared lifecycle, a system is refused the state `maintained` and a
+  transition to it, and stays experimental with no declared state.
+
+arrange:
+  - instance: zeta
+    entity: topospec.system.System
+
+timeline:
+  - at: 2026-11-30T16:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments: []
+      approval_rules: []
+    outcome: declared
+
+  - at: 2026-11-30T16:00:01Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:zeta
+      kind: library
+      purpose: Keep a library working
+      owner: demo:stewards
+      domain: systems
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: []
+    outcome: introduced
+    capture: {instance: zeta, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T16:00:02Z
+    command: topospec.ecosystem.EnterDeclaredState
+    input:
+      lifecycle_id: demo
+      system_id: {$instance: zeta}
+      state: maintained
+    outcome: no-declared-lifecycle
+
+  - at: 2026-11-30T16:00:03Z
+    command: topospec.ecosystem.TakeDeclaredTransition
+    input:
+      lifecycle_id: demo
+      system_id: {$instance: zeta}
+      from: graduated
+      to: maintained
+    outcome: no-declared-lifecycle
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: zeta}
+      state: Experimental

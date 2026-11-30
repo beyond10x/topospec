@@ -17,11 +17,13 @@ use std::path::Path;
 
 use serde::de::{self, Deserialize, Deserializer, MapAccess, SeqAccess, Visitor};
 
-use crate::change::{Change, Operation, Relocation};
+use crate::change::{Change, Operation, Relocation, Transition};
 use crate::model::{
-    Alias, Binding, BindingKind, Capability, Code, Contract, ContractKind, Diagnostic, Ecosystem,
-    EdgeType, EndpointKind, EndpointRef, Layer, Lifecycle, Relationship, RelationshipStatus,
-    SCHEMA, Stability, System, SystemKind, Topology, canonical_order,
+    Alias, Approval, ApprovalRule, ApprovalSubject, ApprovalSubjectKind, Approver, ApproverRole,
+    Assessment, AssessmentKind, Binding, BindingKind, Capability, Code, Contract, ContractKind,
+    DeclaredState, DeclaredTransition, Diagnostic, Ecosystem, EdgeType, EndpointKind, EndpointRef,
+    Exception, ExceptionScope, ExceptionScopeKind, Layer, Relationship, RelationshipStatus, SCHEMA,
+    Stability, System, SystemKind, SystemLifecycle, Topology, canonical_order,
 };
 use crate::policy::{
     GraphProperty, Mode, Policy, Predicate, Selector, Severity, TargetLayers, never_reports,
@@ -30,6 +32,174 @@ use crate::resolve::{Resolved, is_id, resolve};
 
 /// The largest input read, in bytes (16 MiB, design § 22 R11). The bound holds for each file.
 pub const MAX_INPUT_BYTES: usize = 16 * 1024 * 1024;
+
+/// The deepest nesting of flow collections (`[...]`, `{...}`) a file may hold (design § 22 R28
+/// (6)). Both parsers take time that grows with the square of that nesting; the deepest YAML
+/// file of the repository nests 3 as [`flow_depth`] counts it, and the bound is over eight times
+/// that and at least 32. A file nested deeper is TS-INPUT-SIZE and is not parsed.
+pub const MAX_FLOW_DEPTH: usize = 32;
+
+/// The deepest nesting of flow collections in `text`, as the scan before parsing counts it
+/// ([`MAX_FLOW_DEPTH`]).
+pub fn flow_depth(text: &str) -> usize {
+    scan_flow(text, usize::MAX).unwrap_or(usize::MAX)
+}
+
+/// Whether `b` ends a token: a space, a tab, a line break or the end of the text.
+fn blank(b: Option<&u8>) -> bool {
+    b.is_none_or(|b| matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
+}
+
+/// One pass over `text`, linear in its length, that counts the nesting of flow collections: each
+/// `[` and `{` opens one and each `]` and `}` closes one, except in a comment and in the lines of
+/// a block scalar (`|`, `>`), which are skipped, and in a quoted scalar, where a bracket that
+/// closes only closes one opened in the same quoted scalar. A bracket within a plain scalar is
+/// counted too. Every rule counts at least as deep as the parsers nest, never less, so text that
+/// is not what it looks like (a quote that is part of a plain scalar) can only make the count
+/// deeper. Returns the deepest nesting, or the line where it first goes over `limit`.
+fn scan_flow(text: &str, limit: usize) -> Result<usize, usize> {
+    let bytes = text.as_bytes();
+    let mut depth = 0usize;
+    let mut deepest = 0usize;
+    let mut line = 1usize;
+    let mut line_start = 0usize;
+    let mut i = 0usize;
+    // Whether the next character that is not a space may start a node (a quoted or block
+    // scalar), and the column of the last character on this line that started one.
+    let mut node_start = true;
+    let mut node_column: Option<usize> = None;
+    // While the lines of a block scalar are skipped: the indentation they are deeper than.
+    let mut block_scalar: Option<usize> = None;
+    let indent = |from: usize| bytes[from..].iter().take_while(|&&b| b == b' ').count();
+    let line_end = |from: usize| {
+        bytes[from..]
+            .iter()
+            .position(|&b| b == b'\n')
+            .map_or(bytes.len(), |p| from + p)
+    };
+    let mut open = |depth: &mut usize, line: usize| -> Result<(), usize> {
+        *depth += 1;
+        deepest = deepest.max(*depth);
+        if *depth > limit { Err(line) } else { Ok(()) }
+    };
+    while i < bytes.len() {
+        if i == line_start {
+            node_start = true;
+            node_column = None;
+            if let Some(parent) = block_scalar {
+                let width = indent(i);
+                let end = line_end(i);
+                let empty = bytes[i + width..end]
+                    .iter()
+                    .all(|&b| matches!(b, b'\r' | b'\t'));
+                if empty || width > parent {
+                    i = end + 1;
+                    line += 1;
+                    line_start = i;
+                    continue;
+                }
+                block_scalar = None;
+            }
+        }
+        let b = bytes[i];
+        let column = i - line_start;
+        match b {
+            b'\n' => {
+                line += 1;
+                line_start = i + 1;
+            }
+            b' ' | b'\t' | b'\r' => {}
+            b'#' if i == line_start || matches!(bytes[i - 1], b' ' | b'\t') => {
+                i = line_end(i);
+                continue;
+            }
+            b'"' | b'\'' if node_start => {
+                // A quoted scalar, to its closing quote: a bracket opens as anywhere else and
+                // closes only what it opened.
+                let floor = depth;
+                i += 1;
+                while i < bytes.len() {
+                    match bytes[i] {
+                        b'\\' if b == b'"' && matches!(bytes.get(i + 1), Some(b'"' | b'\\')) => {
+                            i += 1;
+                        }
+                        b'\'' if b == b'\'' && bytes.get(i + 1) == Some(&b'\'') => i += 1,
+                        c if c == b => break,
+                        b'\n' => {
+                            line += 1;
+                            line_start = i + 1;
+                        }
+                        b'[' | b'{' => open(&mut depth, line)?,
+                        b']' | b'}' if depth > floor => depth -= 1,
+                        _ => {}
+                    }
+                    i += 1;
+                }
+                node_start = false;
+            }
+            b'[' | b'{' => {
+                open(&mut depth, line)?;
+                node_start = true;
+                node_column = Some(column);
+            }
+            b']' | b'}' => {
+                depth = depth.saturating_sub(1);
+                node_start = false;
+            }
+            b',' => node_start = true,
+            b'-' | b'?' | b':' if blank(bytes.get(i + 1)) => {
+                if node_start {
+                    node_column = Some(column);
+                }
+                node_start = true;
+            }
+            b':' if depth > 0 => node_start = true,
+            b'&' | b'!' if node_start => {
+                // An anchor or a tag: the node starts after it.
+                node_column = Some(column);
+                while i < bytes.len()
+                    && !matches!(
+                        bytes[i],
+                        b' ' | b'\t' | b'\r' | b'\n' | b'[' | b']' | b'{' | b'}' | b','
+                    )
+                {
+                    i += 1;
+                }
+                continue;
+            }
+            b'|' | b'>' if node_start && depth == 0 => {
+                // A block scalar when only indicators and a comment follow on its line: its
+                // lines are those indented deeper than the node that holds it.
+                let end = line_end(i);
+                let rest = &bytes[i + 1..end];
+                let indicators = rest
+                    .iter()
+                    .take_while(|&&c| matches!(c, b'0'..=b'9' | b'+' | b'-'))
+                    .count();
+                let after = &rest[indicators..];
+                let spaces = after
+                    .iter()
+                    .take_while(|&&c| matches!(c, b' ' | b'\t' | b'\r'))
+                    .count();
+                let tail = &after[spaces..];
+                if tail.is_empty() || (spaces > 0 && tail[0] == b'#') {
+                    block_scalar = Some(node_column.unwrap_or(column));
+                    i = end;
+                    continue;
+                }
+                node_start = false;
+            }
+            _ => {
+                if node_start {
+                    node_column = Some(column);
+                }
+                node_start = false;
+            }
+        }
+        i += 1;
+    }
+    Ok(deepest)
+}
 
 /// The most system files one ecosystem file names (design § 22 R12), and the most policy files.
 pub const MAX_SYSTEM_FILES: usize = 1024;
@@ -100,7 +270,9 @@ pub fn load_file(path: &Path) -> Result<Topology, Vec<Diagnostic>> {
 /// place of `$`, as a loader finding there has.
 pub fn load_and_resolve_file(path: &Path) -> Result<Resolved, Vec<Diagnostic>> {
     let (topology, origins) = load_file_with_origins(path)?;
-    resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))
+    let mut resolved = resolve(&topology).map_err(|diagnostics| origins.locate(diagnostics))?;
+    resolved.system_files = origins.systems;
+    Ok(resolved)
 }
 
 /// The file each system and each policy came from, by ID, as its path in findings
@@ -423,9 +595,34 @@ fn parse_str(text: &str) -> Result<Node, Vec<Diagnostic>> {
         return Err(too_large());
     }
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let node: Node = serde_yaml_ng::from_str(text)
-        .map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
-    match crate::yaml_tag::first_tag(text) {
+    if let Err(line) = scan_flow(text, MAX_FLOW_DEPTH) {
+        return Err(vec![Diagnostic::new(
+            Code::InputSize,
+            "$",
+            format!("flow collections nest deeper than {MAX_FLOW_DEPTH} at line {line}"),
+        )]);
+    }
+    // The tag pass reads the text on its own thread while the first parser reads it here: the
+    // two passes share nothing, each costs about as much as the other, and the first parser's
+    // finding still comes first (design § 16, § 22 R28). When the thread cannot be started, the
+    // tag pass runs here after the first parser, and only on text the first parser accepts
+    // (R28 (7)).
+    let (node, tag) = std::thread::scope(|scope| {
+        let thread = std::thread::Builder::new()
+            .name("topospec-yaml-tags".to_string())
+            .spawn_scoped(scope, || crate::yaml_tag::first_tag(text));
+        let node = serde_yaml_ng::from_str::<Node>(text);
+        let tag = match thread {
+            Ok(thread) => thread
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+            Err(_) if node.is_ok() => crate::yaml_tag::first_tag(text),
+            Err(_) => Ok(None),
+        };
+        (node, tag)
+    });
+    let node = node.map_err(|error| vec![Diagnostic::new(Code::Yaml, "$", error.to_string())])?;
+    match tag {
         Ok(None) => {}
         Ok(Some(tag)) => {
             return Err(vec![Diagnostic::new(
@@ -856,6 +1053,8 @@ impl Reader {
                 "aliases",
                 "relationships",
                 "policies",
+                "exceptions",
+                "approvals",
             ],
         )?;
         let schema = self.schema(&top)?;
@@ -887,6 +1086,16 @@ impl Reader {
             .map(|(path, item)| self.relationship(item, &path))
             .collect();
         let policies = self.policies(&top, false);
+        let exceptions: Vec<Option<Exception>> = self
+            .list(&top, "exceptions", false)
+            .into_iter()
+            .map(|(path, item)| self.exception(item, &path))
+            .collect();
+        let approvals: Vec<Option<Approval>> = self
+            .list(&top, "approvals", false)
+            .into_iter()
+            .map(|(path, item)| self.approval(item, &path, &[ApprovalSubjectKind::Exception]))
+            .collect();
 
         let topology = (|| {
             Some(Topology {
@@ -896,6 +1105,8 @@ impl Reader {
                 aliases: aliases.into_iter().collect::<Option<_>>()?,
                 relationships: relationships.into_iter().collect::<Option<_>>()?,
                 policies: policies?,
+                exceptions: exceptions.into_iter().collect::<Option<_>>()?,
+                approvals: approvals.into_iter().collect::<Option<_>>()?,
             })
         })();
         Some(Root {
@@ -1093,14 +1304,423 @@ impl Reader {
     }
 
     fn ecosystem(&mut self, node: &Node, path: &str) -> Option<Ecosystem> {
-        let f = self.fields(node, path, &["id", "name", "purpose"])?;
+        let f = self.fields(
+            node,
+            path,
+            &[
+                "id",
+                "name",
+                "purpose",
+                "system_lifecycle",
+                "assessments",
+                "approval_rules",
+            ],
+        )?;
         let id = self.required(&f, "id");
         let name = self.optional(&f, "name");
         let purpose = self.optional(&f, "purpose");
+        let system_lifecycle = match f.get("system_lifecycle") {
+            Some(node) => self
+                .system_lifecycle(node, &f.at("system_lifecycle"))
+                .map(Some)
+                .ok_or(()),
+            None => Ok(None),
+        };
+        let kinds: Vec<Option<AssessmentKind>> = self
+            .list(&f, "assessments", false)
+            .into_iter()
+            .map(|(path, item)| self.assessment_kind(item, &path))
+            .collect();
+        let kinds: Option<Vec<AssessmentKind>> = kinds.into_iter().collect();
+        if let Some(kinds) = &kinds {
+            self.unique(
+                kinds.iter().map(|k| k.name.as_str()),
+                &f.at("assessments"),
+                "assessment",
+            );
+        }
+        let rules: Vec<Option<ApprovalRule>> = self
+            .list(&f, "approval_rules", false)
+            .into_iter()
+            .map(|(path, item)| self.approval_rule(item, &path))
+            .collect();
+        let rules: Option<Vec<ApprovalRule>> = rules.into_iter().collect();
+        let rules = rules.filter(|rules| {
+            self.unique(
+                rules.iter().map(|r| r.subject.as_str()),
+                &f.at("approval_rules"),
+                "approval rule for",
+            )
+        });
         Some(Ecosystem {
             id: id?,
             name: name.ok()?,
             purpose: purpose.ok()?,
+            system_lifecycle: system_lifecycle.ok()?,
+            assessments: kinds?,
+            approval_rules: rules?,
+        })
+    }
+
+    /// Reports each name `names` holds more than once, at `<path>[<name>]`: "<what> `<name>` is
+    /// declared <n> times". Returns whether every name is unique.
+    fn unique<'a>(&mut self, names: impl Iterator<Item = &'a str>, path: &str, what: &str) -> bool {
+        let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+        for name in names {
+            *counts.entry(name).or_default() += 1;
+        }
+        let mut unique = true;
+        for (name, count) in counts {
+            if count > 1 {
+                self.report(
+                    format!("{path}[{name}]"),
+                    format!("{what} `{name}` is declared {count} times"),
+                );
+                unique = false;
+            }
+        }
+        unique
+    }
+
+    /// A list of non-empty strings at `key`; absent is an empty list.
+    fn strings(&mut self, fields: &Fields<'_>, key: &str) -> Option<Vec<String>> {
+        let items = self.list(fields, key, false);
+        if fields.get(key).is_some_and(|n| !matches!(n, Node::Seq(_))) {
+            return None;
+        }
+        let values: Vec<Option<String>> = items
+            .iter()
+            .enumerate()
+            .map(|(index, (_, item))| {
+                self.string_value(item, &format!("{}[{index}]", fields.at(key)))
+            })
+            .collect();
+        values.into_iter().collect()
+    }
+
+    /// A reading: a non-empty string, or a YAML boolean read as `true` or `false`, so that the
+    /// readings `[true, false, later]` need no quotes (design § 22 R30).
+    fn reading(&mut self, node: &Node, path: &str) -> Option<String> {
+        match node {
+            Node::Bool(b) => Some(b.to_string()),
+            other => self.string_value(other, path),
+        }
+    }
+
+    /// The lifecycle an ecosystem declares (`docs/format.md` "Declared lifecycle"): at least one
+    /// state, each named once; transitions between declared states, each listed once, none
+    /// leaving a terminal state.
+    fn system_lifecycle(&mut self, node: &Node, path: &str) -> Option<SystemLifecycle> {
+        let f = self.fields(node, path, &["states", "transitions"])?;
+        let items = self.list(&f, "states", true);
+        if items.is_empty() && matches!(f.get("states"), Some(Node::Seq(_))) {
+            self.report(f.at("states"), "must not be empty");
+        }
+        let states: Vec<Option<DeclaredState>> = items
+            .into_iter()
+            .map(|(path, item)| self.declared_state(item, &path))
+            .collect();
+        let transitions: Vec<Option<DeclaredTransition>> = self
+            .list(&f, "transitions", false)
+            .into_iter()
+            .map(|(path, item)| self.declared_transition(item, &path))
+            .collect();
+        let states: Vec<DeclaredState> = states.into_iter().collect::<Option<_>>()?;
+        if states.is_empty() {
+            return None;
+        }
+        let unique = self.unique(
+            states.iter().map(|s| s.name.as_str()),
+            &f.at("states"),
+            "state",
+        );
+        let transitions: Vec<DeclaredTransition> =
+            transitions.into_iter().collect::<Option<_>>()?;
+        let mut sound = unique;
+        let mut seen: BTreeMap<(&str, &str), usize> = BTreeMap::new();
+        for (index, t) in transitions.iter().enumerate() {
+            let at = format!("{}[{index}]", f.at("transitions"));
+            for (key, name) in [("from", &t.from), ("to", &t.to)] {
+                if !states.iter().any(|s| &s.name == name) {
+                    self.report(
+                        format!("{at}.{key}"),
+                        format!("`{name}` is not a declared state"),
+                    );
+                    sound = false;
+                }
+            }
+            if states.iter().any(|s| s.name == t.from && s.terminal) {
+                self.report(
+                    format!("{at}.from"),
+                    format!("`{}` is terminal; no transition leaves it", t.from),
+                );
+                sound = false;
+            }
+            *seen.entry((&t.from, &t.to)).or_default() += 1;
+        }
+        for ((from, to), count) in seen {
+            if count > 1 {
+                self.report(
+                    f.at("transitions"),
+                    format!("the transition from `{from}` to `{to}` is declared {count} times"),
+                );
+                sound = false;
+            }
+        }
+        sound.then_some(SystemLifecycle {
+            states,
+            transitions,
+        })
+    }
+
+    fn declared_state(&mut self, node: &Node, path: &str) -> Option<DeclaredState> {
+        let f = self.fields(
+            node,
+            path,
+            &["name", "requirements", "organization", "terminal"],
+        )?;
+        let name = self.required(&f, "name");
+        let requirements = self.strings(&f, "requirements");
+        let organization = self.optional(&f, "organization");
+        let terminal = match f.get("terminal") {
+            None => Some(false),
+            Some(Node::Bool(b)) => Some(*b),
+            Some(_) => {
+                self.report(f.at("terminal"), "expected true or false");
+                None
+            }
+        };
+        Some(DeclaredState {
+            name: name?,
+            requirements: requirements?,
+            organization: organization.ok()?,
+            terminal: terminal?,
+        })
+    }
+
+    fn declared_transition(&mut self, node: &Node, path: &str) -> Option<DeclaredTransition> {
+        let f = self.fields(node, path, &["from", "to", "requirements", "note"])?;
+        let from = self.required(&f, "from");
+        let to = self.required(&f, "to");
+        let requirements = self.strings(&f, "requirements");
+        let note = self.optional(&f, "note");
+        Some(DeclaredTransition {
+            from: from?,
+            to: to?,
+            requirements: requirements?,
+            note: note.ok()?,
+        })
+    }
+
+    /// An assessment an ecosystem declares: its name and at least one reading, each once.
+    fn assessment_kind(&mut self, node: &Node, path: &str) -> Option<AssessmentKind> {
+        let f = self.fields(node, path, &["name", "readings"])?;
+        let name = self.required(&f, "name");
+        let at = f.at("readings");
+        let readings = match f.get("readings") {
+            Some(Node::Seq(items)) if items.is_empty() => {
+                self.report(&at, "must not be empty");
+                None
+            }
+            Some(Node::Seq(items)) => {
+                let values: Vec<Option<String>> = items
+                    .iter()
+                    .enumerate()
+                    .map(|(index, item)| self.reading(item, &format!("{at}[{index}]")))
+                    .collect();
+                let values: Option<Vec<String>> = values.into_iter().collect();
+                values
+                    .filter(|values| self.unique(values.iter().map(String::as_str), &at, "reading"))
+            }
+            Some(_) => {
+                self.report(&at, "expected a list");
+                None
+            }
+            None => {
+                self.report(&at, "required field is missing");
+                None
+            }
+        };
+        Some(AssessmentKind {
+            name: name?,
+            readings: readings?,
+        })
+    }
+
+    /// An assessment a system records: the name, the reading and the reason, all required.
+    fn assessment(&mut self, node: &Node, path: &str) -> Option<Assessment> {
+        let f = self.fields(node, path, &["name", "reading", "reason"])?;
+        let name = self.required(&f, "name");
+        let reading = match f.get("reading") {
+            Some(node) => self.reading(node, &f.at("reading")),
+            None => {
+                self.report(f.at("reading"), "required field is missing");
+                None
+            }
+        };
+        let reason = self.required(&f, "reason");
+        Some(Assessment {
+            name: name?,
+            reading: reading?,
+            reason: reason?,
+        })
+    }
+
+    /// An approval rule (design § 22 R31): the subject kind it governs and at least one approver,
+    /// each `{role: owner_of_each_affected_system}` or `{owner: <owner>}`.
+    fn approval_rule(&mut self, node: &Node, path: &str) -> Option<ApprovalRule> {
+        let f = self.fields(node, path, &["subject", "approvers"])?;
+        let subject = self.required_enum(
+            &f,
+            "subject",
+            ApprovalSubjectKind::ALL,
+            ApprovalSubjectKind::as_str,
+        );
+        let items = self.list(&f, "approvers", true);
+        if items.is_empty() && matches!(f.get("approvers"), Some(Node::Seq(_))) {
+            self.report(f.at("approvers"), "must not be empty");
+        }
+        let approvers: Vec<Option<Approver>> = items
+            .into_iter()
+            .map(|(path, item)| self.approver(item, &path))
+            .collect();
+        let approvers: Vec<Approver> = approvers.into_iter().collect::<Option<_>>()?;
+        if approvers.is_empty() {
+            return None;
+        }
+        Some(ApprovalRule {
+            subject: subject?,
+            approvers,
+        })
+    }
+
+    fn approver(&mut self, node: &Node, path: &str) -> Option<Approver> {
+        let f = self.fields(node, path, &["role", "owner"])?;
+        match (f.get("role"), f.get("owner")) {
+            (Some(_), None) => {
+                let role = self.required(&f, "role");
+                self.one_of(role, f.at("role"), ApproverRole::ALL, ApproverRole::as_str)
+                    .map(|role| Approver::Role { role })
+            }
+            (None, Some(_)) => self
+                .required_id(&f, "owner")
+                .map(|owner| Approver::Owner { owner }),
+            _ => {
+                self.report(path, "exactly one of `role` and `owner` is required");
+                None
+            }
+        }
+    }
+
+    /// A time `YYYY-MM-DDTHH:MM:SSZ` at `key`, required.
+    fn time(&mut self, fields: &Fields<'_>, key: &str) -> Option<String> {
+        let value = self.required(fields, key)?;
+        if crate::approval::parse_time(&value).is_none() {
+            self.report(
+                fields.at(key),
+                format!("`{value}` is not a UTC time `YYYY-MM-DDTHH:MM:SSZ`"),
+            );
+            return None;
+        }
+        Some(value)
+    }
+
+    /// An exception (§ 9.4, design § 22 R31): the policy it deviates from, its scope, the
+    /// rationale, the IDs of its approvals, the revision it was created at and its expiry.
+    fn exception(&mut self, node: &Node, path: &str) -> Option<Exception> {
+        let f = self.fields(
+            node,
+            path,
+            &[
+                "id",
+                "policy_id",
+                "scope",
+                "rationale",
+                "approval",
+                "created_revision",
+                "expiry",
+            ],
+        )?;
+        let id = self.required(&f, "id");
+        let policy_id = self.required(&f, "policy_id");
+        let scope = match f.get("scope") {
+            Some(node) => {
+                let at = f.at("scope");
+                self.fields(node, &at, &["kind", "id"]).and_then(|s| {
+                    let kind = self.required_enum(
+                        &s,
+                        "kind",
+                        ExceptionScopeKind::ALL,
+                        ExceptionScopeKind::as_str,
+                    );
+                    let id = self.required(&s, "id");
+                    Some(ExceptionScope {
+                        kind: kind?,
+                        id: id?,
+                    })
+                })
+            }
+            None => {
+                self.report(f.at("scope"), "required field is missing");
+                None
+            }
+        };
+        let rationale = self.required(&f, "rationale");
+        let approval = self.strings(&f, "approval");
+        let created_revision = self.required(&f, "created_revision");
+        let expiry = self.time(&f, "expiry");
+        Some(Exception {
+            id: id?,
+            policy_id: policy_id?,
+            scope: scope?,
+            rationale: rationale?,
+            approval: approval?,
+            created_revision: created_revision?,
+            expiry: expiry?,
+        })
+    }
+
+    /// An approval (design § 22 R31) whose subject is of one of the kinds `subjects`: an
+    /// exception's in the topology, a change's transitions or other operations in a change file.
+    fn approval(
+        &mut self,
+        node: &Node,
+        path: &str,
+        subjects: &[ApprovalSubjectKind],
+    ) -> Option<Approval> {
+        let f = self.fields(
+            node,
+            path,
+            &["id", "approver", "subject", "revision", "approved_at"],
+        )?;
+        let id = self.required_id(&f, "id");
+        let approver = self.required_id(&f, "approver");
+        let subject = match f.get("subject") {
+            Some(node) => {
+                let at = f.at("subject");
+                self.fields(node, &at, &["kind", "id"]).and_then(|s| {
+                    let kind = self.required(&s, "kind");
+                    let kind = self.one_of(kind, s.at("kind"), subjects, |k| k.as_str());
+                    let id = self.required_id(&s, "id");
+                    Some(ApprovalSubject {
+                        kind: kind?,
+                        id: id?,
+                    })
+                })
+            }
+            None => {
+                self.report(f.at("subject"), "required field is missing");
+                None
+            }
+        };
+        let revision = self.required(&f, "revision");
+        let approved_at = self.time(&f, "approved_at");
+        Some(Approval {
+            id: id?,
+            approver: approver?,
+            subject: subject?,
+            revision: revision?,
+            approved_at: approved_at?,
         })
     }
 
@@ -1120,6 +1740,7 @@ impl Reader {
                 "bindings",
                 "capabilities",
                 "contracts",
+                "assessments",
             ],
         )?;
         let id = self.required(&f, "id");
@@ -1133,7 +1754,9 @@ impl Reader {
                 .ok_or(()),
             other => other.map(|_| None),
         };
-        let lifecycle = self.required_enum(&f, "lifecycle", Lifecycle::ALL, Lifecycle::as_str);
+        // A state of the lifecycle the ecosystem declares, or of the six default ones: checked
+        // against the ecosystem after the whole topology is read (`crate::lifecycle`).
+        let lifecycle = self.required(&f, "lifecycle");
         let owner = self.required(&f, "owner");
         let purpose = self.required(&f, "purpose");
         let bindings: Vec<Option<Binding>> = self
@@ -1151,6 +1774,19 @@ impl Reader {
             .into_iter()
             .map(|(path, item)| self.contract(item, &path))
             .collect();
+        let assessments: Vec<Option<Assessment>> = self
+            .list(&f, "assessments", false)
+            .into_iter()
+            .map(|(path, item)| self.assessment(item, &path))
+            .collect();
+        let assessments: Option<Vec<Assessment>> = assessments.into_iter().collect();
+        let assessments = assessments.filter(|list| {
+            self.unique(
+                list.iter().map(|a| a.name.as_str()),
+                &f.at("assessments"),
+                "assessment",
+            )
+        });
         Some(System {
             id: id?,
             name: name.ok()?,
@@ -1163,6 +1799,7 @@ impl Reader {
             bindings: bindings.into_iter().collect::<Option<_>>()?,
             capabilities: capabilities.into_iter().collect::<Option<_>>()?,
             contracts: contracts.into_iter().collect::<Option<_>>()?,
+            assessments: assessments?,
         })
     }
 
@@ -1287,7 +1924,7 @@ impl Reader {
         let f = self.fields(
             node,
             "$.change",
-            &["id", "base_revision", "actor", "operations"],
+            &["id", "base_revision", "actor", "operations", "approvals"],
         )?;
         let id = self.required_id(&f, "id");
         let base_revision = self.required(&f, "base_revision");
@@ -1301,22 +1938,71 @@ impl Reader {
             .map(|(path, item)| self.operation(item, &path))
             .collect();
         let operations: Option<Vec<Operation>> = operations.into_iter().collect();
+        let approvals: Vec<Option<Approval>> = self
+            .list(&f, "approvals", false)
+            .into_iter()
+            .map(|(path, item)| {
+                self.approval(
+                    item,
+                    &path,
+                    &[ApprovalSubjectKind::Transition, ApprovalSubjectKind::Change],
+                )
+            })
+            .collect();
+        let approvals: Option<Vec<Approval>> = approvals.into_iter().collect();
+        let approvals = approvals.filter(|list| {
+            let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
+            for approval in list {
+                *counts.entry(&approval.id).or_default() += 1;
+            }
+            let mut unique = true;
+            for (id, count) in counts.into_iter().filter(|(_, n)| *n > 1) {
+                self.diagnostics.push(Diagnostic::new(
+                    Code::DuplicateId,
+                    format!("{}[{id}]", f.at("approvals")),
+                    format!("ID `{id}` is declared {count} times"),
+                ));
+                unique = false;
+            }
+            unique
+        });
         Some(Change {
             id: id?,
             base_revision: base_revision?,
             actor: actor?,
             operations: operations?,
+            approvals: approvals?,
         })
     }
 
-    /// One operation of a change; `relocate` is the one this release reads.
+    /// One operation of a change: `relocate` and `transition` are the ones this release reads.
     fn operation(&mut self, node: &Node, path: &str) -> Option<Operation> {
-        let f = self.fields(node, path, &["op", "system", "from", "to"])?;
+        let op = match node {
+            Node::Map(entries) => entries.iter().find_map(|(k, v)| match (k, v) {
+                (Node::Str(k), Node::Str(v)) if k == "op" => Some(v.as_str()),
+                _ => None,
+            }),
+            _ => None,
+        };
+        let keys: &[&str] = if op == Some("transition") {
+            &["op", "system", "to"]
+        } else {
+            &["op", "system", "from", "to"]
+        };
+        let f = self.fields(node, path, keys)?;
         let op = self.required(&f, "op")?;
+        if op == "transition" {
+            let system = self.required_id(&f, "system");
+            let to = self.required(&f, "to");
+            return Some(Operation::Transition(Transition {
+                system: system?,
+                to: to?,
+            }));
+        }
         if op != "relocate" {
             self.report(
                 f.at("op"),
-                format!("`{op}` is not one of: relocate (the other operations of § 11.2 are not read yet)"),
+                format!("`{op}` is not one of: relocate, transition (the other operations of § 11.2 are not read yet)"),
             );
             return None;
         }
@@ -1359,22 +2045,57 @@ fn change_node(node: &Node) -> Result<Change, Vec<Diagnostic>> {
 /// Puts every list in canonical order: by ID (an alias by name, then target), and by the
 /// canonical form of the item where two items share a key.
 fn canonicalize(topology: &mut Topology) {
-    fn key<T: serde::Serialize>(id: &str, item: &T) -> (String, String) {
-        (
-            id.to_string(),
-            serde_json::to_string(item).expect("an item serializes"),
-        )
+    /// Sorts `items` by `id`, then each run of items with one ID by their canonical form (JSON).
+    /// The canonical form is written only for such a run, not for every item (design § 16).
+    fn sort<T: serde::Serialize>(items: &mut [T], id: impl Fn(&T) -> &str) {
+        items.sort_by(|a, b| id(a).cmp(id(b)));
+        for run in items.chunk_by_mut(|a, b| id(a) == id(b)) {
+            if run.len() > 1 {
+                run.sort_by_cached_key(|item| {
+                    serde_json::to_string(item).expect("an item serializes")
+                });
+            }
+        }
     }
     for system in &mut topology.systems {
-        system.bindings.sort_by_cached_key(|b| key(&b.id, b));
-        system.capabilities.sort_by_cached_key(|c| key(&c.id, c));
-        system.contracts.sort_by_cached_key(|c| key(&c.id, c));
+        sort(&mut system.bindings, |b| &b.id);
+        sort(&mut system.capabilities, |c| &c.id);
+        sort(&mut system.contracts, |c| &c.id);
+        sort(&mut system.assessments, |a| &a.name);
     }
-    topology.systems.sort_by_cached_key(|s| key(&s.id, s));
-    topology.aliases.sort_by_cached_key(|a| key(&a.name, a));
-    topology.relationships.sort_by_cached_key(|r| key(&r.id, r));
+    let ecosystem = &mut topology.ecosystem;
+    if let Some(lifecycle) = &mut ecosystem.system_lifecycle {
+        for state in &mut lifecycle.states {
+            state.requirements.sort();
+        }
+        sort(&mut lifecycle.states, |s| &s.name);
+        for transition in &mut lifecycle.transitions {
+            transition.requirements.sort();
+        }
+        lifecycle
+            .transitions
+            .sort_by(|a, b| (&a.from, &a.to).cmp(&(&b.from, &b.to)));
+    }
+    for kind in &mut ecosystem.assessments {
+        kind.readings.sort();
+    }
+    sort(&mut ecosystem.assessments, |k| &k.name);
+    for rule in &mut ecosystem.approval_rules {
+        rule.approvers.sort();
+        rule.approvers.dedup();
+    }
+    ecosystem.approval_rules.sort_by_key(|rule| rule.subject);
+    for exception in &mut topology.exceptions {
+        exception.approval.sort();
+        exception.approval.dedup();
+    }
+    sort(&mut topology.exceptions, |e| &e.id);
+    sort(&mut topology.approvals, |a| &a.id);
+    sort(&mut topology.systems, |s| &s.id);
+    sort(&mut topology.aliases, |a| &a.name);
+    sort(&mut topology.relationships, |r| &r.id);
     for policy in &mut topology.policies {
         policy.canonicalize();
     }
-    topology.policies.sort_by_cached_key(|p| key(&p.id, p));
+    sort(&mut topology.policies, |p| &p.id);
 }

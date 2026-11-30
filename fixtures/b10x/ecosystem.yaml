@@ -1,10 +1,16 @@
 # The b10x instance (design § 18.1, § 22 R1, R2): six public repositories of the beyond10x
-# organization at the commits README.md pins. Placeholders are listed in README.md.
+# organization at the commits README.md pins. Placeholders are listed in README.md. The owner of
+# each affected system approves its exceptions, lifecycle transitions and changes (design § 22
+# R31).
 schema: topospec/0.1
 ecosystem:
   id: b10x
   name: beyond10x
   purpose: Incubate and graduate specification-native systems
+  approval_rules:
+    - {subject: exception, approvers: [{role: owner_of_each_affected_system}]}
+    - {subject: transition, approvers: [{role: owner_of_each_affected_system}]}
+    - {subject: change, approvers: [{role: owner_of_each_affected_system}]}
 system_files:
   - systems/ess.yaml
   - systems/cloudspec.yaml

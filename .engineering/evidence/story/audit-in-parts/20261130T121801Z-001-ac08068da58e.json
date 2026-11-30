@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-30T12:18:01Z",
+  "actor": "human:operator",
+  "artifact": "story:audit-in-parts",
+  "kind": "story",
+  "revision": 7,
+  "change": {
+    "change": "evidence",
+    "kind": "review_outcome",
+    "source": "fix/audit-in-parts merged at d1d9337",
+    "review": "review-result:adversary-audit-in-parts",
+    "outcome": "fixed"
+  }
+}

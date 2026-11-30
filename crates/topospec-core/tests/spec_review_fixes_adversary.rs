@@ -113,7 +113,18 @@ fn model_names(entity: &str) -> BTreeSet<String> {
 
 /// A topology that fills every field the loader reads, optional ones included.
 const EVERY_FIELD: &str = "schema: topospec/0.1
-ecosystem: {id: demo, name: Demo, purpose: An example}
+ecosystem:
+  id: demo
+  name: Demo
+  purpose: An example
+  system_lifecycle:
+    states:
+      - {name: experimental, requirements: [a proposal], organization: incubator}
+      - {name: retired, terminal: true}
+    transitions:
+      - {from: experimental, to: retired, requirements: [no consumer], note: abandonment}
+  assessments:
+    - {name: graduation, readings: [true, false, later]}
 systems:
   - id: demo:alpha
     name: Alpha
@@ -126,6 +137,7 @@ systems:
     bindings: [{id: demo:alpha/repository, kind: repository, locator: https://example.org/alpha}]
     capabilities: [{id: demo:alpha/parse, context: parsing}]
     contracts: [{id: demo:alpha/api, kind: package_api, stability: stable, reference: alpha@1}]
+    assessments: [{name: graduation, reading: later, reason: No second consumer yet}]
 relationships:
   - id: demo:alpha-uses-api
     type: uses_contract
@@ -171,19 +183,41 @@ fn every_policy_field_the_loader_reads_is_a_field_of_the_model() {
 
 /// The class of the two cases above: every field the loader reads of any noun is a field or a
 /// relation of its ESS entity, except where the model holds it another way, each named here
-/// and in docs/format.md: a system's `lifecycle` is the state of the System lifecycle, and its
-/// `capabilities` and `contracts` are the Capability and Contract entities that name it as
-/// their `provider`.
+/// and in docs/format.md: a system's `lifecycle` is the state of the System lifecycle (or, under
+/// a declared lifecycle, its field `declared_lifecycle`), its `capabilities` and `contracts` are
+/// the Capability and Contract entities that name it as their `provider`, and its `assessments`
+/// the Assessment entities that name it; an ecosystem's `system_lifecycle` is the
+/// SystemLifecycle entity that names it (design § 22 R30). The declared states and transitions
+/// hold the fields of their ESS types.
 #[test]
 fn every_field_of_every_noun_the_loader_reads_is_held_by_the_model() {
     let topology = load_str(EVERY_FIELD).expect("the topology loads");
     let value = serde_json::to_value(&topology).expect("the topology serializes");
     let system = &value["systems"][0];
-    let held_otherwise: BTreeSet<String> = ["lifecycle", "capabilities", "contracts"]
-        .into_iter()
-        .map(String::from)
-        .collect();
-    let cases: [(&str, &Value, &BTreeSet<String>); 5] = [
+    let ecosystem = &value["ecosystem"];
+    let held_otherwise: BTreeSet<String> =
+        ["lifecycle", "capabilities", "contracts", "assessments"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+    let ecosystem_otherwise: BTreeSet<String> = BTreeSet::from(["system_lifecycle".to_string()]);
+    let none = BTreeSet::new();
+    let cases: [(&str, &Value, &BTreeSet<String>); 8] = [
+        (
+            "topospec.ecosystem.Ecosystem",
+            ecosystem,
+            &ecosystem_otherwise,
+        ),
+        (
+            "topospec.ecosystem.SystemLifecycle",
+            &ecosystem["system_lifecycle"],
+            &none,
+        ),
+        (
+            "topospec.ecosystem.Assessment",
+            &system["assessments"][0],
+            &none,
+        ),
         ("topospec.system.System", system, &held_otherwise),
         (
             "topospec.system.Binding",
@@ -218,6 +252,42 @@ fn every_field_of_every_noun_the_loader_reads_is_held_by_the_model() {
             "the loader reads fields of {entity} the ESS model does not hold: {missing:?}; the model has {model:?}"
         );
     }
+    let lifecycle = &ecosystem["system_lifecycle"];
+    for (ty, read) in [
+        ("topospec.shared.DeclaredState", &lifecycle["states"][0]),
+        (
+            "topospec.shared.DeclaredTransition",
+            &lifecycle["transitions"][0],
+        ),
+        (
+            "topospec.shared.AssessmentKind",
+            &ecosystem["assessments"][0],
+        ),
+    ] {
+        let read: BTreeSet<String> = read
+            .as_object()
+            .expect("an object")
+            .keys()
+            .cloned()
+            .collect();
+        let ir = ess_json(&[
+            "specify",
+            "inspect",
+            "--path",
+            ".",
+            "--format",
+            "json",
+            "--strict-requires",
+            ty,
+        ]);
+        let model: BTreeSet<String> = ir["types"]["body"]["fields"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{ty} has fields: {ir}"))
+            .iter()
+            .map(|f| f["name"].as_str().expect("a field name").to_string())
+            .collect();
+        assert_eq!(read, model, "the loader reads the fields of {ty}");
+    }
     let ir = ess_json(&[
         "specify",
         "inspect",
@@ -250,36 +320,13 @@ fn every_field_of_every_noun_the_loader_reads_is_held_by_the_model() {
 /// `unobserved_field`: `SystemById` publishes only `system_id` and `state`, so no scenario can
 /// tell a target that stores other values, or that overwrites them on the refused
 /// reintroduction, from a correct one.
+///
+/// The audit runs once per change of `spec/` (design § 22 R29): this test reads the committed
+/// result `task slow` makes, whose digest `mutation_audit::the_committed_mutation_audit_is_of_spec_as_it_is`
+/// holds to `spec/` as it is.
 #[test]
 fn the_mutation_audit_observes_every_field_introduce_system_sets() {
-    let report = ess_json(&[
-        "verify",
-        "conform",
-        "mutate",
-        "--path",
-        ".",
-        "--target",
-        "interpreted",
-        "--scenarios",
-        "scenarios",
-        "--strict-requires",
-        "--format",
-        "json",
-    ]);
-    assert_eq!(
-        report["counts"]["survived"], 0,
-        "a mutant survived: {}",
-        report["counts"]
-    );
-    let unobserved: Vec<&str> = report["unmutated_sites"]
-        .as_array()
-        .expect("the report lists its unmutated sites")
-        .iter()
-        .filter(|s| s["reason"] == "unobserved_field")
-        .map(|s| s["id"].as_str().expect("a site id"))
-        .collect();
-    assert!(
-        unobserved.is_empty(),
-        "sets no view observes, so no scenario pins them: {unobserved:?}"
-    );
+    let report = crate::mutation_audit::committed_report();
+    let found = crate::mutation_audit::findings(&report);
+    assert!(found.is_empty(), "{found:?}");
 }

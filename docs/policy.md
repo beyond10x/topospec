@@ -53,21 +53,24 @@ edge followed by a `runtime_calls` edge is no build path (§ 7).
 |---|---|---|
 | `graph: acyclic` | `TS003` | each cycle of the projection; takes no `source_layers` |
 | `target_layers` | `TS004` | each edge from a selected system to a system of a layer its row does not allow |
-| `reachable_layers` | `TS005` | each system of a layer outside the list that a selected system reaches |
+| `reachable_layers` | `TS005` | each edge by which the reach of a selected system leaves the listed layers: from a selected system, or from a system of a listed layer or of none that a selected system reaches, to a system of a layer outside the list |
 
 `target_layers` is a list of layers, allowed as targets for every selected source layer (§ 9.1),
 or a mapping from a layer to such a list, one row of the matrix of § 9.3 per source layer; a
 selected layer without a row is not judged. `reachable_layers` judges every system reachable by
 one or more edges, so a foundation that reaches a consumer through a system outside the layer
 scheme, which `target_layers` cannot judge, is found. All predicates are evaluated through the
-trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations` and `reachable`.
+trait `GraphPredicates` (design § 22 R7): cycles, `layer_violations`, `reachable` and `nearest`.
 
 `reachable` takes every selected system of a policy at once and builds the adjacency of the
 projection once for them. It returns one breadth-first tree per start: each node the start
 reaches by one or more edges, in byte order, with its parent, the node before it on a shortest
-path. `evaluate` reads the witness path of a `TS005` line from that tree, and only for a reached
-system that is a finding, so a policy that holds costs one breadth-first search per selected
-system and no path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
+path. `evaluate` counts from those trees how many selected systems reach each node (a selected
+system counts for itself). `nearest` is one breadth-first search from every selected system at
+once, the selected systems in byte order and the targets of each node in byte order: it gives each
+reached node a shortest path from the selected system nearest to it, which is the witness path of
+a `TS005` line. A policy that holds costs one breadth-first search per selected system and no
+path. Design § 16 bounds it: one `TS005` policy over 1,000 systems evaluates within
 5 s in the test profile, both over a chain of 999 edges and over 20,000 edges from each system to
 ones after it (`crates/topospec-core/tests/policy_adversary.rs`, `tests/policy.rs`).
 
@@ -78,11 +81,24 @@ before `demo:p-x`:
 ```text
 TS003 $.policies[demo:lineage]: a cycle in the projection of supersedes: demo:engine, demo:kernel
 TS004 $.policies[demo:layer-matrix]: demo:kernel (primitives) depends on demo:engine (execution) in the projection of build_depends_on; primitives may depend on semantics, primitives
-TS005 $.policies[demo:foundation-independence]: demo:kernel (primitives) reaches demo:studio (composition) in the projection of build_depends_on through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives
+TS005 $.policies[demo:foundation-independence]: demo:tool -> demo:studio (composition) in the projection of build_depends_on is reached from 1 selected system; the nearest, demo:kernel (primitives), reaches demo:studio through demo:kernel -> demo:tool -> demo:studio; primitives may reach semantics, primitives
 ```
 
-A `TS005` line names one witness path: a shortest one, found breadth first with the targets of each
-node taken in byte order. The explanation is not printed; it is the reviewed reason of the policy.
+A `TS005` line is about one edge of the projection, `<source> -> <target> (<layer>)`, by which the
+reach of selected systems leaves the listed layers (design § 22 R15 (8)): its source is a selected
+system, or a system of a listed layer or without a layer that a selected system reaches, and its
+target has a layer outside the list. Two relationships between the same two systems are one edge
+and one finding. The line names the number of selected systems whose reach takes the edge (each
+that is the source or reaches it), and one witness path: a shortest path from the nearest of them
+to the source, then the edge. An edge from a system of a refused layer is no finding, since every
+system behind it is reached through an edge that is one. A witness path of more than eight nodes
+names its first four and its last four with the number left out between them, `a -> b -> c -> d ->
+(6 more) -> w -> x -> y -> z`, so each line is bounded and the lines of every policy grow at most
+linearly with the relationships: one per cycle (TS003, its members), one per refused edge (TS004),
+one per edge out of the listed layers (TS005). Before, each `TS005` line was one reached system of
+one selected system with its whole path, and a chain of 600 systems gave 86,400 lines, 407 MB. The
+findings, their order and their witness paths do not depend on the order of the declarations. The
+explanation is not printed; it is the reviewed reason of the policy.
 
 ## `topospec validate` and `--strict`
 
@@ -132,6 +148,122 @@ when the topology it is in has no system to judge: `target_layers: []` and `reac
 refuse every layered target, and a matrix row for a layer that is not selected is not judged
 but does not make the policy refused.
 
+## Exceptions and approvals
+
+Design § 9.4, § 14, § 20 item 8, § 22 R31. An exception authorizes a deviation from one policy
+for one system or one edge, until its expiry. An approval is a record: an owner approves a
+decision at the digest of the decision as written, at a time. An ecosystem's approval rules say,
+per kind of decision, whose approval it needs. The mechanism is TopoSpec's; the rule is each
+ecosystem's data.
+
+```yaml
+ecosystem:
+  id: demo
+  approval_rules:                            # optional, at most one rule per subject
+    - subject: exception                     # required: exception, transition or change
+      approvers:                             # required, at least one
+        - {role: owner_of_each_affected_system}
+        - {owner: demo:architecture-board}   # a named owner
+exceptions:                                  # optional, in the ecosystem file
+  - id: demo:alpha-may-build-up              # required, an ID (one namespace, TS001)
+    policy_id: demo:layers                   # required, a declared policy (TS002)
+    scope: {kind: system, id: demo:alpha}    # required: a system (or alias) or a relationship
+    rationale: Alpha builds up until its interface moves down   # required, text
+    approval: [demo:alpha-may-build-up/approval]   # optional, declared approvals (TS002)
+    created_revision: sha256:<hex>           # required: the topology revision it was created at
+    expiry: 2027-06-30T00:00:00Z             # required, UTC, YYYY-MM-DDTHH:MM:SSZ
+approvals:                                   # optional, in the ecosystem file
+  - id: demo:alpha-may-build-up/approval     # required, an ID (one namespace, TS001)
+    approver: demo:maintainers               # required, an owner as a system's `owner` names one
+    subject: {kind: exception, id: demo:alpha-may-build-up}   # a declared exception (TS002)
+    revision: sha256:<hex>                   # required: the digest of the exception (below)
+    approved_at: 2026-11-30T12:00:00Z        # required, UTC, YYYY-MM-DDTHH:MM:SSZ
+```
+
+- The subjects: `exception`, an exception; `transition`, the lifecycle transitions of a change
+  (§ 11.1; a graduation is one); `change`, the other operations of a change, on one system or on
+  several (§ 11.2). An approval in the ecosystem file approves an exception; the approvals of a
+  change are held in its change file ([`change.md`](change.md) "Approvals"), since an approval
+  added to the topology would change the digest the change is based on.
+- `owner_of_each_affected_system` requires the owner of each system the decision affects: the
+  system of an exception's scope, or the systems at both ends of the relationship of its scope (a
+  capability or contract end stands for its provider, as in a projection); the system a
+  transition or a relocation moves. A named `owner` is required whatever the decision affects.
+  Each required owner is required once.
+- An ecosystem without a rule for a subject requires no approval of it. A rule, an approver, an
+  exception or an approval that is malformed is `TS-SCHEMA`: an unknown subject, a subject with
+  two rules, no approver, an approver with both or neither of `role` and `owner`, a time not in
+  the form above, a scope of another kind, an approval in the ecosystem file of another subject
+  than an exception.
+- Exceptions are not applied to the findings of policies yet: an exception authorizes a
+  deviation, and its finding stays printed (§ 9.4: an exception never suppresses evidence).
+
+### The digest an approval names
+
+An approval binds to its subject as written: its `revision` is a digest TopoSpec computes over the
+subject, so editing the subject takes its approvals away (design § 22 R31 (11)). The author's
+`created_revision` and `base_revision` are part of what is digested, not what is approved.
+
+- Input. For an exception: the JSON object of its fields as the file writes them, without its
+  `approval` list: `id`, `policy_id`, `scope` (`kind`, `id`), `rationale`, `created_revision`,
+  `expiry`. An alias in the scope stays the alias. Editing any of these, the expiry among them,
+  needs a new approval; adding an approval to the list does not. For a change: the change without
+  its `approvals`: `id`, `base_revision`, `actor` and `operations`, each operation `{op: relocate,
+  system, from, to}` or `{op: transition, system, to}` with its values as written, in their order.
+  One digest serves the approvals of the change's transitions and of its other operations; the
+  `subject.kind` tells them apart.
+- Algorithm and encoding. The canonical JSON of that object, the form of a topology's digest:
+  object keys in byte order, no white space, strings escaped as JSON; its SHA-256, written
+  `sha256:` and 64 lowercase hex digits.
+- `topospec approval digest --spec <file>` prints one line `exception <id> <digest>` per exception
+  of a declaration file, in order of ID; `topospec approval digest --change <file>` prints `change
+  <id> <digest>` for a change file. Exit 2 on bad arguments or a file that does not load, with the
+  loader's lines on stderr.
+
+```console
+$ topospec approval digest --spec fixtures/approval/pass-TS015-approved.yaml
+exception demo:alpha-may-build-up sha256:fc7ee1a02189d17c52a02610e4a1a8b3d6ce9c330bbfa4251a769d741384c17c
+```
+
+An approval also counts only when it was given (`approved_at`) at or before the time of the run;
+an approval of an exception only when given at or before the exception's `expiry` too. The time
+of the run is the clock the expiry is judged against: the command reads it and passes it to the
+core, which reads none.
+
+### TS015
+
+`topospec validate` then checks each exception against the time of the run and the rule for
+exceptions, and prints its findings after the lifecycle findings, sorted by code, path and
+message: for an exception both unapproved and expired, its `approval` lines come before its
+`expiry` line. With `--strict` a `TS015` finding exits 1 (§ 9.4: "Expired exceptions fail strict
+validation"); without it the finding is printed and does not fail the run, as a finding of a
+`mode: report` policy. `topospec check --strict` runs the same checks, each finding a violation of
+its answer ([`conformance.md`](conformance.md)); `topospec check` without `--strict` does not run
+them. `topospec change validate` prints the post-state's `TS015` lines in the same place as
+`validate` and, having no `--strict`, does not fail on them.
+
+| code | finding |
+|---|---|
+| `TS015` | an exception has expired: its `expiry` is not after the time of the run (`$.exceptions[<id>].expiry`); or it references no approval by an owner its rule requires of the subject `{kind: exception, id: <its ID>}` at the exception's digest, given by the time of the run and by its expiry (`$.exceptions[<id>].approval`, one line per owner) |
+
+```text
+TS015 $.exceptions[demo:alpha-may-build-up].approval: exception `demo:alpha-may-build-up` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: exception, id: demo:alpha-may-build-up}` and revision the exception's digest `sha256:fc7ee1a02189d17c52a02610e4a1a8b3d6ce9c330bbfa4251a769d741384c17c`, given by the time of the run and by its expiry; the ecosystem's approval rule for exceptions requires one
+```
+
+[`../fixtures/approval/`](../fixtures/approval/) holds the cases: `fail-TS015-unapproved.yaml`, an
+exception approved by another owner than its system's, and `fail-TS015-expired.yaml`, one that
+expired, each with its twin that passes (`pass-TS015-approved.yaml`, `pass-TS015-unexpired.yaml`);
+and the change cases of [`change.md`](change.md) "Approvals".
+
+The b10x rule (the owner, 2026-11-30): the owner of each affected system approves its exceptions,
+lifecycle transitions and changes, `owner_of_each_affected_system` for every subject
+([`../fixtures/b10x/ecosystem.yaml`](../fixtures/b10x/ecosystem.yaml)).
+
+In the ESS model (`spec/1-governance/policy.yaml`) an approval is the entity `Approval`, recorded by
+`RecordApproval`, which refuses a taken ID; an exception's `approval` and a change's `approvals`
+reference approvals by ID, and the rules are the `Ecosystem` field `approval_rules`. Whether the
+approvals of a decision meet its rule is the Rust checker's, as the predicates of policies are.
+
 ## The b10x policies
 
 [`../fixtures/b10x/policies/`](../fixtures/b10x/policies/) holds the three reviewed boundary
@@ -152,8 +284,8 @@ refuses what the forge refuses, in the same step.
 [`../fixtures/negative/upward-build-edge/`](../fixtures/negative/upward-build-edge/) is the b10x
 fixture, byte for byte, with one relationship appended: `b10x:ess` (semantics) `build_depends_on`
 `b10x:slot` (execution). `topospec validate --strict` and `topospec check --strict` each exit 1
-on it with a TS004 finding of `b10x:layer-matrix`, and with three TS005 findings of
-`b10x:foundation-independence`, one for each foundation that reaches `b10x:slot` through the added
-edge: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
+on it with a TS004 finding of `b10x:layer-matrix`, and with one TS005 finding of
+`b10x:foundation-independence` on the added edge, the one edge out of the foundation layers, reached
+from three foundations: `b10x:cloudspec`, `b10x:ess` and `b10x:substrate`
 (`crates/topospec-cli/tests/negative.rs`, which also holds that the fixture stays b10x plus that
 one edge).

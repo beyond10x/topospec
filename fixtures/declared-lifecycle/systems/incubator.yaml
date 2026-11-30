@@ -1,0 +1,33 @@
+# The systems in the states of the organization `incubator`.
+schema: topospec/0.1
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Try an idea
+    assessments:
+      - {name: graduation, reading: false, reason: The idea is not tried yet}
+  - id: demo:beta
+    kind: tool
+    domain: engineering
+    lifecycle: incubating
+    owner: demo:maintainers
+    purpose: Grow a tool
+    assessments:
+      - {name: graduation, reading: later, reason: No second consumer yet}
+  - id: demo:gamma
+    kind: runtime
+    domain: systems
+    lifecycle: validated
+    owner: demo:maintainers
+    purpose: Run the validated parts
+  - id: demo:delta
+    kind: specification
+    domain: systems
+    lifecycle: graduation-candidate
+    owner: demo:maintainers
+    purpose: Specify the nouns
+    assessments:
+      - {name: graduation, reading: true, reason: The graduation criteria are met}

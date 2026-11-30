@@ -1,7 +1,8 @@
 domain: topospec.policy
 
 summary: >-
-  Policies and the exceptions that authorize a deviation from one (design § 6.1, § 9.1, § 9.4).
+  Policies, the exceptions that authorize a deviation from one, and the approvals an ecosystem
+  requires for its decisions (design § 6.1, § 9.1, § 9.4, § 22 R31).
 
 naming:
   wire: policy
@@ -21,6 +22,55 @@ types:
         What an exception authorizes a deviation for: one system or one edge (§ 9.4), never a
         binding, a policy or an ecosystem, so no blanket waiver for a whole repository
         (§ 22 R14).
+
+  - name: topospec.policy.ApprovalSubjectKind
+    kind: enum
+    variants: [exception, transition, change]
+    naming:
+      summary: >-
+        The kinds of decision an approval approves and an approval rule governs (§ 22 R31): an
+        exception (§ 9.4); the lifecycle transitions of a change (§ 11.1), a graduation among
+        them; and the other operations of a change (§ 11.2), on one system or on several. A
+        closed set.
+
+  # A union for the same reason as ExceptionScope: the subject is an Exception of this block or
+  # a Change (layer 6), which a relation from here could not reference (§ 22 R13 (5)).
+  - name: topospec.policy.ApprovalSubject
+    kind: union
+    tag: kind
+    variants:
+      exception: topospec.shared.ExceptionId
+      transition: topospec.shared.ChangeId
+      change: topospec.shared.ChangeId
+    naming:
+      summary: >-
+        What an approval approves: an exception, or the transitions or the other operations of
+        a change, by the change's ID (§ 22 R31).
+
+  - name: topospec.policy.Approver
+    kind: union
+    tag: role
+    variants:
+      owner_of_each_affected_system:
+      owner: topospec.shared.OwnerRef
+    naming:
+      summary: >-
+        Who an approval rule requires, as a role over the topology (§ 22 R31): the owner of each
+        system the decision affects, or one named owner.
+
+  - name: topospec.policy.ApprovalRule
+    kind: struct
+    fields:
+      - name: subject
+        type: topospec.policy.ApprovalSubjectKind
+        summary: The kind of decision the rule governs.
+      - name: approvers
+        type: List<topospec.policy.Approver>
+        summary: Every approver the rule requires, at least one; each approves the decision.
+    naming:
+      summary: >-
+        Which owners must approve one kind of decision (§ 20 item 8, § 22 R31). The rule is each
+        ecosystem's data; an ecosystem without a rule for a kind requires no approval of it.
 
 entities:
   - name: topospec.policy.Policy
@@ -65,8 +115,9 @@ entities:
     naming:
       summary: >-
         A time-bounded authorization for a deviation from one policy, narrowly scoped to an
-        edge or a system (§ 6.1, § 9.4). It never suppresses evidence; an expired exception
-        fails strict validation.
+        edge or a system (§ 6.1, § 9.4). It never suppresses evidence; an expired exception, or
+        one without the approvals its ecosystem's rule requires, fails strict validation
+        (TS015, § 22 R31).
     identity:
       name: exception_id
       type: topospec.shared.ExceptionId
@@ -78,10 +129,11 @@ entities:
         summary: The edge or system the deviation is authorized for (§ 9.4).
       - name: rationale
         type: String
-      # UNMAPPED: who approves an exception is open (§ 20 item 8, the owner's); the approval is
-      # held as text until the owner decides what it references.
       - name: approval
-        type: String
+        type: List<topospec.shared.ApprovalId>
+        summary: >-
+          The approvals of the exception (§ 9.4 "approver", § 22 R31); the Rust checker holds
+          them to the ecosystem's approval rule for exceptions (TS015).
       - name: created_revision
         type: String
         summary: The topology revision the exception was created at (§ 9.4).
@@ -93,6 +145,11 @@ entities:
         target: topospec.policy.Policy
         cardinality: one
         via: policy_id
+      - name: approvals
+        kind: references
+        target: topospec.policy.Approval
+        cardinality: many
+        via: approval
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
     # One placeholder state (§ 22 R10, R14).
     lifecycle:
@@ -103,3 +160,110 @@ entities:
             A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
             removes it.
       terminal: [Declared]
+
+  - name: topospec.policy.Approval
+    naming:
+      summary: >-
+        An approval (§ 9.4, § 11.4, § 14, § 22 R31): an owner approves an exception, or the
+        transitions or the other operations of a change, as written (by its digest), at a time.
+    identity:
+      name: approval_id
+      type: topospec.shared.ApprovalId
+    fields:
+      - name: approver
+        type: topospec.shared.OwnerRef
+        summary: The owner who approves, as a system's `owner` names one.
+      - name: subject
+        type: topospec.policy.ApprovalSubject
+      - name: revision
+        type: String
+        summary: >-
+          The digest of the subject approved: SHA-256 of the canonical JSON of the exception or
+          the change without its approvals, as `topospec approval digest` prints it (§ 22 R31
+          (11)), so editing the subject takes its approvals away.
+      - name: approved_at
+        type: Timestamp
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]
+
+errors:
+  - name: topospec.policy.ApprovalIdTaken
+    summary: An approval holds the ID, so nothing was recorded (TS001).
+
+# An approval is recorded; whether the approvals of a decision meet its ecosystem's rule is the
+# Rust checker's (TS013, TS015), as the predicates of policies are (§ 22 R10, R31).
+commands:
+  - name: topospec.policy.RecordApproval
+    naming:
+      wire: record-approval
+      display: Record an approval
+    input:
+      - name: approval_id
+        type: topospec.shared.ApprovalId
+      - name: approver
+        type: topospec.shared.OwnerRef
+      - name: subject
+        type: topospec.policy.ApprovalSubject
+      - name: revision
+        type: String
+      - name: approved_at
+        type: Timestamp
+    outcomes:
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.policy.ApprovalIdTaken
+        summary: An approval holds the ID, so nothing was recorded.
+      - name: recorded
+        creates: topospec.policy.Approval
+        instance: approval_id
+        sets:
+          approver: input.approver
+          subject: input.subject
+          revision: input.revision
+          approved_at: input.approved_at
+        emits:
+          - topospec.policy.ApprovalRecorded
+        payload:
+          topospec.policy.ApprovalRecorded:
+            approval_id: input.approval_id
+            approver: input.approver
+        summary: The approval is recorded.
+
+events:
+  - name: topospec.policy.ApprovalRecorded
+    naming:
+      summary: An owner approved a decision (RecordApproval).
+    fields:
+      - name: approval_id
+        type: topospec.shared.ApprovalId
+      - name: approver
+        type: topospec.shared.OwnerRef
+
+# The conformance suite observes an approval through a view of every field the command sets
+# (§ 22 R14 (15)).
+views:
+  - name: topospec.policy.ApprovalById
+    source: topospec.policy.Approval
+    consistency: read_your_writes
+    fields:
+      - name: approval_id
+        type: topospec.shared.ApprovalId
+      - name: approver
+        type: topospec.shared.OwnerRef
+      - name: subject
+        type: topospec.policy.ApprovalSubject
+      - name: revision
+        type: String
+      - name: approved_at
+        type: Timestamp
+    naming:
+      wire: approval-by-id
+      display: Approval by ID

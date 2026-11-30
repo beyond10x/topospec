@@ -1,0 +1,13 @@
+{
+  "at": "2026-11-30T10:52:51Z",
+  "actor": "human:operator",
+  "artifact": "story:declared-lifecycle",
+  "kind": "story",
+  "revision": 10,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "CI Check and Slow on PR 5 at b49093e",
+    "reference": "https://github.com/beyond10x/topospec/actions/runs/46403857280"
+  }
+}

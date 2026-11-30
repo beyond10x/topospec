@@ -83,7 +83,8 @@ closed_enum! {
 }
 
 closed_enum! {
-    /// The one current lifecycle state of a system (§ 6.3, § 11.1).
+    /// The six default lifecycle states of a system (§ 6.3, § 11.1): the states of an ecosystem
+    /// that declares no lifecycle of its own (`crate::lifecycle`, design § 22 R30).
     Lifecycle {
         Experimental => "experimental",
         Incubating => "incubating",
@@ -202,9 +203,105 @@ pub struct Topology {
     /// so a topology without policies keeps the digest it had before policies were read.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub policies: Vec<Policy>,
+    /// The exceptions of the topology (§ 9.4, design § 22 R31); absent from the canonical form
+    /// when there are none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exceptions: Vec<Exception>,
+    /// The approvals of its exceptions (design § 22 R31); absent from the canonical form when
+    /// there are none. The approvals of a change are held in its change file.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub approvals: Vec<Approval>,
 }
 
-/// The governance scope of the topology (§ 6.1).
+closed_enum! {
+    /// What an approval approves, and what an approval rule names (design § 22 R31): an
+    /// exception (§ 9.4), a lifecycle transition of a change (§ 11.1; a graduation is one), or a
+    /// change's other operations, on one system or on several (§ 11.2).
+    ApprovalSubjectKind {
+        Exception => "exception",
+        Transition => "transition",
+        Change => "change",
+    }
+}
+
+closed_enum! {
+    /// A role over the topology that names approvers (design § 22 R31).
+    ApproverRole {
+        OwnerOfEachAffectedSystem => "owner_of_each_affected_system",
+    }
+}
+
+/// Who an approval rule requires: the owners a role names, or one named owner. Authored as
+/// `{role: owner_of_each_affected_system}` or `{owner: <owner>}`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(untagged)]
+pub enum Approver {
+    Role { role: ApproverRole },
+    Owner { owner: String },
+}
+
+/// The approvers an ecosystem requires for one kind of decision (design § 22 R31).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ApprovalRule {
+    pub subject: ApprovalSubjectKind,
+    pub approvers: Vec<Approver>,
+}
+
+/// What an approval approves: an exception by its ID, or the transitions or the other
+/// operations of a change by the change's ID.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+pub struct ApprovalSubject {
+    pub kind: ApprovalSubjectKind,
+    pub id: String,
+}
+
+/// An approval (design § 22 R31): who approved what, at which topology revision, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Approval {
+    pub id: String,
+    /// An owner, as a system's `owner` names one.
+    pub approver: String,
+    pub subject: ApprovalSubject,
+    /// The revision of the subject approved: the digest of the exception
+    /// (`crate::approval::exception_digest`) or of the change (`crate::approval::change_digest`).
+    /// Another revision is no approval.
+    pub revision: String,
+    /// When it was given, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub approved_at: String,
+}
+
+closed_enum! {
+    /// What an exception's scope names: one system or one relationship (§ 9.4, design § 22 R14).
+    ExceptionScopeKind {
+        System => "system",
+        Relationship => "relationship",
+    }
+}
+
+/// The edge or system an exception authorizes a deviation for (§ 9.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ExceptionScope {
+    pub kind: ExceptionScopeKind,
+    pub id: String,
+}
+
+/// A time-bounded authorization for a deviation from one policy (§ 6.1, § 9.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Exception {
+    pub id: String,
+    pub policy_id: String,
+    pub scope: ExceptionScope,
+    pub rationale: String,
+    /// The IDs of its approvals.
+    pub approval: Vec<String>,
+    pub created_revision: String,
+    /// When it expires, `YYYY-MM-DDTHH:MM:SSZ`.
+    pub expiry: String,
+}
+
+/// The governance scope of the topology (§ 6.1), with the system lifecycle and the assessments
+/// it declares (design § 22 R30). Both are absent from the canonical form when it declares none,
+/// so such a topology keeps the digest it had before they were read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Ecosystem {
     pub id: String,
@@ -212,9 +309,58 @@ pub struct Ecosystem {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub purpose: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_lifecycle: Option<SystemLifecycle>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<AssessmentKind>,
+    /// Who approves which kind of decision, at most one rule per kind (design § 22 R31); absent
+    /// from the canonical form when it declares none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub approval_rules: Vec<ApprovalRule>,
 }
 
-/// A system (§ 6.1, § 6.3) with the bindings, capabilities and contracts it holds.
+/// The lifecycle an ecosystem declares for its systems, in place of the six default states and
+/// their transitions (§ 6.3, § 11.1; design § 22 R30).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SystemLifecycle {
+    pub states: Vec<DeclaredState>,
+    pub transitions: Vec<DeclaredTransition>,
+}
+
+/// A state of a declared lifecycle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeclaredState {
+    pub name: String,
+    pub requirements: Vec<String>,
+    /// The organization a system in the state belongs to; absent where the state keeps the
+    /// system's organization.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub organization: Option<String>,
+    /// Whether no transition leaves the state.
+    pub terminal: bool,
+}
+
+/// A transition of a declared lifecycle, from one declared state to another.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeclaredTransition {
+    pub from: String,
+    pub to: String,
+    pub requirements: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// An assessment an ecosystem declares, with the readings a system's assessment of its name may
+/// give.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AssessmentKind {
+    pub name: String,
+    pub readings: Vec<String>,
+}
+
+/// A system (§ 6.1, § 6.3) with the bindings, capabilities and contracts it holds, and the
+/// assessments it records (design § 22 R30). `lifecycle` is a state of the lifecycle its ecosystem
+/// declares, or of the six default states (`crate::lifecycle` checks which).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct System {
     pub id: String,
@@ -224,12 +370,25 @@ pub struct System {
     pub domain: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layer: Option<Layer>,
-    pub lifecycle: Lifecycle,
+    pub lifecycle: String,
     pub owner: String,
     pub purpose: String,
     pub bindings: Vec<Binding>,
     pub capabilities: Vec<Capability>,
     pub contracts: Vec<Contract>,
+    /// Absent from the canonical form when empty, so a system without assessments keeps its
+    /// digest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<Assessment>,
+}
+
+/// An assessment a system records: an assessment its ecosystem declares, one of the readings
+/// declared for it, and why (design § 22 R30).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Assessment {
+    pub name: String,
+    pub reading: String,
+    pub reason: String,
 }
 
 /// A physical realization of the system that holds it (§ 6.6).
@@ -306,7 +465,7 @@ impl Topology {
 }
 
 /// Writes `value` with object keys in byte order, whatever order the JSON map keeps.
-fn write_canonical(value: &serde_json::Value, out: &mut String) {
+pub(crate) fn write_canonical(value: &serde_json::Value, out: &mut String) {
     match value {
         serde_json::Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();
