@@ -3,10 +3,11 @@
 What `topospec discover` writes: observations of the realization of a topology, each read by
 one collector at one immutable revision (design § 10.2, § 10.3). The record follows the
 `Observation` entity of `spec/5-evidence/observation.yaml`; `topospec_core::observe` reads and
-writes it, and adapters in `crates/topospec-adapters` produce it. Version 0.1 of the file does
-not yet carry the entity's `confidence`, `attribution` and `artifact_digest` (§ 22 R14): no
-reader of this file uses them yet, and the GitHub adapter's observations are all exact reads of
-one repository each.
+writes it, and adapters in `crates/topospec-adapters` produce it. Every field the entity
+requires is in the record, `confidence` and `attribution` included (§ 22 R14 (6), R22). The
+entity's one optional field, `artifact_digest`, is not written: a read of the GitHub API has no
+artifact to hash. The schema stays `topospec-observations/0.1`, as nothing outside this
+repository reads the file yet (R22).
 
 ## Shape
 
@@ -29,7 +30,9 @@ one repository each.
       "source": "https://github.com/beyond10x/ess",
       "revision": "<40-hex commit>",
       "collector": "topospec-github@0.1.0",
-      "observed_at": "2026-11-30T12:00:00Z"
+      "observed_at": "2026-11-30T12:00:00Z",
+      "confidence": "exact-api",
+      "attribution": "exact"
     }
   ]
 }
@@ -49,11 +52,20 @@ one repository each.
   `repository` assertion it is the head commit of the default branch.
 - `collector`: `<name>@<version>` of the adapter.
 - `observed_at`: when the adapter read the evidence, UTC, `YYYY-MM-DDTHH:MM:SSZ`.
+- `confidence`: how sure the collector is of the assertion, text that is not empty (§ 10.3
+  writes `exact-manifest` for a manifest read). The GitHub adapter writes `exact-api`: the API's
+  own record of the repository.
+- `attribution`: `exact` when the observation is attributable to its subject alone, `ambiguous`
+  when it is not (§ 6.6). The GitHub adapter writes `ambiguous` for every binding of a repository
+  that is bound to more than one system, one observation per binding; a system with two bindings
+  to one repository is still `exact`. Two bindings name one repository when the API gives them
+  one `<owner>/<name>`, so an old name that redirects counts with the new one. The ambiguity does
+  not lower `confidence`: the facts are exact, only the system they belong to is not (R22).
 
 The file is written two-space indented with keys in the order above and a final newline. A
-reader refuses an unknown key, a schema other than `topospec-observations/0.1`, a value outside
-a closed set, a malformed ID, revision, collector or time, two observations with one ID, and a
-file over 16 MiB.
+reader refuses an unknown or a missing key, a schema other than `topospec-observations/0.1`, a
+value outside a closed set, a malformed ID, revision, collector or time, an empty confidence,
+two observations with one ID, and a file over 16 MiB.
 
 ## `topospec discover --adapter github`
 
@@ -69,31 +81,48 @@ credential: the adapter reads no token, so public repositories only (§ 22 R2), 
 anonymous rate limit.
 
 1. Per owner, its repository listing `/users/<owner>/repos?per_page=100`, page by page along the
-   `Link` header's `rel="next"`, at most 100 pages.
+   `Link` header's `rel="next"`, at most 100 pages. A 404 on the first page (an owner that was
+   renamed, or that the API does not show) lists nothing, and step 2 looks up each of its
+   bindings; a 404 on a later page fails the run.
 2. For a binding the listing does not hold, `/repos/<owner>/<name>`, following up to 3 redirects
-   on `api.github.com`. GitHub answers a renamed or transferred repository's old name that way;
-   the observation then carries the new name in `repository` and `source`.
+   on `api.github.com`. GitHub answers a renamed or transferred repository's old name, and a
+   repository of a renamed owner, that way; the observation then carries the new location in
+   `repository` and `source`.
 3. Per binding, the default branch's head commit, `/repos/<owner>/<name>/commits/<branch>` with
    `Accept: application/vnd.github.sha`.
+
+A URL is requested once per run, however many bindings need it, so a recording holds each URL
+once and replays.
 
 Every live request is bounded, so a run cannot hang on a stalled server: connecting, the TLS
 handshake included, within 10 s, and the whole request, from its start to the last byte of its
 body, within 30 s. `--timeout <seconds>` (1 to 300) replaces the 30 s; connecting is then
 bounded by 10 s or that value, whichever is shorter. The recorded run over the six bindings of
-`fixtures/b10x/` made 7 requests.
+`fixtures/b10x/` made 7 requests. The request bound is tested against a stalled server on the
+loopback interface; the connect bound is tested only as its constant
+(`http::the_live_transport_bounds_the_connection_and_the_request`), since a connection that
+stalls before it is accepted needs a route off the loopback interface, which the test step does
+not have.
 
 `--api <url>` replaces the API's base URL `https://api.github.com` with another `https://` URL
 (a proxy, or a test server: the stalled-server test runs against one on the loopback
 interface). Locators still name `https://github.com/`; links and redirects must stay on that
-base URL.
+base URL. A URL with a user or a password in it is refused with exit 2, and the message does
+not repeat it: every adapter message and every recording names URLs built on the base URL.
 
 Exit codes (design § 12.2): 0 the output is written; 2 invalid arguments, spec or recording;
-4 the adapter failed or the output could not be written. The adapter fails, naming itself
+4 the adapter failed or the output could not be written. A recording is invalid when its
+`responses.json` does not parse, has an unknown or a missing key or a value of the wrong type,
+a `recorded_at` that is not a UTC time `YYYY-MM-DDTHH:MM:SSZ`, a body name that is not a plain
+file name or a URL recorded twice; the message names the file and the JSON path
+(`…/responses.json: $.recorded_at: …`). The adapter fails, naming itself
 (`topospec discover: github: …`), on a rate-limit response (403 with no requests remaining or a
 `Retry-After`, or 429; the message gives the reset time when the API sends one), on any other
 status it does not expect, on a repository the API does not show (404), on a body it cannot
 read, on a request over its timeout (`no response from <url>: timeout: …`), and on a link or
-redirect off the API's base URL. A failed run writes no output.
+redirect off the API's base URL. A failed run writes no output. The output is written to a
+temporary file beside it (`.<name>.<pid>.tmp`) and renamed into place, so a write that fails
+leaves a previous file as it was.
 
 ### Recordings
 
@@ -130,7 +159,10 @@ keeps nothing of the request.
   ```
 
   The test step replays that recording and compares the result with the committed file byte for
-  byte. Each revision was the head of the repository's default branch at `observed_at`.
+  byte. Each revision was the head of the repository's default branch at `observed_at`. A change
+  of the record is regenerated from the recording, without a request (`--replay
+  fixtures/adapters/github/b10x` in place of `--record`); R22 added `confidence` and
+  `attribution` that way.
 - `fixtures/adapters/github/paginated/`, `rate-limited/`, `renamed/`: hand-written recordings
   with invented names (`example-org`), each beside the spec it is replayed for.
 - No body under `fixtures/adapters/github/` is over 16 KiB, and the live recording holds only

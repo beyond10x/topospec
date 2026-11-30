@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use topospec_core::observe::is_timestamp;
 
 /// The response headers an adapter reads, and so the only ones a recording keeps.
 pub const KEPT_HEADERS: &[&str] = &[
@@ -98,22 +99,22 @@ impl Replay {
         let index_path = dir.join(INDEX);
         let text = std::fs::read_to_string(&index_path)
             .map_err(|error| format!("cannot read {}: {error}", index_path.display()))?;
-        let index: Index = serde_json::from_str(&text)
-            .map_err(|error| format!("{}: {error}", index_path.display()))?;
+        let index = read_index(&text)
+            .map_err(|(path, message)| format!("{}: {path}: {message}", index_path.display()))?;
         if index.responses.len() > MAX_RECORDED {
             return Err(format!(
-                "{}: over {MAX_RECORDED} responses",
+                "{}: $.responses: over {MAX_RECORDED} responses",
                 index_path.display()
             ));
         }
         let mut responses = BTreeMap::new();
-        for entry in index.responses {
+        for (position, entry) in index.responses.into_iter().enumerate() {
             let body = match &entry.body {
                 None => Vec::new(),
                 Some(name) => {
                     if !is_plain_name(name) {
                         return Err(format!(
-                            "{}: body {name:?} is not a plain file name",
+                            "{}: $.responses[{position}].body: {name:?} is not a plain file name",
                             index_path.display()
                         ));
                     }
@@ -139,7 +140,7 @@ impl Replay {
             };
             if responses.insert(entry.url.clone(), response).is_some() {
                 return Err(format!(
-                    "{}: {} is recorded twice",
+                    "{}: $.responses[{position}].url: {} is recorded twice",
                     index_path.display(),
                     entry.url
                 ));
@@ -155,6 +156,40 @@ impl Replay {
     pub fn recorded_at(&self) -> &str {
         &self.recorded_at
     }
+}
+
+/// The index of a recording, or the JSON path of what is wrong in it and why: an unknown or
+/// missing key, a value of the wrong type, a `recorded_at` that is not a UTC time.
+fn read_index(text: &str) -> Result<Index, (String, String)> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Top {
+        recorded_at: Option<serde_json::Value>,
+        responses: Vec<serde_json::Value>,
+    }
+    let top: Top =
+        serde_json::from_str(text).map_err(|error| ("$".to_string(), error.to_string()))?;
+    let recorded_at = match top.recorded_at {
+        Some(serde_json::Value::String(time)) if is_timestamp(&time) => time,
+        Some(other) => {
+            return Err((
+                "$.recorded_at".to_string(),
+                format!("{other} is not a UTC time YYYY-MM-DDTHH:MM:SSZ"),
+            ));
+        }
+        None => return Err(("$.recorded_at".to_string(), "is missing".to_string())),
+    };
+    let mut responses = Vec::with_capacity(top.responses.len());
+    for (position, entry) in top.responses.into_iter().enumerate() {
+        responses.push(
+            serde_json::from_value(entry)
+                .map_err(|error| (format!("$.responses[{position}]"), error.to_string()))?,
+        );
+    }
+    Ok(Index {
+        recorded_at,
+        responses,
+    })
 }
 
 /// A file name with no directory part: not empty, not `.` or `..`, no `/` or `\`.

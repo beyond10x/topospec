@@ -4,11 +4,14 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use topospec_adapters::github::{COLLECTOR, Error, READ_FIELDS, discover, trim_for_recording};
+use topospec_adapters::github::{
+    COLLECTOR, CONFIDENCE, Error, READ_FIELDS, discover, trim_for_recording,
+};
 use topospec_adapters::http::{Replay, Response, Transport};
-use topospec_core::load::load_and_resolve_file;
+use topospec_core::load::{load_and_resolve_file, load_str};
 use topospec_core::model::Topology;
-use topospec_core::observe::{Assertion, RepositoryAssertion, Visibility};
+use topospec_core::observe::{Assertion, Attribution, RepositoryAssertion, Visibility};
+use topospec_core::resolve::resolve;
 
 const OBSERVED_AT: &str = "2026-11-30T12:00:00Z";
 
@@ -353,5 +356,171 @@ fn the_recorded_fixtures_are_small_and_the_live_one_is_trimmed() {
         bodies >= 10,
         "{bodies} bodies found under {}",
         root.display()
+    );
+}
+
+/// An ecosystem of `bindings`, each `(system, binding, locator)`; a system named twice holds
+/// both of its bindings.
+fn ecosystem(bindings: &[(&str, &str, &str)]) -> Topology {
+    let mut systems: Vec<(&str, Vec<(&str, &str)>)> = Vec::new();
+    for (system, binding, locator) in bindings {
+        match systems.iter_mut().find(|(id, _)| id == system) {
+            Some((_, held)) => held.push((binding, locator)),
+            None => systems.push((system, vec![(binding, locator)])),
+        }
+    }
+    let mut text =
+        String::from("schema: topospec/0.1\necosystem:\n  id: demo\n  name: Demo\nsystems:\n");
+    for (system, held) in systems {
+        text.push_str(&format!(
+            "  - id: {system}\n    kind: specification\n    domain: systems\n    \
+             lifecycle: incubating\n    owner: demo:maintainers\n    purpose: Define the nouns\n    \
+             bindings:\n"
+        ));
+        for (binding, locator) in held {
+            text.push_str(&format!(
+                "      - id: {binding}\n        kind: repository\n        locator: {locator}\n"
+            ));
+        }
+    }
+    let topology = load_str(&text).expect("the ecosystem loads");
+    resolve(&topology).expect("the ecosystem resolves");
+    topology
+}
+
+const ALPHA_HEAD: &str = "https://api.github.com/repos/example-org/alpha/commits/main";
+const COMMIT: &str = "1111111111111111111111111111111111111111";
+
+/// Design § 6.6 and § 10.3: an observation of the one system a repository is bound to is an
+/// exact attribution, read from the API's own record of the repository (`exact-api`).
+#[test]
+fn a_repository_bound_to_one_system_is_an_exact_attribution() {
+    let mut canned = Canned::default()
+        .with(LISTING, 200, &[], &format!("[{ALPHA}]"))
+        .with(ALPHA_HEAD, 200, &[], COMMIT);
+    let discovery =
+        discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect("discovery succeeds");
+    let observation = &discovery.observations.observations()[0];
+    assert_eq!(observation.confidence, CONFIDENCE);
+    assert_eq!(CONFIDENCE, "exact-api");
+    assert_eq!(observation.attribution, Attribution::Exact);
+}
+
+/// One system with two bindings to one repository: the repository is attributable to that
+/// system, so both observations are exact. Each URL is requested once, so a recording of the run
+/// holds no URL twice and replays.
+#[test]
+fn two_bindings_of_one_system_to_one_repository_are_exact_and_request_each_url_once() {
+    let topology = ecosystem(&[
+        (
+            "demo:alpha",
+            "demo:alpha/repository",
+            "https://github.com/example-org/alpha",
+        ),
+        (
+            "demo:alpha",
+            "demo:alpha/mirror",
+            "https://github.com/Example-Org/alpha.git",
+        ),
+    ]);
+    let mut canned = Canned::default()
+        .with(LISTING, 200, &[], &format!("[{ALPHA}]"))
+        .with(ALPHA_HEAD, 200, &[], COMMIT);
+    let discovery = discover(&topology, &mut canned, OBSERVED_AT).expect("discovery succeeds");
+    let observations = discovery.observations.observations();
+    assert_eq!(observations.len(), 2);
+    for observation in observations {
+        assert_eq!(
+            observation.attribution,
+            Attribution::Exact,
+            "{observation:?}"
+        );
+    }
+    assert_eq!(canned.requests, 2, "the listing and the head, once each");
+}
+
+/// Two systems bound to one repository under two names, the old one redirected to the new one:
+/// the repository is the same, so both observations are ambiguous (§ 6.6), and the shared URLs
+/// are requested once.
+#[test]
+fn a_repository_bound_to_two_systems_under_two_names_is_ambiguous_for_both() {
+    let topology = ecosystem(&[
+        (
+            "demo:alpha",
+            "demo:alpha/repository",
+            "https://github.com/example-org/alpha",
+        ),
+        (
+            "demo:beta",
+            "demo:beta/repository",
+            "https://github.com/example-org/old-alpha",
+        ),
+    ]);
+    let mut canned = Canned::default()
+        .with(LISTING, 200, &[], &format!("[{ALPHA}]"))
+        .with(
+            "https://api.github.com/repos/example-org/old-alpha",
+            301,
+            &[("location", "https://api.github.com/repositories/1")],
+            "{}",
+        )
+        .with("https://api.github.com/repositories/1", 200, &[], ALPHA)
+        .with(ALPHA_HEAD, 200, &[], COMMIT);
+    let discovery = discover(&topology, &mut canned, OBSERVED_AT).expect("discovery succeeds");
+    let observations = discovery.observations.observations();
+    assert_eq!(observations.len(), 2);
+    for observation in observations {
+        assert_eq!(
+            observation.attribution,
+            Attribution::Ambiguous,
+            "{observation:?}"
+        );
+        assert_eq!(observation.confidence, CONFIDENCE);
+        assert_eq!(
+            repository(&observation.assertion).repository,
+            "example-org/alpha"
+        );
+    }
+    assert_eq!(
+        canned.requests, 4,
+        "listing, old name, redirect target, head"
+    );
+}
+
+/// A 404 on a later page of a listing is not an absent owner: it ends the run.
+#[test]
+fn a_404_after_the_first_page_of_a_listing_is_an_adapter_failure() {
+    let page_2 = "https://api.github.com/users/example-org/repos?per_page=100&page=2";
+    let mut canned = Canned::default()
+        .with(
+            LISTING,
+            200,
+            &[("link", &format!("<{page_2}>; rel=\"next\""))],
+            "[]",
+        )
+        .with(page_2, 404, &[], r#"{"message": "Not Found"}"#);
+    let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("404");
+    assert!(matches!(error, Error::Response { .. }), "{error:?}");
+}
+
+/// An owner whose listing answers 404 and whose repository answers 404 too: the binding is
+/// not found, named with its repository URL.
+#[test]
+fn an_unknown_owner_falls_back_to_the_lookup_and_is_not_found() {
+    let mut canned = Canned::default()
+        .with(LISTING, 404, &[], r#"{"message": "Not Found"}"#)
+        .with(
+            "https://api.github.com/repos/example-org/alpha",
+            404,
+            &[],
+            r#"{"message": "Not Found"}"#,
+        );
+    let error = discover(&topology("rate-limited"), &mut canned, OBSERVED_AT).expect_err("404");
+    assert_eq!(
+        error,
+        Error::NotFound {
+            binding: "demo:alpha/repository".to_string(),
+            url: "https://api.github.com/repos/example-org/alpha".to_string(),
+        }
     );
 }
