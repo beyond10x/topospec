@@ -1,0 +1,12 @@
+{
+  "at": "2026-11-30T01:36:04Z",
+  "actor": "human:operator",
+  "artifact": "story:foundation-review",
+  "kind": "story",
+  "revision": 6,
+  "change": {
+    "change": "evidence",
+    "kind": "test_result",
+    "source": "docs/design/m0-foundation-review.md § 1: 13 needs, each with a repository:path:line citation, a CLI help citation or gap; checked by reading the table"
+  }
+}
