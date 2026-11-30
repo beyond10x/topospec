@@ -22,9 +22,9 @@ systems:
   - bindings:
       - locator: beta-core
         kind: package
-        id: demo:beta/package
+        id: demo:beta.package
       - kind: repository
-        id: demo:beta/repository
+        id: demo:beta.repository
         locator: https://example.org/demo/beta
     owner: demo:maintainers
     id: demo:beta
@@ -39,7 +39,7 @@ systems:
     id: demo:alpha
     bindings:
       - locator: https://example.org/demo/alpha
-        id: demo:alpha/repository
+        id: demo:alpha.repository
         kind: repository
     purpose: Define the nouns
     kind: specification

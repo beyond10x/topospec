@@ -10,3 +10,4 @@ pub mod model;
 pub mod observe;
 pub mod policy;
 pub mod resolve;
+mod yaml_tag;

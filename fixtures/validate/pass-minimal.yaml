@@ -11,7 +11,7 @@ systems:
     owner: demo:maintainers
     purpose: Define the nouns
     bindings:
-      - id: demo:alpha/repository
+      - id: demo:alpha.repository
         kind: repository
         locator: https://example.org/demo/alpha
   - id: demo:beta
@@ -22,10 +22,10 @@ systems:
     owner: demo:maintainers
     purpose: Read the nouns
     bindings:
-      - id: demo:beta/repository
+      - id: demo:beta.repository
         kind: repository
         locator: https://example.org/demo/beta
-      - id: demo:beta/package
+      - id: demo:beta.package
         kind: package
         locator: beta-core
   - id: demo:gamma

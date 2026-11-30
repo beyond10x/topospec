@@ -170,6 +170,7 @@ closed_enum! {
         AliasAmbiguous => "TS-ALIAS-AMBIGUOUS",
         AliasCycle => "TS-ALIAS-CYCLE",
         IdChars => "TS-ID-CHARS",
+        InputSize => "TS-INPUT-SIZE",
     }
 }
 
@@ -331,9 +332,30 @@ impl Diagnostic {
 }
 
 impl fmt::Display for Diagnostic {
+    /// One line: control characters and Unicode line and paragraph separators in the path and the
+    /// message are escaped (`\n`, `\r`, `\t`, else `\u{hex}`), so input text cannot split a
+    /// finding or forge another.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} {}: {}", self.code, self.path, self.message)
+        write!(f, "{} ", self.code)?;
+        write_escaped(f, &self.path)?;
+        f.write_str(": ")?;
+        write_escaped(f, &self.message)
     }
+}
+
+fn write_escaped(f: &mut fmt::Formatter<'_>, text: &str) -> fmt::Result {
+    for c in text.chars() {
+        match c {
+            '\n' => f.write_str("\\n")?,
+            '\r' => f.write_str("\\r")?,
+            '\t' => f.write_str("\\t")?,
+            c if c.is_control() || c == '\u{2028}' || c == '\u{2029}' => {
+                write!(f, "\\u{{{:x}}}", c as u32)?
+            }
+            c => write!(f, "{c}")?,
+        }
+    }
+    Ok(())
 }
 
 impl Ord for Diagnostic {
