@@ -1,0 +1,42 @@
+# An ecosystem that declares its own system lifecycle and one assessment (docs/format.md
+# "Declared lifecycle", design § 22 R30): eight states, two of them (`graduation-candidate`,
+# `maintained`) not among the six default states of § 6.3, eleven transitions, the
+# organization a system belongs to in each state, and the assessment `graduation` with three
+# readings. Neutral names: no system here is a real one.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+  name: Demo
+  purpose: Incubate systems and graduate them to a steward
+  system_lifecycle:
+    states:
+      - {name: experimental, organization: incubator}
+      - {name: incubating, organization: incubator}
+      - {name: validated, organization: incubator}
+      - name: graduation-candidate
+        organization: incubator
+        requirements: [approved graduation proposal under review]
+      - {name: graduated, organization: steward}
+      - {name: maintained, organization: steward}
+      - {name: deprecated}
+      - {name: retired, terminal: true}
+    transitions:
+      - {from: experimental, to: incubating}
+      - {from: experimental, to: retired, note: abandonment}
+      - {from: incubating, to: validated}
+      - {from: incubating, to: retired, note: abandonment or consolidation}
+      - {from: validated, to: graduation-candidate, requirements: [graduation criteria met]}
+      - from: graduation-candidate
+        to: graduated
+        requirements: [approval, migration plan executed]
+      - {from: graduation-candidate, to: validated, note: proposal declined}
+      - {from: graduated, to: maintained}
+      - {from: maintained, to: deprecated, requirements: [replacement or end-of-support plan]}
+      - {from: graduated, to: deprecated, requirements: [replacement or end-of-support plan]}
+      - {from: deprecated, to: retired, requirements: [no consumer still requires it]}
+  assessments:
+    - {name: graduation, readings: [true, false, later]}
+system_files:
+  - systems/incubator.yaml
+  - systems/steward.yaml
+  - systems/sunset.yaml

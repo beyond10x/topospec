@@ -20,6 +20,19 @@ pub struct Resolved {
     pub topology: Topology,
     /// Each alias name and the system ID its chain ends at.
     pub aliases: BTreeMap<String, String>,
+    /// Each system declared in a system file, by ID, and that file's place in findings,
+    /// `$.system_files[<name>]`; empty for a topology not read from files
+    /// (`load::load_and_resolve_file` fills it).
+    pub system_files: BTreeMap<String, String>,
+}
+
+impl Resolved {
+    /// The path of the system `id` in findings: `$.systems[<id>]`, rooted at its system file
+    /// where it was declared in one.
+    pub fn system_path(&self, id: &str) -> String {
+        let root = self.system_files.get(id).map_or("$", String::as_str);
+        format!("{root}.systems[{id}]")
+    }
 }
 
 /// Checks identities, aliases and references of `topology`; the diagnostics come sorted.
@@ -42,6 +55,7 @@ pub fn resolve(topology: &Topology) -> Result<Resolved, Vec<Diagnostic>> {
         Ok(Resolved {
             topology: topology.clone(),
             aliases,
+            system_files: BTreeMap::new(),
         })
     } else {
         Err(canonical_order(diagnostics))
@@ -51,6 +65,22 @@ pub fn resolve(topology: &Topology) -> Result<Resolved, Vec<Diagnostic>> {
 /// Every ID-typed field of `topology`, with its path.
 fn id_fields(topology: &Topology) -> Vec<(String, &str)> {
     let mut fields = vec![("$.ecosystem.id".to_string(), topology.ecosystem.id.as_str())];
+    for state in topology
+        .ecosystem
+        .system_lifecycle
+        .iter()
+        .flat_map(|l| &l.states)
+    {
+        if let Some(organization) = &state.organization {
+            fields.push((
+                format!(
+                    "$.ecosystem.system_lifecycle.states[{}].organization",
+                    state.name
+                ),
+                organization,
+            ));
+        }
+    }
     for system in &topology.systems {
         let path = format!("$.systems[{}]", system.id);
         fields.push((format!("{path}.id"), &system.id));

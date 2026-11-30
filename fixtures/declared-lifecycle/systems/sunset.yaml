@@ -1,0 +1,15 @@
+# The systems in the states of no organization.
+schema: topospec/0.1
+systems:
+  - id: demo:eta
+    kind: tool
+    domain: engineering
+    lifecycle: deprecated
+    owner: demo:stewards
+    purpose: Wait for its replacement
+  - id: demo:theta
+    kind: documentation
+    domain: engineering
+    lifecycle: retired
+    owner: demo:stewards
+    purpose: Keep the old identity

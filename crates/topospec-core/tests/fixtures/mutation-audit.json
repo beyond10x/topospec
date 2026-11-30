@@ -7,14 +7,14 @@
     "baseline": {
       "not_scored": [],
       "refusals": 0,
-      "scenarios": 68
+      "scenarios": 97
     },
     "counts": {
       "equivalent": 0,
       "inconclusive": 0,
-      "killed": 39,
-      "mutants": 51,
-      "stillborn": 12,
+      "killed": 73,
+      "mutants": 90,
+      "stillborn": 17,
       "survived": 0,
       "unwitnessed": 0
     },
@@ -29,6 +29,61 @@
           "cause": "ESS-COMMAND-007",
           "code": "ESS-MUTATE-002",
           "message": "outcome `relocated` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemAssessed` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.AssessSystem/assessed/topospec.ecosystem.SystemAssessed",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `assessed` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.EcosystemDeclared` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.DeclareEcosystem/declared/topospec.ecosystem.EcosystemDeclared",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `declared` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemLifecycleDeclared` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/topospec.ecosystem.SystemLifecycleDeclared",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `declared` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemDeclaredStateChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.EnterDeclaredState/entered/topospec.ecosystem.SystemDeclaredStateChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `entered` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
+        },
+        "verdict": "stillborn"
+      },
+      {
+        "change": "`topospec.ecosystem.SystemDeclaredStateChanged` is no longer emitted",
+        "class": "emit-drop",
+        "id": "emit-drop/topospec.ecosystem.TakeDeclaredTransition/taken/topospec.ecosystem.SystemDeclaredStateChanged",
+        "stillborn": {
+          "cause": "ESS-COMMAND-007",
+          "code": "ESS-MUTATE-002",
+          "message": "outcome `taken` neither emits an event nor names an error, so nothing about it is observable and no test can check it"
         },
         "verdict": "stillborn"
       },
@@ -139,7 +194,7 @@
           "topospec.change.RelocateSystem/outcome/binding-of-another-system"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -150,7 +205,7 @@
           "topospec.change.RelocateSystem/outcome/not-at-from"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -161,7 +216,140 @@
           "topospec.change.RelocateSystem/outcome/same-locator"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.AssessmentIdTaken` becomes `error: topospec.ecosystem.EcosystemIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/identity-taken",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredAssessment` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-assessment",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredReading` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/undeclared-reading",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/unknown-ecosystem",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/unknown-ecosystem"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.system.SystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.AssessSystem/unknown-system",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/unknown-system"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemIdTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareEcosystem/identity-taken",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/identity-taken"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.SystemLifecycleTaken` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/identity-taken",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/identity-taken"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.EcosystemNotFound` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.DeclareSystemLifecycle/unknown-ecosystem",
+        "killers": [
+          "topospec.ecosystem.DeclareSystemLifecycle/outcome/unknown-ecosystem"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.NoDeclaredLifecycle` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.EnterDeclaredState/no-declared-lifecycle",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/no-declared-lifecycle"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredState` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.EnterDeclaredState/undeclared-state",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.NoDeclaredLifecycle` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.TakeDeclaredTransition/no-declared-lifecycle",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/no-declared-lifecycle"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`error: topospec.ecosystem.UndeclaredTransition` becomes `error: topospec.ecosystem.AssessmentIdTaken`",
+        "class": "error-swap",
+        "id": "error-swap/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/undeclared-transition"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -172,7 +360,7 @@
           "topospec.system.BindSystem/outcome/identity-taken"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -183,7 +371,7 @@
           "topospec.system.BindSystem/outcome/unknown-system"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -197,7 +385,7 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.DeprecateSystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -213,7 +401,7 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.GraduateSystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -229,7 +417,7 @@
           "topospec.system.System/state/Validated/refuses/topospec.system.IncubateSystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -240,7 +428,7 @@
           "topospec.system.IntroduceSystem/outcome/identity-taken"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -256,7 +444,7 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.RequalifySystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -271,7 +459,7 @@
           "topospec.system.System/state/Validated/refuses/topospec.system.RetireSystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -283,7 +471,7 @@
           "topospec.system.System/state/Retired/refuses/topospec.system.ReviseSystem"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -299,7 +487,7 @@
           "topospec.system.ValidateSystem/outcome/wrong-state"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -321,7 +509,7 @@
           "topospec.system.System/state/Incubating/refuses/topospec.system.DeprecateSystem"
         ],
         "refusals": 0,
-        "scenarios": 69,
+        "scenarios": 98,
         "verdict": "killed"
       },
       {
@@ -332,7 +520,7 @@
           "topospec.system.System/state/Validated/refuses/topospec.system.DeprecateSystem"
         ],
         "refusals": 0,
-        "scenarios": 69,
+        "scenarios": 98,
         "verdict": "killed"
       },
       {
@@ -355,7 +543,175 @@
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
         "refusals": 0,
-        "scenarios": 69,
+        "scenarios": 98,
+        "verdict": "killed"
+      },
+      {
+        "change": "`k.name == input.name` becomes `k.name != input.name`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-assessment/when_related/equality-0",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`k.name == input.name` becomes `k.name != input.name`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-0",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`k.name == input.name` becomes `k.name != input.name`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-1",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`r == input.reading` becomes `r != input.reading`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/equality-2",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`s.name == input.state` becomes `s.name != input.state`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.EnterDeclaredState/undeclared-state/when_related/equality-0",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state",
+          "topospec.ecosystem/authored/a-system-enters-only-a-declared-state"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`t.from == input.from` becomes `t.from != input.from`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition/when_related/equality-0",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`t.to == input.to` becomes `t.to != input.to`",
+        "class": "guard-boundary",
+        "id": "guard-boundary/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition/when_related/equality-1",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "added_refusals": [
+          {
+            "code": "ESS-SYNTH-003",
+            "scenario": "topospec.ecosystem.AssessSystem/outcome/assessed",
+            "subject": "outcome topospec.ecosystem.AssessSystem/assessed"
+          },
+          {
+            "code": "ESS-SYNTH-004",
+            "scenario": "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+            "subject": "outcome topospec.ecosystem.AssessSystem/identity-taken"
+          },
+          {
+            "code": "ESS-SYNTH-013",
+            "scenario": "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+            "subject": "type topospec.shared.Id"
+          },
+          {
+            "code": "ESS-SYNTH-013",
+            "scenario": "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id",
+            "subject": "type topospec.shared.Id"
+          }
+        ],
+        "change": "`(exists k in assessments: (k.name == input.name) and not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading)))))` becomes `(exists k in assessments: (k.name == input.name) or not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading)))))`",
+        "class": "guard-connective",
+        "id": "guard-connective/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/0",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 4,
+        "scenarios": 93,
+        "verdict": "killed"
+      },
+      {
+        "added_refusals": [
+          {
+            "code": "ESS-SYNTH-003",
+            "scenario": "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+            "subject": "outcome topospec.ecosystem.AssessSystem/undeclared-reading"
+          }
+        ],
+        "change": "`(k.name == input.name and exists r in k.readings: (r == input.reading))` becomes `(k.name == input.name or exists r in k.readings: (r == input.reading))`",
+        "class": "guard-connective",
+        "id": "guard-connective/topospec.ecosystem.AssessSystem/undeclared-reading/when_related/1",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 1,
+        "scenarios": 96,
+        "verdict": "killed"
+      },
+      {
+        "change": "`(t.from == input.from and t.to == input.to)` becomes `(t.from == input.from or t.to == input.to)`",
+        "class": "guard-connective",
+        "id": "guard-connective/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition/when_related/0",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -372,7 +728,7 @@
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -388,7 +744,7 @@
           "topospec.shared.Id/invariant/at/topospec.system.BindingById/system_id"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -410,7 +766,77 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
         "refusals": 1,
-        "scenarios": 67,
+        "scenarios": 96,
+        "verdict": "killed"
+      },
+      {
+        "added_refusals": [
+          {
+            "code": "ESS-SYNTH-003",
+            "scenario": "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+            "subject": "outcome topospec.ecosystem.AssessSystem/undeclared-reading"
+          }
+        ],
+        "change": "`when_related: not (exists k in assessments: (k.name == input.name))` becomes `when_related: exists k in assessments: (k.name == input.name)`",
+        "class": "guard-negate",
+        "id": "guard-negate/topospec.ecosystem.AssessSystem/undeclared-assessment/when_related",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-assessment",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 1,
+        "scenarios": 96,
+        "verdict": "killed"
+      },
+      {
+        "change": "`when_related: (exists k in assessments: (k.name == input.name) and not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading)))))` becomes `when_related: not ((exists k in assessments: (k.name == input.name) and not (exists k in assessments: ((k.name == input.name and exists r in k.readings: (r == input.reading))))))`",
+        "class": "guard-negate",
+        "id": "guard-negate/topospec.ecosystem.AssessSystem/undeclared-reading/when_related",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/identity-taken",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/assessment_id",
+          "topospec.shared.Id/invariant/at/topospec.ecosystem.AssessmentById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`when_related: not (exists s in states: (s.name == input.state))` becomes `when_related: exists s in states: (s.name == input.state)`",
+        "class": "guard-negate",
+        "id": "guard-negate/topospec.ecosystem.EnterDeclaredState/undeclared-state/when_related",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.EnterDeclaredState/outcome/undeclared-state",
+          "topospec.ecosystem/authored/a-system-enters-only-a-declared-state",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition",
+          "topospec.shared.Id/invariant-wrapped/at/topospec.system.SystemById/domains/b5c46ee0ca8e25db0b9d9430cd79b6ebf398e4fcf3beb352387afd7a38a898ec",
+          "topospec.shared.Id/invariant/at/topospec.system.SystemById/domain",
+          "topospec.shared.Id/invariant/at/topospec.system.SystemById/owner",
+          "topospec.shared.Id/invariant/at/topospec.system.SystemById/system_id"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`when_related: not (exists t in transitions: ((t.from == input.from and t.to == input.to)))` becomes `when_related: exists t in transitions: ((t.from == input.from and t.to == input.to))`",
+        "class": "guard-negate",
+        "id": "guard-negate/topospec.ecosystem.TakeDeclaredTransition/undeclared-transition/when_related",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/undeclared-transition",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -421,7 +847,7 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -433,7 +859,7 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -445,7 +871,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -457,7 +883,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -470,7 +896,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -483,7 +909,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -495,7 +921,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -507,7 +933,103 @@
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.reading`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/name",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`reading: input.reading` becomes `reading: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reading",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`reason: input.reason` becomes `reason: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/reason",
+        "killers": [
+          "topospec.ecosystem.AssessSystem/outcome/assessed",
+          "topospec.ecosystem.AssessSystem/outcome/undeclared-reading",
+          "topospec.ecosystem/authored/a-system-records-only-a-declared-assessment"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`name: input.name` becomes `name: input.purpose`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/name",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`purpose: input.purpose` becomes `purpose: input.name`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/purpose",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`schema_version: input.schema_version` becomes `schema_version: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/schema_version",
+        "killers": [
+          "topospec.ecosystem.DeclareEcosystem/outcome/declared"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`declared_lifecycle: input.state` becomes `declared_lifecycle: mutant-literal`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.EnterDeclaredState/entered/declared_lifecycle",
+        "killers": [
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem/authored/a-system-enters-only-a-declared-state"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
+        "verdict": "killed"
+      },
+      {
+        "change": "`declared_lifecycle: input.to` becomes `declared_lifecycle: input.from`",
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.TakeDeclaredTransition/taken/declared_lifecycle",
+        "killers": [
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
+          "topospec.ecosystem/authored/a-system-takes-only-a-declared-transition"
+        ],
+        "refusals": 0,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -526,7 +1048,7 @@
           "topospec.system.BindSystem/outcome/bound"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -539,7 +1061,7 @@
           "topospec.system.IntroduceSystem/outcome/introduced"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -549,6 +1071,8 @@
         "killers": [
           "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.system.DeprecateSystem/outcome/deprecated",
           "topospec.system.GraduateSystem/outcome/graduated",
           "topospec.system.IncubateSystem/outcome/incubated",
@@ -565,7 +1089,7 @@
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -578,7 +1102,7 @@
           "topospec.system.IntroduceSystem/outcome/introduced"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -588,6 +1112,8 @@
         "killers": [
           "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.system.DeprecateSystem/outcome/deprecated",
           "topospec.system.GraduateSystem/outcome/graduated",
           "topospec.system.IncubateSystem/outcome/incubated",
@@ -604,7 +1130,7 @@
           "topospec.system/authored/a-retired-system-id-is-not-reintroduced"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -614,6 +1140,8 @@
         "killers": [
           "topospec.change/authored/a-relocation-is-refused-as-the-cli-refuses-it",
           "topospec.change/authored/a-relocation-moves-one-binding-and-keeps-the-system",
+          "topospec.ecosystem.EnterDeclaredState/outcome/entered",
+          "topospec.ecosystem.TakeDeclaredTransition/outcome/taken",
           "topospec.system.DeprecateSystem/outcome/deprecated",
           "topospec.system.GraduateSystem/outcome/graduated",
           "topospec.system.IncubateSystem/outcome/incubated",
@@ -632,7 +1160,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -644,7 +1172,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -656,7 +1184,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -668,7 +1196,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -681,7 +1209,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -711,7 +1239,7 @@
           "topospec.system/authored/a-system-is-revised-in-every-state-but-retired"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       },
       {
@@ -723,11 +1251,11 @@
           "topospec.system.System/transition/requalify/by/topospec.system.RequalifySystem/requalified"
         ],
         "refusals": 0,
-        "scenarios": 68,
+        "scenarios": 97,
         "verdict": "killed"
       }
     ],
-    "spec_digest": "aae2c6591f84698f5831c9ee500a6b30d325ca231a1c5fefc808c5abc0a5e5f6",
+    "spec_digest": "3de42fd3f987a9e448e0079d960db5a011d539799a9749f5bad1c3d421949326",
     "specification": "topospec v1",
     "unavailable_sites": [
       {
@@ -738,6 +1266,51 @@
         "outcome": "relocated",
         "reason": "no_compatible_event_alternative",
         "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.change.SystemRelocated` has exactly its fields, is published by every component that accepts `topospec.change.RelocateSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.AssessSystem",
+        "event": "topospec.ecosystem.SystemAssessed",
+        "id": "emit-swap/topospec.ecosystem.AssessSystem/assessed/topospec.ecosystem.SystemAssessed",
+        "outcome": "assessed",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemAssessed` has exactly its fields, is published by every component that accepts `topospec.ecosystem.AssessSystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.DeclareEcosystem",
+        "event": "topospec.ecosystem.EcosystemDeclared",
+        "id": "emit-swap/topospec.ecosystem.DeclareEcosystem/declared/topospec.ecosystem.EcosystemDeclared",
+        "outcome": "declared",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.EcosystemDeclared` has exactly its fields, is published by every component that accepts `topospec.ecosystem.DeclareEcosystem`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.DeclareSystemLifecycle",
+        "event": "topospec.ecosystem.SystemLifecycleDeclared",
+        "id": "emit-swap/topospec.ecosystem.DeclareSystemLifecycle/declared/topospec.ecosystem.SystemLifecycleDeclared",
+        "outcome": "declared",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemLifecycleDeclared` has exactly its fields, is published by every component that accepts `topospec.ecosystem.DeclareSystemLifecycle`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.EnterDeclaredState",
+        "event": "topospec.ecosystem.SystemDeclaredStateChanged",
+        "id": "emit-swap/topospec.ecosystem.EnterDeclaredState/entered/topospec.ecosystem.SystemDeclaredStateChanged",
+        "outcome": "entered",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemDeclaredStateChanged` has exactly its fields, is published by every component that accepts `topospec.ecosystem.EnterDeclaredState`, and compiles in its place"
+      },
+      {
+        "class": "emit-swap",
+        "command": "topospec.ecosystem.TakeDeclaredTransition",
+        "event": "topospec.ecosystem.SystemDeclaredStateChanged",
+        "id": "emit-swap/topospec.ecosystem.TakeDeclaredTransition/taken/topospec.ecosystem.SystemDeclaredStateChanged",
+        "outcome": "taken",
+        "reason": "no_compatible_event_alternative",
+        "unaudited": "single-event substitution was not audited here: no declared event other than `topospec.ecosystem.SystemDeclaredStateChanged` has exactly its fields, is published by every component that accepts `topospec.ecosystem.TakeDeclaredTransition`, and compiles in its place"
       },
       {
         "class": "emit-swap",
@@ -822,6 +1395,90 @@
       }
     ],
     "unmutated_sites": [
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/name",
+        "reason": "creates_row",
+        "unaudited": "`name: input.name` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/reading",
+        "reason": "creates_row",
+        "unaudited": "`reading: input.reading` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/reason",
+        "reason": "creates_row",
+        "unaudited": "`reason: input.reason` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.AssessSystem/assessed/system_id",
+        "reason": "creates_row",
+        "unaudited": "`system_id: input.system_id` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/aliases",
+        "reason": "creates_row",
+        "unaudited": "`aliases: input.aliases` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/assessments",
+        "reason": "creates_row",
+        "unaudited": "`assessments: input.assessments` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/name",
+        "reason": "creates_row",
+        "unaudited": "`name: input.name` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/purpose",
+        "reason": "creates_row",
+        "unaudited": "`purpose: input.purpose` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareEcosystem/declared/schema_version",
+        "reason": "creates_row",
+        "unaudited": "`schema_version: input.schema_version` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/ecosystem_id",
+        "reason": "creates_row",
+        "unaudited": "`ecosystem_id: input.ecosystem_id` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/states",
+        "reason": "creates_row",
+        "unaudited": "`states: input.states` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.DeclareSystemLifecycle/declared/transitions",
+        "reason": "creates_row",
+        "unaudited": "`transitions: input.transitions` is written by a branch that creates its row, so without it the value is the implementation's to choose, a weaker rule no correct target fails, and an outcome whose guard is arranged through the field loses its scenario"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.EnterDeclaredState/entered/declared_lifecycle",
+        "reason": "optional_field",
+        "unaudited": "`declared_lifecycle` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
+      {
+        "class": "sets-drop",
+        "id": "sets-drop/topospec.ecosystem.TakeDeclaredTransition/taken/declared_lifecycle",
+        "reason": "optional_field",
+        "unaudited": "`declared_lifecycle` is `Optional`, and a row nothing wrote holds it absent, which no synthesized row expectation states"
+      },
       {
         "class": "sets-drop",
         "id": "sets-drop/topospec.system.BindSystem/bound/kind",
@@ -938,6 +1595,42 @@
       },
       {
         "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.AssessSystem/assessed/system_id",
+        "reason": "no_retarget_source",
+        "unaudited": "`system_id: input.system_id` was not retargeted: no other input of `topospec.ecosystem.AssessSystem` has the type `topospec.shared.SystemId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/aliases",
+        "reason": "no_retarget_source",
+        "unaudited": "`aliases: input.aliases` was not retargeted: no other input of `topospec.ecosystem.DeclareEcosystem` has the type `List<topospec.system.Alias>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareEcosystem/declared/assessments",
+        "reason": "no_retarget_source",
+        "unaudited": "`assessments: input.assessments` was not retargeted: no other input of `topospec.ecosystem.DeclareEcosystem` has the type `List<topospec.shared.AssessmentKind>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/ecosystem_id",
+        "reason": "no_retarget_source",
+        "unaudited": "`ecosystem_id: input.ecosystem_id` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `topospec.shared.EcosystemId`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/states",
+        "reason": "no_retarget_source",
+        "unaudited": "`states: input.states` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `List<topospec.shared.DeclaredState>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
+        "id": "sets-retarget/topospec.ecosystem.DeclareSystemLifecycle/declared/transitions",
+        "reason": "no_retarget_source",
+        "unaudited": "`transitions: input.transitions` was not retargeted: no other input of `topospec.ecosystem.DeclareSystemLifecycle` has the type `List<topospec.shared.DeclaredTransition>`, and no literal of it is written that the model admits"
+      },
+      {
+        "class": "sets-retarget",
         "id": "sets-retarget/topospec.system.BindSystem/bound/kind",
         "reason": "no_retarget_source",
         "unaudited": "`kind: input.kind` was not retargeted: no other input of `topospec.system.BindSystem` has the type `topospec.shared.BindingKind`, and no literal of it is written that the model admits"
@@ -1028,5 +1721,5 @@
       }
     ]
   },
-  "sources_digest": "sha256:4f3ff8943302fb6e37514ff2183af6ba7ae87527d9c1adfc770ff3c65272af8f"
+  "sources_digest": "sha256:2bce3f50e3e306167291e99fdabd243ed706829cd2052b52b23dadf691c2b544"
 }

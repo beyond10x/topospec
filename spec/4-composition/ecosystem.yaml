@@ -1,7 +1,8 @@
 domain: topospec.ecosystem
 
 summary: >-
-  The ecosystem, the governance scope of related systems (design § 6.1).
+  The ecosystem, the governance scope of related systems (design § 6.1), the lifecycle and the
+  assessments it declares for its systems, and the assessments its systems record (§ 22 R30).
 
 naming:
   wire: ecosystem
@@ -29,6 +30,11 @@ entities:
       - name: aliases
         type: List<topospec.system.Alias>
         summary: The short names that resolve to systems of the ecosystem (§ 6.2).
+      - name: assessments
+        type: List<topospec.shared.AssessmentKind>
+        summary: >-
+          The assessments the ecosystem declares, each with the readings a system's assessment
+          of that name may give; empty when it declares none (§ 22 R30).
     relations:
       - name: policies
         kind: references
@@ -38,6 +44,8 @@ entities:
     # The systems an ecosystem contains are the systems its ID qualifies: `b10x` holds
     # `b10x:weft` (§ 6.2). Not `contains` edges, which run from a system to an internal
     # component (§ 7), and not an ESS relation or a field (§ 22 R14, replacing R10 item 4).
+    # The lifecycle an ecosystem declares is the SystemLifecycle record that names it, absent
+    # where it declares none (§ 22 R30).
     # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
     # One placeholder state (§ 22 R10, R14).
     lifecycle:
@@ -48,3 +56,443 @@ entities:
             A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
             removes it.
       terminal: [Declared]
+
+  # The authored `system_lifecycle` of an ecosystem (docs/format.md). A record of its own rather
+  # than an Optional field of the Ecosystem: an ecosystem that declares none has no such record,
+  # which a guard reads as a missing row (§ 22 R30).
+  - name: topospec.ecosystem.SystemLifecycle
+    naming:
+      summary: >-
+        The lifecycle an ecosystem declares for its systems: its states and the transitions
+        between them, in place of the six states of § 6.3 and the transitions of § 11.1, which
+        apply where an ecosystem declares none (§ 22 R30).
+    identity:
+      name: lifecycle_id
+      type: topospec.shared.SystemLifecycleId
+    fields:
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+        summary: The ecosystem that declares the lifecycle.
+      - name: states
+        type: List<topospec.shared.DeclaredState>
+      - name: transitions
+        type: List<topospec.shared.DeclaredTransition>
+    relations:
+      - name: ecosystem
+        kind: references
+        target: topospec.ecosystem.Ecosystem
+        cardinality: one
+        via: ecosystem_id
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]
+
+  - name: topospec.ecosystem.Assessment
+    naming:
+      summary: >-
+        An assessment a system records: an assessment its ecosystem declares, a reading from the
+        readings declared for it, and the reason (§ 22 R30).
+    identity:
+      name: assessment_id
+      type: topospec.shared.AssessmentId
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+        summary: The assessed system.
+      - name: name
+        type: String
+        summary: The name of the assessment the ecosystem declares, such as `graduation`.
+      - name: reading
+        type: String
+        summary: One of the readings the ecosystem declares for the assessment, such as `later`.
+      - name: reason
+        type: String
+        summary: Why the system reads so, text.
+    relations:
+      - name: system
+        kind: references
+        target: topospec.system.System
+        cardinality: one
+        via: system_id
+    # ESS refuses an entity without a lifecycle; the design gives one only to System (§ 6.3).
+    # One placeholder state (§ 22 R10, R14).
+    lifecycle:
+      initial: Declared
+      states:
+        - name: Declared
+          summary: >-
+            A placeholder: ESS story an-entity-may-be-a-stored-record-without-a-lifecycle
+            removes it.
+      terminal: [Declared]
+
+errors:
+  - name: topospec.ecosystem.EcosystemIdTaken
+    summary: An ecosystem holds the ID, so nothing was declared (§ 6.2, TS001).
+  - name: topospec.ecosystem.EcosystemNotFound
+    summary: No ecosystem holds the ID, so nothing changed.
+  - name: topospec.ecosystem.SystemLifecycleTaken
+    summary: The ecosystem declares a lifecycle already, so nothing was declared.
+  - name: topospec.ecosystem.NoDeclaredLifecycle
+    summary: >-
+      The ecosystem declares no lifecycle, so the six states of § 6.3 apply and the System
+      lifecycle holds a system's state; nothing changed. The CLI reports a state outside the six
+      as TS-LIFECYCLE-STATE (§ 22 R30).
+  - name: topospec.ecosystem.UndeclaredState
+    summary: >-
+      The ecosystem's lifecycle declares no state of the name, so nothing changed; the CLI
+      reports a system in such a state as TS-LIFECYCLE-STATE (§ 22 R30).
+  - name: topospec.ecosystem.UndeclaredTransition
+    summary: >-
+      The ecosystem's lifecycle declares no transition between the two states, so nothing
+      changed; the CLI reports such a transition of a change as TS-LIFECYCLE-TRANSITION
+      (§ 22 R30).
+  - name: topospec.ecosystem.UndeclaredAssessment
+    summary: >-
+      The ecosystem declares no assessment of the name, so nothing was recorded; the CLI reports
+      such an assessment as TS-ASSESSMENT-NAME (§ 22 R30).
+  - name: topospec.ecosystem.UndeclaredReading
+    summary: >-
+      The ecosystem declares the assessment but not the reading, so nothing was recorded; the
+      CLI reports such a reading as TS-ASSESSMENT-READING (§ 22 R30).
+  - name: topospec.ecosystem.AssessmentIdTaken
+    summary: An assessment holds the ID, so nothing was recorded.
+
+# The declared lifecycle and the assessments (§ 22 R30). A system's state under a lifecycle its
+# ecosystem declares is the System field `declared_lifecycle`, which only the two commands that
+# read the declaration set; the System lifecycle stays the model of the six default states. Each
+# refusal is the one the CLI gives for the same case. DeclareEcosystem sets every field the loader
+# reads (`policy_refs` is not read, docs/format.md) and is the row AssessSystem reads.
+commands:
+  - name: topospec.ecosystem.DeclareEcosystem
+    naming:
+      wire: declare-ecosystem
+      display: Declare an ecosystem
+    input:
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+      - name: name
+        type: Optional<String>
+      - name: purpose
+        type: Optional<String>
+      - name: schema_version
+        type: String
+      - name: aliases
+        type: List<topospec.system.Alias>
+      - name: assessments
+        type: List<topospec.shared.AssessmentKind>
+    outcomes:
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.ecosystem.EcosystemIdTaken
+        summary: An ecosystem holds the ID, so nothing was declared.
+      - name: declared
+        creates: topospec.ecosystem.Ecosystem
+        instance: ecosystem_id
+        sets:
+          name: input.name
+          purpose: input.purpose
+          schema_version: input.schema_version
+          aliases: input.aliases
+          assessments: input.assessments
+        emits:
+          - topospec.ecosystem.EcosystemDeclared
+        payload:
+          topospec.ecosystem.EcosystemDeclared:
+            ecosystem_id: input.ecosystem_id
+        summary: The ecosystem exists with its declarations.
+
+  # An ecosystem declares the lifecycle of its systems; its ID is the ecosystem's, so one
+  # ecosystem declares at most one.
+  - name: topospec.ecosystem.DeclareSystemLifecycle
+    naming:
+      wire: declare-system-lifecycle
+      display: Declare a system lifecycle
+    input:
+      - name: lifecycle_id
+        type: topospec.shared.SystemLifecycleId
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+      - name: states
+        type: List<topospec.shared.DeclaredState>
+      - name: transitions
+        type: List<topospec.shared.DeclaredTransition>
+    outcomes:
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.ecosystem.SystemLifecycleTaken
+        summary: The ecosystem declares a lifecycle already, so nothing was declared.
+      - name: unknown-ecosystem
+        when_related: {via: input.ecosystem_id, exists: false}
+        error: topospec.ecosystem.EcosystemNotFound
+        summary: No ecosystem holds the ID, so nothing was declared.
+      - name: declared
+        creates: topospec.ecosystem.SystemLifecycle
+        instance: lifecycle_id
+        sets:
+          ecosystem_id: input.ecosystem_id
+          states: input.states
+          transitions: input.transitions
+        emits:
+          - topospec.ecosystem.SystemLifecycleDeclared
+        payload:
+          topospec.ecosystem.SystemLifecycleDeclared:
+            lifecycle_id: input.lifecycle_id
+            ecosystem_id: input.ecosystem_id
+        summary: The ecosystem declares the lifecycle of its systems.
+
+  # A system takes a state of the lifecycle its ecosystem declares, as the loader reads a
+  # system's `lifecycle` against the declaration (TS-LIFECYCLE-STATE).
+  - name: topospec.ecosystem.EnterDeclaredState
+    naming:
+      wire: enter-declared-state
+      display: Enter a declared state
+    input:
+      - name: lifecycle_id
+        type: topospec.shared.SystemLifecycleId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: state
+        type: String
+    outcomes:
+      - name: no-declared-lifecycle
+        when_related: {via: input.lifecycle_id, exists: false}
+        error: topospec.ecosystem.NoDeclaredLifecycle
+        summary: The ecosystem declares no lifecycle, so nothing changed.
+      - name: undeclared-state
+        when_related:
+          via: input.lifecycle_id
+          predicate:
+            not:
+              exists: {in: states, as: s, that: s.name == input.state}
+        error: topospec.ecosystem.UndeclaredState
+        summary: The lifecycle declares no such state, so nothing changed.
+      - name: entered
+        updates: topospec.system.System
+        instance: system_id
+        sets:
+          declared_lifecycle: input.state
+        emits:
+          - topospec.ecosystem.SystemDeclaredStateChanged
+        payload:
+          topospec.ecosystem.SystemDeclaredStateChanged:
+            system_id: input.system_id
+            state: input.state
+        summary: The system is in the declared state.
+
+  # A system takes a transition of the lifecycle its ecosystem declares, as `topospec change
+  # validate` reads an operation `transition` against the declaration
+  # (TS-LIFECYCLE-TRANSITION). The state the transition leaves is input: a guard cannot compare
+  # a stored field of the system with a field of the declaration (§ 22 R30).
+  - name: topospec.ecosystem.TakeDeclaredTransition
+    naming:
+      wire: take-declared-transition
+      display: Take a declared transition
+    input:
+      - name: lifecycle_id
+        type: topospec.shared.SystemLifecycleId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: from
+        type: String
+      - name: to
+        type: String
+    outcomes:
+      - name: no-declared-lifecycle
+        when_related: {via: input.lifecycle_id, exists: false}
+        error: topospec.ecosystem.NoDeclaredLifecycle
+        summary: The ecosystem declares no lifecycle, so nothing changed.
+      - name: undeclared-transition
+        when_related:
+          via: input.lifecycle_id
+          predicate:
+            not:
+              exists:
+                in: transitions
+                as: t
+                that: {all: [t.from == input.from, t.to == input.to]}
+        error: topospec.ecosystem.UndeclaredTransition
+        summary: The lifecycle declares no such transition, so nothing changed.
+      - name: taken
+        updates: topospec.system.System
+        instance: system_id
+        sets:
+          declared_lifecycle: input.to
+        emits:
+          - topospec.ecosystem.SystemDeclaredStateChanged
+        payload:
+          topospec.ecosystem.SystemDeclaredStateChanged:
+            system_id: input.system_id
+            state: input.to
+        summary: The system is in the state the transition enters.
+
+  # A system records an assessment its ecosystem declares, with a declared reading
+  # (TS-ASSESSMENT-NAME, then TS-ASSESSMENT-READING).
+  - name: topospec.ecosystem.AssessSystem
+    naming:
+      wire: assess-system
+      display: Assess a system
+    input:
+      - name: assessment_id
+        type: topospec.shared.AssessmentId
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: name
+        type: String
+      - name: reading
+        type: String
+      - name: reason
+        type: String
+    outcomes:
+      - name: identity-taken
+        existing_instance: true
+        error: topospec.ecosystem.AssessmentIdTaken
+        summary: An assessment holds the ID, so nothing was recorded.
+      - name: unknown-ecosystem
+        when_related: {via: input.ecosystem_id, exists: false}
+        error: topospec.ecosystem.EcosystemNotFound
+        summary: No ecosystem holds the ID, so nothing was recorded.
+      - name: unknown-system
+        when_related: {via: input.system_id, exists: false}
+        error: topospec.system.SystemNotFound
+        summary: No system holds the ID, so nothing was recorded.
+      - name: undeclared-assessment
+        when_related:
+          via: input.ecosystem_id
+          predicate:
+            not:
+              exists: {in: assessments, as: k, that: k.name == input.name}
+        error: topospec.ecosystem.UndeclaredAssessment
+        summary: The ecosystem declares no such assessment, so nothing was recorded.
+      - name: undeclared-reading
+        when_related:
+          via: input.ecosystem_id
+          predicate:
+            all:
+              - exists: {in: assessments, as: k, that: k.name == input.name}
+              - not:
+                  exists:
+                    in: assessments
+                    as: k
+                    that:
+                      all:
+                        - k.name == input.name
+                        - exists: {in: k.readings, as: r, that: r == input.reading}
+        error: topospec.ecosystem.UndeclaredReading
+        summary: The ecosystem declares the assessment but not the reading, so nothing was recorded.
+      - name: assessed
+        creates: topospec.ecosystem.Assessment
+        instance: assessment_id
+        sets:
+          system_id: input.system_id
+          name: input.name
+          reading: input.reading
+          reason: input.reason
+        emits:
+          - topospec.ecosystem.SystemAssessed
+        payload:
+          topospec.ecosystem.SystemAssessed:
+            assessment_id: input.assessment_id
+            system_id: input.system_id
+            name: input.name
+            reading: input.reading
+        summary: The system records the assessment.
+
+events:
+  - name: topospec.ecosystem.EcosystemDeclared
+    naming:
+      summary: An ecosystem exists with its declarations (DeclareEcosystem).
+    fields:
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+  - name: topospec.ecosystem.SystemLifecycleDeclared
+    naming:
+      summary: An ecosystem declares the lifecycle of its systems (DeclareSystemLifecycle).
+    fields:
+      - name: lifecycle_id
+        type: topospec.shared.SystemLifecycleId
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+  - name: topospec.ecosystem.SystemDeclaredStateChanged
+    naming:
+      summary: A system is in a state of the lifecycle its ecosystem declares.
+    fields:
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: state
+        type: String
+  - name: topospec.ecosystem.SystemAssessed
+    naming:
+      summary: A system records an assessment (AssessSystem).
+    fields:
+      - name: assessment_id
+        type: topospec.shared.AssessmentId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: name
+        type: String
+      - name: reading
+        type: String
+
+# The conformance suite observes an ecosystem, its lifecycle and an assessment through a view of
+# every field a command sets (§ 22 R14 (15), R30).
+views:
+  - name: topospec.ecosystem.EcosystemById
+    source: topospec.ecosystem.Ecosystem
+    consistency: read_your_writes
+    fields:
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+      - name: name
+        type: Optional<String>
+      - name: purpose
+        type: Optional<String>
+      - name: schema_version
+        type: String
+      - name: aliases
+        type: List<topospec.system.Alias>
+      - name: assessments
+        type: List<topospec.shared.AssessmentKind>
+    naming:
+      wire: ecosystem-by-id
+      display: Ecosystem by ID
+  - name: topospec.ecosystem.SystemLifecycleById
+    source: topospec.ecosystem.SystemLifecycle
+    consistency: read_your_writes
+    fields:
+      - name: lifecycle_id
+        type: topospec.shared.SystemLifecycleId
+      - name: ecosystem_id
+        type: topospec.shared.EcosystemId
+      - name: states
+        type: List<topospec.shared.DeclaredState>
+      - name: transitions
+        type: List<topospec.shared.DeclaredTransition>
+    naming:
+      wire: system-lifecycle-by-id
+      display: System lifecycle by ID
+  - name: topospec.ecosystem.AssessmentById
+    source: topospec.ecosystem.Assessment
+    consistency: read_your_writes
+    fields:
+      - name: assessment_id
+        type: topospec.shared.AssessmentId
+      - name: system_id
+        type: topospec.shared.SystemId
+      - name: name
+        type: String
+      - name: reading
+        type: String
+      - name: reason
+        type: String
+    naming:
+      wire: assessment-by-id
+      display: Assessment by ID

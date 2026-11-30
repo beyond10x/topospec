@@ -10,6 +10,7 @@ mod discover_cargo;
 mod graph;
 mod graph_adversary;
 mod layout;
+mod lifecycle;
 mod load;
 mod load_adversary;
 mod model;

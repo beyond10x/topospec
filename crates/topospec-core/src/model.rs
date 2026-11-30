@@ -83,7 +83,8 @@ closed_enum! {
 }
 
 closed_enum! {
-    /// The one current lifecycle state of a system (§ 6.3, § 11.1).
+    /// The six default lifecycle states of a system (§ 6.3, § 11.1): the states of an ecosystem
+    /// that declares no lifecycle of its own (`crate::lifecycle`, design § 22 R30).
     Lifecycle {
         Experimental => "experimental",
         Incubating => "incubating",
@@ -204,7 +205,9 @@ pub struct Topology {
     pub policies: Vec<Policy>,
 }
 
-/// The governance scope of the topology (§ 6.1).
+/// The governance scope of the topology (§ 6.1), with the system lifecycle and the assessments
+/// it declares (design § 22 R30). Both are absent from the canonical form when it declares none,
+/// so such a topology keeps the digest it had before they were read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Ecosystem {
     pub id: String,
@@ -212,9 +215,54 @@ pub struct Ecosystem {
     pub name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub purpose: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system_lifecycle: Option<SystemLifecycle>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<AssessmentKind>,
 }
 
-/// A system (§ 6.1, § 6.3) with the bindings, capabilities and contracts it holds.
+/// The lifecycle an ecosystem declares for its systems, in place of the six default states and
+/// their transitions (§ 6.3, § 11.1; design § 22 R30).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SystemLifecycle {
+    pub states: Vec<DeclaredState>,
+    pub transitions: Vec<DeclaredTransition>,
+}
+
+/// A state of a declared lifecycle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeclaredState {
+    pub name: String,
+    pub requirements: Vec<String>,
+    /// The organization a system in the state belongs to; absent where the state keeps the
+    /// system's organization.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub organization: Option<String>,
+    /// Whether no transition leaves the state.
+    pub terminal: bool,
+}
+
+/// A transition of a declared lifecycle, from one declared state to another.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct DeclaredTransition {
+    pub from: String,
+    pub to: String,
+    pub requirements: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// An assessment an ecosystem declares, with the readings a system's assessment of its name may
+/// give.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AssessmentKind {
+    pub name: String,
+    pub readings: Vec<String>,
+}
+
+/// A system (§ 6.1, § 6.3) with the bindings, capabilities and contracts it holds, and the
+/// assessments it records (design § 22 R30). `lifecycle` is a state of the lifecycle its ecosystem
+/// declares, or of the six default states (`crate::lifecycle` checks which).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct System {
     pub id: String,
@@ -224,12 +272,25 @@ pub struct System {
     pub domain: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub layer: Option<Layer>,
-    pub lifecycle: Lifecycle,
+    pub lifecycle: String,
     pub owner: String,
     pub purpose: String,
     pub bindings: Vec<Binding>,
     pub capabilities: Vec<Capability>,
     pub contracts: Vec<Contract>,
+    /// Absent from the canonical form when empty, so a system without assessments keeps its
+    /// digest.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub assessments: Vec<Assessment>,
+}
+
+/// An assessment a system records: an assessment its ecosystem declares, one of the readings
+/// declared for it, and why (design § 22 R30).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Assessment {
+    pub name: String,
+    pub reading: String,
+    pub reason: String,
 }
 
 /// A physical realization of the system that holds it (§ 6.6).

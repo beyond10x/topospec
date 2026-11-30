@@ -1,0 +1,96 @@
+# An authored scenario (design § 22 R30): a system moves along a transition its ecosystem's
+# lifecycle declares, and is refused one the declaration does not list, as `topospec change
+# validate` refuses an operation `transition` that takes no declared transition
+# (TS-LIFECYCLE-TRANSITION); the refused request changes nothing.
+type: ess-scenario/1
+domain: topospec.ecosystem
+scenario: a-system-takes-only-a-declared-transition
+summary: >-
+  A graduation candidate graduates along a declared transition, then is refused a move back to
+  graduation-candidate, which the lifecycle does not list, and stays graduated.
+
+arrange:
+  - instance: delta
+    entity: topospec.system.System
+  - instance: declared
+    entity: topospec.ecosystem.SystemLifecycle
+
+timeline:
+  - at: 2026-11-30T14:00:00Z
+    command: topospec.ecosystem.DeclareEcosystem
+    input:
+      ecosystem_id: demo
+      schema_version: topospec/0.1
+      aliases: []
+      assessments: []
+    outcome: declared
+
+  - at: 2026-11-30T14:00:01Z
+    command: topospec.ecosystem.DeclareSystemLifecycle
+    input:
+      lifecycle_id: demo
+      ecosystem_id: demo
+      states:
+        - {name: validated, requirements: [], organization: incubator, terminal: false}
+        - name: graduation-candidate
+          requirements: [approved graduation proposal under review]
+          organization: incubator
+          terminal: false
+        - {name: graduated, requirements: [], organization: steward, terminal: false}
+      transitions:
+        - {from: validated, to: graduation-candidate, requirements: [graduation criteria met]}
+        - from: graduation-candidate
+          to: graduated
+          requirements: [approval, migration plan executed]
+        - {from: graduation-candidate, to: validated, requirements: [], note: proposal declined}
+    outcome: declared
+    capture: {instance: declared, event: topospec.ecosystem.SystemLifecycleDeclared, field: lifecycle_id}
+
+  - at: 2026-11-30T14:00:02Z
+    command: topospec.system.IntroduceSystem
+    input:
+      system_id: demo:delta
+      kind: specification
+      purpose: Specify the nouns
+      owner: demo:maintainers
+      domain: systems
+      owns: []
+      excludes: []
+      roles: []
+      domains: []
+      placeholders: []
+    outcome: introduced
+    capture: {instance: delta, event: topospec.system.SystemLifecycleChanged, field: system_id}
+
+  - at: 2026-11-30T14:00:03Z
+    command: topospec.ecosystem.EnterDeclaredState
+    input:
+      lifecycle_id: {$instance: declared}
+      system_id: {$instance: delta}
+      state: graduation-candidate
+    outcome: entered
+
+  - at: 2026-11-30T14:00:04Z
+    command: topospec.ecosystem.TakeDeclaredTransition
+    input:
+      lifecycle_id: {$instance: declared}
+      system_id: {$instance: delta}
+      from: graduation-candidate
+      to: graduated
+    outcome: taken
+
+  - at: 2026-11-30T14:00:05Z
+    command: topospec.ecosystem.TakeDeclaredTransition
+    input:
+      lifecycle_id: {$instance: declared}
+      system_id: {$instance: delta}
+      from: graduated
+      to: graduation-candidate
+    outcome: undeclared-transition
+
+assert:
+  - view: topospec.system.SystemById
+    contains:
+      system_id: {$instance: delta}
+      state: Experimental
+      declared_lifecycle: graduated

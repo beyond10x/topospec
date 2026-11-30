@@ -5,9 +5,10 @@
 //! validate` prints its loader findings: the spec's or the change file's loader and resolver
 //! findings, `TS-STALE-BASE`, or `TS002` for an operation that names what the topology does not
 //! hold. Otherwise the post-state's lines are printed on stderr as `topospec validate` prints them
-//! (`policy::check`: TS003 lines, then policy findings in `evaluate` order), then each
-//! `TS-CONSUMER-REFERENCE`; the run exits 1 when there is a cycle, an enforced finding or a consumer
-//! reference, else 0. Either way it prints `post-state <digest>` and the diff on stdout: the digest
+//! (`policy::check`: TS003 lines, then policy findings in `evaluate` order; then the findings of
+//! `lifecycle::check`), then each `TS-LIFECYCLE-TRANSITION` in order of operation, then each
+//! `TS-CONSUMER-REFERENCE`; the run exits 1 when there is a cycle, an enforced finding, a
+//! lifecycle finding, an undeclared transition or a consumer reference, else 0. Either way it prints `post-state <digest>` and the diff on stdout: the digest
 //! identifies the post-state, not its verdict (design § 22 R18 (10)). Exit 4 when the output cannot
 //! be written (design § 12.2).
 
@@ -18,6 +19,7 @@ use std::process::ExitCode;
 
 use topospec_core::change::{self, apply};
 use topospec_core::graph::LocalPredicates;
+use topospec_core::lifecycle;
 use topospec_core::load::load_and_resolve_file;
 use topospec_core::policy::check;
 
@@ -86,8 +88,18 @@ pub fn run(args: &[String]) -> ExitCode {
     };
 
     let checked = check(&applied.resolved, &LocalPredicates);
-    let failed = checked.failed(false) || !applied.references.is_empty();
-    let text = format!("{}{}", checked.lines(), lines(&applied.references));
+    let states = lifecycle::check(&applied.resolved);
+    let failed = checked.failed(false)
+        || !states.is_empty()
+        || !applied.transitions.is_empty()
+        || !applied.references.is_empty();
+    let text = format!(
+        "{}{}{}{}",
+        checked.lines(),
+        lines(&states),
+        lines(&applied.transitions),
+        lines(&applied.references)
+    );
     let mut stderr = io::stderr().lock();
     if stderr
         .write_all(text.as_bytes())

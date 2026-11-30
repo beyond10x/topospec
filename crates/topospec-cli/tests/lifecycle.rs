@@ -1,0 +1,298 @@
+//! The acceptance of story `declared-lifecycle` (design § 22 R30, `docs/format.md` "Declared
+//! lifecycle"): one table over `fixtures/declared-lifecycle/`, an ecosystem that declares eight
+//! system states, eleven transitions and the assessment `graduation`, and over copies of it made
+//! here, each breaking one rule. The fixture passes `topospec validate --strict` and `topospec
+//! change validate`; each copy exits 1 with a finding that names its rule (the code) and the file
+//! that breaks it (the path).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/declared-lifecycle")
+}
+
+fn topospec(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_topospec"))
+        .args(args)
+        .output()
+        .expect("run topospec")
+}
+
+fn text(bytes: &[u8]) -> String {
+    String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// Copies the tree `from` into `to`, replacing what `to` held.
+fn copy_tree(from: &Path, to: &Path) {
+    if to.exists() {
+        fs::remove_dir_all(to).expect("remove an old copy");
+    }
+    fs::create_dir_all(to).expect("create the copy");
+    for entry in fs::read_dir(from).expect("read the fixture") {
+        let entry = entry.expect("an entry");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("a file type").is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), &target).expect("copy a file");
+        }
+    }
+}
+
+/// Which command a row runs over its tree.
+#[derive(Clone, Copy, Debug)]
+enum Run {
+    /// `topospec validate --strict --spec ecosystem.yaml`.
+    Validate,
+    /// `topospec change validate --spec ecosystem.yaml --file changes/graduate-delta.yaml`.
+    Change,
+}
+
+fn run(dir: &Path, how: Run) -> Output {
+    let spec = dir.join("ecosystem.yaml");
+    let spec = spec.to_str().expect("a UTF-8 path");
+    match how {
+        Run::Validate => topospec(&["validate", "--strict", "--spec", spec]),
+        Run::Change => {
+            let change = dir.join("changes/graduate-delta.yaml");
+            topospec(&[
+                "change",
+                "validate",
+                "--spec",
+                spec,
+                "--file",
+                change.to_str().expect("a UTF-8 path"),
+            ])
+        }
+    }
+}
+
+/// What a row changes in its copy of the fixture.
+#[derive(Clone, Copy)]
+enum Edit {
+    /// The fixture itself.
+    None,
+    /// In the file, the first occurrence of the text replaced.
+    Replace(&'static str, &'static str, &'static str),
+    /// In the file, the line that is exactly the key and every line indented deeper below it
+    /// removed.
+    DropBlock(&'static str, &'static str),
+}
+
+/// One row: a copy of the fixture with its edit, the command, its exit status, and the start of
+/// each finding line it must print (no other line): a code and the path of the file and field
+/// that break the rule.
+struct Row {
+    name: &'static str,
+    edit: Edit,
+    run: Run,
+    exit: i32,
+    findings: &'static [&'static str],
+}
+
+const ROWS: &[Row] = &[
+    Row {
+        name: "fixture-validate",
+        edit: Edit::None,
+        run: Run::Validate,
+        exit: 0,
+        findings: &[],
+    },
+    Row {
+        name: "fixture-change",
+        edit: Edit::None,
+        run: Run::Change,
+        exit: 0,
+        findings: &[],
+    },
+    Row {
+        name: "undeclared-state",
+        edit: Edit::Replace(
+            "systems/steward.yaml",
+            "lifecycle: maintained",
+            "lifecycle: archived",
+        ),
+        run: Run::Validate,
+        exit: 1,
+        findings: &[
+            "TS-LIFECYCLE-STATE $.system_files[systems/steward.yaml].systems[demo:zeta].lifecycle: ",
+        ],
+    },
+    Row {
+        name: "undeclared-assessment",
+        edit: Edit::Replace(
+            "systems/incubator.yaml",
+            "{name: graduation, reading: later",
+            "{name: readiness, reading: later",
+        ),
+        run: Run::Validate,
+        exit: 1,
+        findings: &[
+            "TS-ASSESSMENT-NAME $.system_files[systems/incubator.yaml].systems[demo:beta].assessments[readiness].name: ",
+        ],
+    },
+    Row {
+        name: "undeclared-reading",
+        edit: Edit::Replace("systems/incubator.yaml", "reading: later", "reading: soon"),
+        run: Run::Validate,
+        exit: 1,
+        findings: &[
+            "TS-ASSESSMENT-READING $.system_files[systems/incubator.yaml].systems[demo:beta].assessments[graduation].reading: ",
+        ],
+    },
+    Row {
+        name: "undeclared-transition",
+        edit: Edit::Replace(
+            "changes/graduate-delta.yaml",
+            "to: graduated",
+            "to: maintained",
+        ),
+        run: Run::Change,
+        exit: 1,
+        findings: &["TS-LIFECYCLE-TRANSITION $.change.operations[0].to: "],
+    },
+    Row {
+        name: "default-lifecycle",
+        edit: Edit::DropBlock("ecosystem.yaml", "  system_lifecycle:"),
+        run: Run::Validate,
+        exit: 1,
+        findings: &[
+            "TS-LIFECYCLE-STATE $.system_files[systems/incubator.yaml].systems[demo:delta].lifecycle: ",
+            "TS-LIFECYCLE-STATE $.system_files[systems/steward.yaml].systems[demo:zeta].lifecycle: ",
+        ],
+    },
+];
+
+/// `text` without the line `key` and the lines indented deeper than it that follow it.
+fn drop_block(text: &str, key: &str) -> String {
+    let depth = key.len() - key.trim_start().len();
+    let mut out = String::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if line == key {
+            inside = true;
+            continue;
+        }
+        if inside && line.len() - line.trim_start().len() > depth {
+            continue;
+        }
+        inside = false;
+        out.push_str(line);
+        out.push('\n');
+    }
+    out
+}
+
+/// Applies `edit` to the copy in `dir`.
+fn apply(dir: &Path, name: &str, edit: Edit) {
+    let (file, after) = match edit {
+        Edit::None => return,
+        Edit::Replace(file, from, to) => {
+            let before = fs::read_to_string(dir.join(file)).expect("read the file to edit");
+            assert!(before.contains(from), "{name}: {file} holds no `{from}`");
+            (file, before.replacen(from, to, 1))
+        }
+        Edit::DropBlock(file, key) => {
+            let before = fs::read_to_string(dir.join(file)).expect("read the file to edit");
+            let after = drop_block(&before, key);
+            assert!(
+                before.lines().any(|line| line == key) && !after.contains("transitions:"),
+                "{name}: the block `{key}` of {file} is not dropped:\n{after}"
+            );
+            (file, after)
+        }
+    };
+    fs::write(dir.join(file), after).expect("write the edited file");
+}
+
+#[test]
+fn the_declared_lifecycle_passes_and_each_broken_copy_names_its_rule_and_file() {
+    let root = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("declared-lifecycle");
+    let mut failures = Vec::new();
+    for row in ROWS {
+        let dir = root.join(row.name);
+        copy_tree(&fixture(), &dir);
+        apply(&dir, row.name, row.edit);
+        let output = run(&dir, row.run);
+        let stderr = text(&output.stderr);
+        let lines: Vec<&str> = stderr.lines().collect();
+        let code = output.status.code();
+        let mut problems = Vec::new();
+        if code != Some(row.exit) {
+            problems.push(format!("exit {code:?}, expected {}", row.exit));
+        }
+        for expected in row.findings {
+            if !lines.iter().any(|line| line.starts_with(expected)) {
+                problems.push(format!("no line starting `{expected}`"));
+            }
+        }
+        if lines.len() != row.findings.len() {
+            problems.push(format!(
+                "{} lines, expected {}",
+                lines.len(),
+                row.findings.len()
+            ));
+        }
+        if !problems.is_empty() {
+            failures.push(format!(
+                "{} ({:?}): {}\nstderr:\n{stderr}stdout:\n{}",
+                row.name,
+                row.run,
+                problems.join("; "),
+                text(&output.stdout)
+            ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+/// Every lifecycle code the core emits has its row in docs/format.md, and every code a row of the
+/// table prints is one of them.
+#[test]
+fn each_lifecycle_code_has_its_row_in_the_format() {
+    use topospec_core::lifecycle::{
+        TS_ASSESSMENT_NAME, TS_ASSESSMENT_READING, TS_LIFECYCLE_STATE, TS_LIFECYCLE_TRANSITION,
+    };
+    let format =
+        fs::read_to_string(fixture().join("../../docs/format.md")).expect("docs/format.md reads");
+    let codes = [
+        TS_ASSESSMENT_NAME,
+        TS_ASSESSMENT_READING,
+        TS_LIFECYCLE_STATE,
+        TS_LIFECYCLE_TRANSITION,
+    ];
+    for code in codes {
+        assert!(
+            format.contains(&format!("\n| `{code}` | ")),
+            "docs/format.md has no row for {code}"
+        );
+    }
+    for row in ROWS {
+        for line in row.findings {
+            let code = line.split(' ').next().expect("a code");
+            assert!(
+                codes.contains(&code),
+                "{}: {code} is no lifecycle code",
+                row.name
+            );
+        }
+    }
+}
+
+/// The change of the fixture is written against the fixture as it is: its base revision is the
+/// digest `topospec validate --digest` prints.
+#[test]
+fn the_fixture_change_names_the_fixture_digest() {
+    let spec = fixture().join("ecosystem.yaml");
+    let output = topospec(&["validate", "--digest", "--spec", spec.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let digest = text(&output.stdout).trim().to_string();
+    let change = fs::read_to_string(fixture().join("changes/graduate-delta.yaml"))
+        .expect("the fixture's change");
+    assert!(
+        change.contains(&format!("base_revision: {digest}\n")),
+        "the change is not based on {digest}"
+    );
+}

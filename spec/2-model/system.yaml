@@ -58,6 +58,13 @@ entities:
           The fields whose value is a placeholder, not an actual assignment (§ 8); empty when
           every value is established. The KPI `placeholder_value_share` reads it (§ 22 R14 (21),
           R17).
+      - name: declared_lifecycle
+        type: Optional<String>
+        summary: >-
+          The system's state under the lifecycle its ecosystem declares, such as `maintained`;
+          absent where the ecosystem declares none and the System lifecycle holds the state.
+          Only the commands of `topospec.ecosystem` that read the declaration set it
+          (§ 22 R30).
     relations:
       # A Binding belongs to one System, and a System has many Bindings. One repository that
       # hosts several systems is several Bindings with the same locator; that is the
@@ -549,6 +556,8 @@ views:
         type: Optional<String>
       - name: placeholders
         type: List<topospec.shared.SystemField>
+      - name: declared_lifecycle
+        type: Optional<String>
     naming:
       wire: system-by-id
       display: System by ID

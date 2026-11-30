@@ -10,6 +10,7 @@ mod graph_adversary;
 mod kpis;
 mod kpis_adversary;
 mod layout;
+mod lifecycle;
 mod load;
 mod load_adversary;
 mod load_speed;
