@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use proptest::prelude::*;
 use topospec_core::graph::{GraphPredicates, LocalPredicates, Projection, View, build_cycles};
 use topospec_core::load::{load_and_resolve_file, load_str};
-use topospec_core::model::EdgeType;
+use topospec_core::model::{EdgeType, EndpointKind};
 use topospec_core::resolve::{Resolved, resolve};
 
 fn fixture(name: &str) -> PathBuf {
@@ -169,6 +169,158 @@ fn the_mermaid_rendering_lists_nodes_then_edges_in_id_order() {
         build.mermaid(),
         "flowchart LR\n    n0[\"demo:a\"]\n    n1[\"demo:b\"]\n    n2[\"demo:c\"]\n    n1 --> n0\n    n2 --> n0\n"
     );
+}
+
+/// The systems `demo:alpha` and `demo:beta`, each with a capability `<id>/parse` and a contract
+/// `<id>/api`, and the build edges `relationships` (each a YAML list item).
+fn providers(relationships: &str) -> Resolved {
+    let mut text = String::from("schema: topospec/0.1\necosystem:\n  id: demo\nsystems:\n");
+    for name in ["alpha", "beta"] {
+        text.push_str(&format!(
+            "  - id: demo:{name}\n    kind: library\n    domain: systems\n    lifecycle: experimental\n    owner: demo:maintainers\n    purpose: Hold a node\n    capabilities:\n      - {{id: demo:{name}/parse, context: parsing}}\n    contracts:\n      - {{id: demo:{name}/api, kind: package_api, stability: stable, reference: {name}@1}}\n"
+        ));
+    }
+    text.push_str("relationships:\n");
+    text.push_str(relationships);
+    let topology = load_str(&text).unwrap_or_else(|d| panic!("does not load: {d:?}\n{text}"));
+    resolve(&topology).unwrap_or_else(|d| panic!("does not resolve: {d:?}\n{text}"))
+}
+
+fn build_edge(id: &str, source: (&str, &str), target: (&str, &str)) -> String {
+    format!(
+        "  - id: {id}\n    type: build_depends_on\n    source: {{kind: {}, id: {}}}\n    target: {{kind: {}, id: {}}}\n",
+        source.0, source.1, target.0, target.1
+    )
+}
+
+/// Design § 22 R7 (2): in the build projection a contract endpoint stands for its provider, so
+/// alpha building on beta's contract and beta building on alpha close a cycle.
+#[test]
+fn a_build_cycle_through_a_providers_contract_is_a_ts003_cycle() {
+    let resolved = providers(&format!(
+        "{}{}",
+        build_edge(
+            "demo:alpha-on-beta-api",
+            ("system", "demo:alpha"),
+            ("contract", "demo:beta/api")
+        ),
+        build_edge(
+            "demo:beta-on-alpha",
+            ("system", "demo:beta"),
+            ("system", "demo:alpha")
+        ),
+    ));
+    assert_eq!(
+        cycle_lines(&resolved),
+        ["TS003 $.relationships: a cycle in the build projection: demo:alpha, demo:beta"]
+    );
+    let build = Projection::view(&resolved, View::Build);
+    let nodes: Vec<&str> = build.nodes().collect();
+    assert_eq!(nodes, ["demo:alpha", "demo:beta"]);
+}
+
+/// The same through a capability, on either end of an edge.
+#[test]
+fn a_build_cycle_through_a_providers_capability_is_a_ts003_cycle() {
+    let resolved = providers(&format!(
+        "{}{}",
+        build_edge(
+            "demo:alpha-on-beta-parse",
+            ("system", "demo:alpha"),
+            ("capability", "demo:beta/parse")
+        ),
+        build_edge(
+            "demo:beta-parse-on-alpha-api",
+            ("capability", "demo:beta/parse"),
+            ("contract", "demo:alpha/api")
+        ),
+    ));
+    assert_eq!(
+        cycle_lines(&resolved),
+        ["TS003 $.relationships: a cycle in the build projection: demo:alpha, demo:beta"]
+    );
+}
+
+/// A capability or contract whose provider does not resolve stays its own node, named by its kind
+/// and ID. `resolve` refuses such an endpoint (TS002), so the topology is changed after it.
+#[test]
+fn a_capability_or_contract_without_a_provider_stays_its_own_node() {
+    let mut resolved = providers(&build_edge(
+        "demo:alpha-on-beta-api",
+        ("system", "demo:alpha"),
+        ("contract", "demo:beta/api"),
+    ));
+    resolved.topology.relationships[0].target.id = "demo:alpha".to_string();
+    resolved.topology.relationships[0].source.kind = EndpointKind::Capability;
+    resolved.topology.relationships[0].source.id = "demo:ghost".to_string();
+    let build = Projection::view(&resolved, View::Build);
+    let edges: Vec<(&str, &str)> = build.edges().collect();
+    assert_eq!(edges, [("capability demo:ghost", "contract demo:alpha")]);
+    assert!(cycle_lines(&resolved).is_empty());
+}
+
+/// Outside the build view a capability or contract stays its own node.
+#[test]
+fn a_projection_by_edge_type_keeps_a_contract_its_own_node() {
+    let resolved = providers(&build_edge(
+        "demo:alpha-on-beta-api",
+        ("system", "demo:alpha"),
+        ("contract", "demo:beta/api"),
+    ));
+    let build = Projection::select(&resolved, &[EdgeType::BuildDependsOn]);
+    let edges: Vec<(&str, &str)> = build.edges().collect();
+    assert_eq!(edges, [("demo:alpha", "contract demo:beta/api")]);
+}
+
+/// A node that is not a system is named `<kind> <id>`, so a TS003 line and the mermaid rendering
+/// tell it apart from a system of the same ID.
+#[test]
+fn a_node_that_shares_a_system_id_is_named_by_its_kind_in_ts003_and_mermaid() {
+    let resolved = providers(&format!(
+        "{}{}",
+        build_edge(
+            "demo:alpha-on-artifact",
+            ("system", "demo:alpha"),
+            ("artifact", "demo:alpha")
+        ),
+        build_edge(
+            "demo:artifact-on-alpha",
+            ("artifact", "demo:alpha"),
+            ("system", "demo:alpha")
+        ),
+    ));
+    assert_eq!(
+        cycle_lines(&resolved),
+        ["TS003 $.relationships: a cycle in the build projection: artifact demo:alpha, demo:alpha"]
+    );
+    assert_eq!(
+        Projection::view(&resolved, View::Build).mermaid(),
+        "flowchart LR\n    n0[\"artifact demo:alpha\"]\n    n1[\"demo:alpha\"]\n    n2[\"demo:beta\"]\n    n0 --> n1\n    n1 --> n0\n"
+    );
+}
+
+/// Every endpoint kind but `system`, at an ID a system holds, is its own node `<kind> <id>` and
+/// never that system, in a projection by edge type and in the build view. The resolver would
+/// refuse a component and an undeclared capability or contract (TS002), so the topology is
+/// changed after it.
+#[test]
+fn every_endpoint_kind_but_system_is_its_own_node_at_a_system_id() {
+    for &kind in EndpointKind::ALL {
+        if kind == EndpointKind::System {
+            continue;
+        }
+        let mut resolved = topology(&["alpha"], &[("alpha", "alpha")]);
+        resolved.topology.relationships[0].target.kind = kind;
+        let label = format!("{kind} demo:alpha");
+        for build in [
+            Projection::select(&resolved, &[EdgeType::BuildDependsOn]),
+            Projection::view(&resolved, View::Build),
+        ] {
+            let edges: Vec<(&str, &str)> = build.edges().collect();
+            assert_eq!(edges, [("demo:alpha", label.as_str())], "{kind}");
+            assert!(LocalPredicates.cycles(&build).is_empty(), "{kind}");
+        }
+    }
 }
 
 /// The members of every cycle of `edges` over `n` nodes, by brute force: two nodes share a cycle

@@ -1,0 +1,29 @@
+# TS003: in the build projection a contract stands for the system that provides it (design § 22
+# R7 (2)). alpha builds on beta's contract and beta builds on alpha: one cycle, alpha and beta.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+  - id: demo:beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Parse the nouns
+    contracts:
+      - {id: demo:beta/api, kind: package_api, stability: stable, reference: beta@1}
+relationships:
+  - id: demo:alpha-builds-on-beta-api
+    type: build_depends_on
+    source: {kind: system, id: demo:alpha}
+    target: {kind: contract, id: demo:beta/api}
+  - id: demo:beta-builds-on-alpha
+    type: build_depends_on
+    source: {kind: system, id: demo:beta}
+    target: {kind: system, id: demo:alpha}
