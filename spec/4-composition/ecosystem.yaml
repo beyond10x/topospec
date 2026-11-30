@@ -15,6 +15,12 @@ entities:
       name: ecosystem_id
       type: topospec.shared.EcosystemId
     fields:
+      - name: name
+        type: Optional<String>
+        summary: The human name of the ecosystem, such as `Demo` (§ 8, § 22 R14).
+      - name: purpose
+        type: Optional<String>
+        summary: What the ecosystem is for (§ 8, § 22 R14).
       - name: schema_version
         type: String
         summary: The schema version of the instance, such as `topospec/v0alpha1` (§ 8).

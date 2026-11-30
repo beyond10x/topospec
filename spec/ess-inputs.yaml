@@ -11,4 +11,6 @@ specification:
   - 4-composition/relationship.yaml
   - 5-evidence/observation.yaml
   - 6-evolution/change.yaml
-scenarios: []
+scenarios:
+  - scenarios/a-retired-system-id-is-not-reintroduced.yaml
+  - scenarios/a-system-is-revised-in-every-state-but-retired.yaml

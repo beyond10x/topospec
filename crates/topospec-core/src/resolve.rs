@@ -6,7 +6,9 @@
 //! resolves (TS002); endpoints another specification owns (authority, infrastructure, artifact)
 //! are not resolved here. Every ID is an ASCII letter or digit followed by ASCII letters, digits,
 //! `.`, `_`, `:`, `/` or `-` (TS-ID-CHARS, design § 22 R9 and R11), so it never holds `->`, `#`, `?`,
-//! a space, a line break or a character with a Unicode-normalization twin.
+//! a space, a line break or a character with a Unicode-normalization twin. Every declared system ID
+//! carries the qualifier `<ecosystem id>:` of the ecosystem that declares it (TS-QUALIFIER, design
+//! § 22 R14); a reference to a system of another ecosystem is not a declaration and is unaffected.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -24,6 +26,7 @@ pub struct Resolved {
 pub fn resolve(topology: &Topology) -> Result<Resolved, Vec<Diagnostic>> {
     let mut diagnostics = Vec::new();
     id_chars(topology, &mut diagnostics);
+    qualifiers(topology, &mut diagnostics);
     let declared = declared_ids(topology, &mut diagnostics);
     let aliases = resolve_aliases(topology, &declared, &mut diagnostics);
     endpoints(topology, &declared, &aliases, &mut diagnostics);
@@ -95,6 +98,27 @@ fn id_chars(topology: &Topology, diagnostics: &mut Vec<Diagnostic>) {
                 path,
                 format!(
                     "ID `{id}` is not an ID: an ASCII letter or digit, then ASCII letters, digits, `.`, `_`, `:`, `/` or `-`"
+                ),
+            ));
+        }
+    }
+}
+
+/// Reports each declared system whose ID does not start with `<ecosystem id>:` followed by at
+/// least one character (design § 22 R14). An ID outside the ID characters is TS-ID-CHARS's alone.
+fn qualifiers(topology: &Topology, diagnostics: &mut Vec<Diagnostic>) {
+    let qualifier = format!("{}:", topology.ecosystem.id);
+    for system in &topology.systems {
+        let id = system.id.as_str();
+        let qualified = id
+            .strip_prefix(&qualifier)
+            .is_some_and(|local| !local.is_empty());
+        if is_id(id) && !qualified {
+            diagnostics.push(Diagnostic::new(
+                Code::Qualifier,
+                format!("$.systems[{id}].id"),
+                format!(
+                    "system ID `{id}` does not start with `{qualifier}`, the qualifier of the ecosystem that declares it"
                 ),
             ));
         }

@@ -83,7 +83,31 @@ fn the_acceptance_codes_each_have_a_fail_fixture() {
         "TS-ALIAS-CYCLE",
         "TS-ID-CHARS",
         "TS-FILE",
+        "TS-QUALIFIER",
     ] {
+        assert!(
+            fixtures().join(format!("fail-{code}.yaml")).is_file(),
+            "no fail-{code}.yaml"
+        );
+    }
+}
+
+/// docs/format.md: each diagnostic code the loader and resolver can emit is a row of its table
+/// and has its `fail-<code>.yaml`, except `TS-INPUT-SIZE`, whose 16 MiB input is built by its
+/// tests. Read from the closed set of codes, so a new code without a row or a fixture is found.
+#[test]
+fn every_code_is_documented_and_has_a_fail_fixture() {
+    let format = std::fs::read_to_string(fixtures().join("../../docs/format.md"))
+        .expect("docs/format.md reads");
+    for code in topospec_core::model::Code::ALL {
+        let code = code.as_str();
+        assert!(
+            format.contains(&format!("| `{code}` |")),
+            "docs/format.md has no row for {code}"
+        );
+        if code == "TS-INPUT-SIZE" {
+            continue;
+        }
         assert!(
             fixtures().join(format!("fail-{code}.yaml")).is_file(),
             "no fail-{code}.yaml"

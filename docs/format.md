@@ -71,6 +71,12 @@ policies:                            # optional; see policy.md
   (a `system` endpoint may name an alias). `component` names nothing yet: the model declares
   `Component` (`spec/2-model/system.yaml`), but this version reads no components. `authority`,
   `infrastructure` and `artifact` belong to other specifications and are not resolved.
+- A declared system's ID carries the qualifier of the ecosystem that declares it: `<ecosystem
+  id>:` followed by at least one character, such as `demo:alpha` in the ecosystem `demo`
+  (`TS-QUALIFIER`, design § 22 R14). The ESS `SystemId` cannot state the qualifier of one
+  ecosystem, so the resolver checks it. A reference to a system of another ecosystem, such as an
+  endpoint `other:gamma`, is a reference, not a declaration: it is not checked for the qualifier
+  (and is `TS002` while nothing declares it).
 - `owner` and `domain` are references to things this version does not declare; they are not
   resolved.
 - A relationship's `status` says whether the edge is intended yet: a `proposed` edge does not
@@ -94,7 +100,18 @@ refuses each of these as an unknown field until a story makes it read them:
 | `Relationship` | `optional`, `scope`, `conditions`, `environment`, `version_constraint` |
 | `Contract` | `visibility`, `version_scheme`, `compatibility_policy` |
 | `Ecosystem` | `policy_refs` (`schema_version` is the file's `schema`, and `aliases` are read at the top of the file) |
-| `Policy`, `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+| `Policy` | none: every field is read ([`policy.md`](policy.md)) |
+| `Exception`, `Observation`, `Change` | the entities: this format declares none of them |
+
+The reverse holds too: every field the loader reads is a field or a relation of its ESS entity
+(design § 22 R14, R15), under the same name except where the model holds it another way:
+
+| read | held in the model as |
+|---|---|
+| a system's `lifecycle` | the state of the `System` lifecycle |
+| a system's `capabilities` and `contracts` | the `Capability` and `Contract` entities that name the system as their `provider` |
+| a policy's `select` and `assert` (§ 9.1) | the fields `scope` and `predicate` (§ 6.1) |
+| each `id` | the entity's identity, such as `system_id` |
 
 The ID character set of the model (the newtype `Id`, its alphabet and invariants) is the one
 `TS-ID-CHARS` checks.
@@ -166,6 +183,7 @@ that cannot be written (a full disk, a closed pipe) exits 4 (design § 12.2).
 | `TS-ALIAS-AMBIGUOUS` | an alias declared twice, or an alias that is also a declared ID |
 | `TS-ALIAS-CYCLE` | an alias chain that returns to its start |
 | `TS-ID-CHARS` | an ID outside `^[A-Za-z0-9][A-Za-z0-9._:/-]*$` (design § 22 R9, R11) |
+| `TS-QUALIFIER` | a declared system whose ID does not start with `<ecosystem id>:` and one more character (design § 22 R14) |
 
 Each code has its `fixtures/validate/fail-<code>.yaml`, except `TS-INPUT-SIZE`: a 16 MiB file is
 not committed, and its tests build the input. A file with `TS-INPUT-SIZE`, `TS-YAML` or

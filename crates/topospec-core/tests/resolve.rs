@@ -320,3 +320,56 @@ fn resolve_diagnostics_come_out_sorted() {
     assert_eq!(lines, sorted);
     assert_eq!(lines.len(), 3, "{lines:?}");
 }
+
+/// `HEAD`'s ecosystem `demo` with one more system, `id`, declared after `demo:beta`.
+fn with_system(id: &str) -> String {
+    format!(
+        "  - id: '{id}'\n    kind: tool\n    domain: engineering\n    lifecycle: experimental\n    owner: demo:maintainers\n    purpose: Check the qualifier\n"
+    )
+}
+
+/// Design § 22 R14 (1) and (10): an ecosystem's systems are the systems its ID qualifies, and
+/// the ESS `SystemId` cannot state the qualifier of one ecosystem, so the resolver requires it:
+/// a declared system's ID starts with `<ecosystem id>:` and something after it (TS-QUALIFIER).
+#[test]
+fn a_declared_system_id_carries_the_qualifier_of_its_ecosystem() {
+    for bad in [
+        "gamma",
+        "other:gamma",
+        "demox:gamma",
+        "demo/gamma",
+        "demo:",
+        "Demo:gamma",
+    ] {
+        let lines = refused(&with_system(bad));
+        assert_eq!(
+            lines,
+            [format!(
+                "TS-QUALIFIER $.systems[{bad}].id: system ID `{bad}` does not start with `demo:`, the qualifier of the ecosystem that declares it"
+            )],
+            "{bad}"
+        );
+    }
+    for good in ["demo:gamma", "demo:gamma/sub", "demo::gamma"] {
+        run(&with_system(good)).unwrap_or_else(|d| panic!("{good}: {d:?}"));
+    }
+}
+
+/// The qualifier is required of a declaration, not of a reference: an endpoint naming a system
+/// of another ecosystem is a reference, which is TS002 when nothing declares it and never
+/// TS-QUALIFIER.
+#[test]
+fn a_reference_to_a_system_of_another_ecosystem_is_no_qualifier_finding() {
+    let lines = refused(&edge_to("system", "other:gamma"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with("TS002 "), "{lines:?}");
+    run(&edge_to("authority", "other:board")).expect("an authority of another ecosystem resolves");
+}
+
+/// An ID outside the ID characters is TS-ID-CHARS only, not also TS-QUALIFIER.
+#[test]
+fn an_id_outside_the_id_characters_is_no_qualifier_finding() {
+    let lines = refused(&with_system("gamma#1"));
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert!(lines[0].starts_with("TS-ID-CHARS "), "{lines:?}");
+}

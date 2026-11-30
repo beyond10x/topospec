@@ -183,6 +183,7 @@ closed_enum! {
         AliasAmbiguous => "TS-ALIAS-AMBIGUOUS",
         AliasCycle => "TS-ALIAS-CYCLE",
         IdChars => "TS-ID-CHARS",
+        Qualifier => "TS-QUALIFIER",
         InputSize => "TS-INPUT-SIZE",
         File => "TS-FILE",
     }

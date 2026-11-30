@@ -17,3 +17,4 @@ mod project_adversary;
 mod resolve;
 mod spec_design;
 mod spec_layers_adversary;
+mod spec_review_fixes_adversary;
