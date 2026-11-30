@@ -1,0 +1,22 @@
+# A manifest of demo:alpha names demo:gamma, which the topology does not declare: the dependency
+# cannot be judged, one unresolved-target finding (TS017), UNKNOWN, exit 3.
+schema: topospec/0.1
+ecosystem:
+  id: demo
+systems:
+  - id: demo:alpha
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Read the nouns
+    bindings:
+      - {id: demo:alpha/repository, kind: repository, locator: https://github.com/example-org/alpha}
+  - id: demo:beta
+    kind: library
+    domain: systems
+    lifecycle: experimental
+    owner: demo:maintainers
+    purpose: Write the nouns
+    bindings:
+      - {id: demo:beta/repository, kind: repository, locator: https://github.com/example-org/beta}

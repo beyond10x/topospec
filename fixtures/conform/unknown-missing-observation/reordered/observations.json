@@ -1,0 +1,27 @@
+{
+  "observations": [
+    {
+      "attribution": "exact",
+      "confidence": "exact-api",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "collector": "topospec-github@0.1.0",
+      "revision": "a000000000000000000000000000000000000001",
+      "source": "https://github.com/example-org/alpha",
+      "assertion": {
+        "default_branch": "main",
+        "archived": false,
+        "visibility": "public",
+        "repository": "example-org/alpha",
+        "locator": "https://github.com/example-org/alpha",
+        "binding": "demo:alpha/repository",
+        "type": "repository"
+      },
+      "subject": {
+        "id": "demo:alpha",
+        "kind": "system"
+      },
+      "id": "github:demo:alpha/repository"
+    }
+  ],
+  "schema": "topospec-observations/0.1"
+}

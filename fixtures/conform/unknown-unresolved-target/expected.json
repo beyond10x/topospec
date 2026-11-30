@@ -1,0 +1,39 @@
+{
+  "format": "topospec-check/1",
+  "ecosystem": "demo",
+  "verdict": "UNKNOWN",
+  "valid": true,
+  "revision": "sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1",
+  "counts": {
+    "TS003": 0,
+    "TS006": 0,
+    "TS017": 1
+  },
+  "violations": [],
+  "warnings": [
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "unresolved-target",
+      "gate": false,
+      "subject": "demo:alpha",
+      "message": "demo:alpha: an observation names demo:gamma, which the topology does not declare; it is not judged",
+      "entities": [
+        "demo:gamma"
+      ],
+      "expected": "a declared system",
+      "observed": "demo:gamma",
+      "evidence": [
+        "cargo:demo:alpha/Cargo.toml/dependencies.gamma"
+      ],
+      "fingerprint": "sha256:884cc52d3c11951addf94d8439bfb826f22e11051c79fa3c3a4ada6edc4ca99a"
+    }
+  ],
+  "not_run": [],
+  "kpis": {
+    "build_cycle_count": 0,
+    "duplicate_identity_count": 0,
+    "layer_violation_count": 0,
+    "unresolved_reference_count": 0
+  }
+}

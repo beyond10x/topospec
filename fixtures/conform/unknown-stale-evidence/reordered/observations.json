@@ -1,0 +1,75 @@
+{
+  "observations": [
+    {
+      "attribution": "exact",
+      "confidence": "exact-api",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "collector": "topospec-github@0.1.0",
+      "revision": "b000000000000000000000000000000000000001",
+      "source": "https://github.com/example-org/beta",
+      "assertion": {
+        "default_branch": "main",
+        "archived": false,
+        "visibility": "public",
+        "repository": "example-org/beta",
+        "locator": "https://github.com/example-org/beta",
+        "binding": "demo:beta/repository",
+        "type": "repository"
+      },
+      "subject": {
+        "id": "demo:beta",
+        "kind": "system"
+      },
+      "id": "github:demo:beta/repository"
+    },
+    {
+      "attribution": "exact",
+      "confidence": "exact-api",
+      "observed_at": "2026-11-30T12:00:00Z",
+      "collector": "topospec-github@0.1.0",
+      "revision": "a000000000000000000000000000000000000001",
+      "source": "https://github.com/example-org/alpha",
+      "assertion": {
+        "default_branch": "main",
+        "archived": false,
+        "visibility": "public",
+        "repository": "example-org/alpha",
+        "locator": "https://github.com/example-org/alpha",
+        "binding": "demo:alpha/repository",
+        "type": "repository"
+      },
+      "subject": {
+        "id": "demo:alpha",
+        "kind": "system"
+      },
+      "id": "github:demo:alpha/repository"
+    },
+    {
+      "attribution": "exact",
+      "confidence": "exact-manifest",
+      "observed_at": "2026-11-29T09:00:00Z",
+      "collector": "topospec-cargo@0.1.0",
+      "revision": "a000000000000000000000000000000000000000",
+      "source": "https://github.com/example-org/alpha",
+      "assertion": {
+        "conditions": [],
+        "source": {
+          "rev": "b000000000000000000000000000000000000001",
+          "git": "https://github.com/example-org/beta"
+        },
+        "dependency": "beta",
+        "package": "alpha",
+        "locator": "dependencies.beta",
+        "path": "Cargo.toml",
+        "target": "demo:beta",
+        "type": "build_depends_on"
+      },
+      "subject": {
+        "id": "demo:alpha",
+        "kind": "system"
+      },
+      "id": "cargo:demo:alpha/Cargo.toml/dependencies.beta"
+    }
+  ],
+  "schema": "topospec-observations/0.1"
+}

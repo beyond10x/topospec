@@ -1,0 +1,3 @@
+{
+  "error": "the projection is stale: its source.digest sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1 is not the digest of its source, sha256:d2705374fa7dbbbe730223b2dd9f03c51ae15415dc0727c7a81afe1127f864c3"
+}
