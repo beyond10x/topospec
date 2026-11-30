@@ -10,7 +10,7 @@ kpis:
     modes: { report: lower_is_better, enforce: lower_is_better }
     gate: 0
     reads: [TS001]
-    status: planned
+    status: computed
     source: § 9.2
 
   - id: unresolved_reference_count
@@ -23,7 +23,7 @@ kpis:
     modes: { report: lower_is_better, enforce: lower_is_better }
     gate: 0
     reads: [TS002]
-    status: planned
+    status: computed
     source: § 9.2
 
   - id: build_cycle_count
@@ -36,7 +36,7 @@ kpis:
     modes: { report: lower_is_better, enforce: lower_is_better }
     gate: 0
     reads: [TS003]
-    status: planned
+    status: computed
     source: § 9.2
 
   - id: layer_violation_count
@@ -49,7 +49,7 @@ kpis:
     modes: { report: lower_is_better, enforce: lower_is_better }
     gate: 0
     reads: [TS004]
-    status: planned
+    status: computed
     source: § 9.2
 
   - id: undeclared_internal_dependency_count

@@ -1,0 +1,39 @@
+{
+  "format": "topospec-check/1",
+  "ecosystem": "demo",
+  "verdict": "UNKNOWN",
+  "valid": true,
+  "revision": "sha256:2caf9f1923fc5f51d3ddd0fab39893a76dc21cc960f0f2f96c614214c4185ae1",
+  "counts": {
+    "TS003": 0,
+    "TS006": 0,
+    "TS017": 1
+  },
+  "violations": [],
+  "warnings": [
+    {
+      "rule": "TS017",
+      "code": "TS017",
+      "type": "stale-evidence",
+      "gate": false,
+      "subject": "demo:alpha",
+      "message": "demo:alpha: evidence of https://github.com/example-org/alpha read at a000000000000000000000000000000000000000, not at its head a000000000000000000000000000000000000001; it proves nothing",
+      "entities": [
+        "demo:alpha"
+      ],
+      "expected": "evidence of https://github.com/example-org/alpha at a000000000000000000000000000000000000001",
+      "observed": "evidence of https://github.com/example-org/alpha at a000000000000000000000000000000000000000",
+      "evidence": [
+        "cargo:demo:alpha/Cargo.toml/dependencies.beta"
+      ],
+      "fingerprint": "sha256:fa75a8a469f7f1815e19618104bcd9285c5ad047191e6179e1e077a9ff3a49d2"
+    }
+  ],
+  "not_run": [],
+  "kpis": {
+    "build_cycle_count": 0,
+    "duplicate_identity_count": 0,
+    "layer_violation_count": 0,
+    "unresolved_reference_count": 0
+  }
+}

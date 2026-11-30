@@ -1,0 +1,28 @@
+# The topology of ../ecosystem.yaml with its systems, their fields and the top-level keys in another
+# order.
+relationships:
+  - status: accepted
+    target: {id: demo:beta, kind: system}
+    source: {id: demo:alpha, kind: system}
+    type: build_depends_on
+    id: demo:alpha-builds-on-beta
+systems:
+  - purpose: Write the nouns
+    bindings:
+      - {locator: https://github.com/example-org/beta, kind: repository, id: demo:beta/repository}
+    owner: demo:maintainers
+    lifecycle: experimental
+    domain: systems
+    kind: library
+    id: demo:beta
+  - purpose: Read the nouns
+    bindings:
+      - {locator: https://github.com/example-org/alpha, kind: repository, id: demo:alpha/repository}
+    owner: demo:maintainers
+    lifecycle: experimental
+    domain: systems
+    kind: library
+    id: demo:alpha
+ecosystem:
+  id: demo
+schema: topospec/0.1

@@ -1,0 +1,54 @@
+{
+  "coverage": {
+    "unexamined": [],
+    "ambiguous": [],
+    "unresolved": [],
+    "relationships": [
+      {
+        "observations": [],
+        "status": "not-observed",
+        "target": "demo:beta",
+        "source": "demo:alpha",
+        "type": "build_depends_on",
+        "relationship": "demo:alpha-builds-on-beta"
+      }
+    ],
+    "bindings": [],
+    "systems": [
+      {
+        "unexamined": 0,
+        "ambiguous": 0,
+        "unresolved": 0,
+        "internal": 0,
+        "observations": 0,
+        "unread": [],
+        "manifests": [
+          "Cargo.toml"
+        ],
+        "revision": "b000000000000000000000000000000000000001",
+        "repository": "example-org/beta",
+        "status": "observed",
+        "binding": "demo:beta/repository",
+        "system": "demo:beta"
+      },
+      {
+        "unexamined": 0,
+        "ambiguous": 0,
+        "unresolved": 0,
+        "internal": 0,
+        "observations": 0,
+        "unread": [],
+        "manifests": [
+          "Cargo.toml"
+        ],
+        "revision": "a000000000000000000000000000000000000001",
+        "repository": "example-org/alpha",
+        "status": "observed",
+        "binding": "demo:alpha/repository",
+        "system": "demo:alpha"
+      }
+    ]
+  },
+  "observations": [],
+  "schema": "topospec-cargo-evidence/0.1"
+}
