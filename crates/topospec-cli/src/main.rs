@@ -6,6 +6,7 @@
 use std::process::ExitCode;
 
 mod cmd {
+    pub mod approval;
     pub mod change;
     pub mod check;
     pub mod discover;
@@ -14,7 +15,7 @@ mod cmd {
     pub mod validate;
 }
 
-const USAGE: &str = "usage: topospec <validate|graph|change|discover|check> [args]";
+const USAGE: &str = "usage: topospec <validate|graph|change|discover|check|approval> [args]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -28,6 +29,7 @@ fn main() -> ExitCode {
         "change" => cmd::change::run(rest),
         "discover" => cmd::discover::run(rest),
         "check" => cmd::check::run(rest),
+        "approval" => cmd::approval::run(rest),
         other => {
             eprintln!("topospec: unknown subcommand {other:?}\n{USAGE}");
             ExitCode::from(2)

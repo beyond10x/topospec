@@ -186,9 +186,44 @@ fn drop_block(text: &str, key: &str) -> String {
 }
 
 /// Applies `edit` to the copy in `dir`.
+/// The digest `topospec approval digest --change` prints for the change file at `path`.
+fn change_digest(path: &Path) -> String {
+    let output = topospec(&["approval", "digest", "--change", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(0), "{}", text(&output.stderr));
+    let printed = text(&output.stdout);
+    printed
+        .split_whitespace()
+        .nth(2)
+        .unwrap_or_else(|| panic!("`change <id> <digest>`: {printed:?}"))
+        .to_string()
+}
+
+/// Applies `edit` to the copy in `dir`. An approval names the digest of the change it approves,
+/// so an edited change file is approved again: each approval's revision becomes the digest of the
+/// edited change, and a row breaks one rule only.
 fn apply(dir: &Path, name: &str, edit: Edit) {
     let (file, after) = match edit {
         Edit::None => return,
+        Edit::Replace(file, from, to) if file.starts_with("changes/") => {
+            let path = dir.join(file);
+            let approved = change_digest(&path);
+            let before = fs::read_to_string(&path).expect("read the file to edit");
+            assert!(before.contains(from), "{name}: {file} holds no `{from}`");
+            fs::write(&path, before.replacen(from, to, 1)).expect("write the edited file");
+            let edited = change_digest(&path);
+            let after = fs::read_to_string(&path).expect("read the edited file");
+            assert!(
+                after.contains(&format!("revision: {approved}\n")),
+                "{name}: no approval of {file} names its digest {approved}"
+            );
+            (
+                file,
+                after.replace(
+                    &format!("revision: {approved}\n"),
+                    &format!("revision: {edited}\n"),
+                ),
+            )
+        }
         Edit::Replace(file, from, to) => {
             let before = fs::read_to_string(dir.join(file)).expect("read the file to edit");
             assert!(before.contains(from), "{name}: {file} holds no `{from}`");

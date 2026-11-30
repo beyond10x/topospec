@@ -3,20 +3,24 @@
 //! "Approvals").
 //!
 //! An approval is a record: an owner approves a subject (an exception, the transitions of a
-//! change or its other operations) at a topology revision, at a time. An ecosystem's approval
-//! rules name, per subject kind, the approvers required: the owner of each system the decision
-//! affects (`owner_of_each_affected_system`), or a named owner. [`exceptions`] finds each
+//! change or its other operations) at the digest of that subject, at a time. An ecosystem's
+//! approval rules name, per subject kind, the approvers required: the owner of each system the
+//! decision affects (`owner_of_each_affected_system`), or a named owner. [`exceptions`] finds each
 //! exception that lacks an approval its rule requires or has expired (TS015); [`change`] finds
 //! each operation of a change that lacks one (TS013). The rule is each ecosystem's data; an
-//! ecosystem without a rule for a kind requires no approval of it.
+//! ecosystem without a rule for a kind requires no approval of it. An approval binds to the
+//! subject as written: [`exception_digest`] and [`change_digest`] are the revisions it must name,
+//! so editing the subject takes its approvals away.
 
 use std::collections::BTreeSet;
+
+use sha2::{Digest, Sha256};
 
 use crate::change::{Change, Operation};
 use crate::lifecycle::Finding;
 use crate::model::{
     Approval, ApprovalSubject, ApprovalSubjectKind, Approver, EndpointKind, Exception,
-    ExceptionScopeKind,
+    ExceptionScopeKind, write_canonical,
 };
 use crate::resolve::Resolved;
 
@@ -71,6 +75,61 @@ pub fn parse_time(text: &str) -> Option<i64> {
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     let days = era * 146_097 + doe - 719_468;
     Some(days * 86_400 + hour * 3_600 + minute * 60 + second)
+}
+
+/// `sha256:` and the lowercase hex SHA-256 of the canonical JSON of `value`: object keys in byte
+/// order, no white space, as the topology's digest is written.
+fn digest_of(value: &serde_json::Value) -> String {
+    let mut text = String::new();
+    write_canonical(value, &mut text);
+    let mut out = String::from("sha256:");
+    for byte in Sha256::digest(text.as_bytes()) {
+        out.push_str(&format!("{byte:02x}"));
+    }
+    out
+}
+
+/// The revision an approval of `exception` names: the digest of the exception's fields as
+/// written, without its `approval` list (`id`, `policy_id`, `scope` with its `kind` and `id`,
+/// `rationale`, `created_revision`, `expiry`). Editing any of them, the expiry among them, takes
+/// every approval of the exception away; adding an approval to the list does not.
+pub fn exception_digest(exception: &Exception) -> String {
+    let mut value = serde_json::to_value(exception).expect("an exception serializes");
+    if let Some(fields) = value.as_object_mut() {
+        fields.remove("approval");
+    }
+    digest_of(&value)
+}
+
+/// The revision an approval of `change` names, for its transitions and its other operations
+/// alike: the digest of the change without its approvals, `{id, base_revision, actor,
+/// operations}`, each operation `{op: relocate, system, from, to}` or `{op: transition, system,
+/// to}` with its values as written, the operations in their order. Editing the change, its order
+/// among it, takes every approval of it away.
+pub fn change_digest(change: &Change) -> String {
+    let operations: Vec<serde_json::Value> = change
+        .operations
+        .iter()
+        .map(|operation| match operation {
+            Operation::Relocate(r) => serde_json::json!({
+                "op": "relocate",
+                "system": r.system,
+                "from": r.from,
+                "to": r.to,
+            }),
+            Operation::Transition(t) => serde_json::json!({
+                "op": "transition",
+                "system": t.system,
+                "to": t.to,
+            }),
+        })
+        .collect();
+    digest_of(&serde_json::json!({
+        "id": change.id,
+        "base_revision": change.base_revision,
+        "actor": change.actor,
+        "operations": operations,
+    }))
 }
 
 /// One owner a rule requires, and why: the systems it owns that the decision affects (empty for
@@ -162,9 +221,9 @@ fn endpoint_system(resolved: &Resolved, kind: EndpointKind, id: &str) -> Option<
     }
 }
 
-/// The systems an exception affects: the system of its scope, or the systems at the two ends of
-/// the relationship of its scope.
-fn affected_by(resolved: &Resolved, exception: &Exception) -> Vec<String> {
+/// The systems an exception affects, in byte order: the system of its scope, or the systems at
+/// the two ends of the relationship of its scope.
+pub fn affected_by(resolved: &Resolved, exception: &Exception) -> Vec<String> {
     let mut systems = BTreeSet::new();
     match exception.scope.kind {
         ExceptionScopeKind::System => systems.extend(system_of(resolved, &exception.scope.id)),
@@ -184,33 +243,64 @@ fn affected_by(resolved: &Resolved, exception: &Exception) -> Vec<String> {
     systems.into_iter().collect()
 }
 
-/// The approvers of `approvals` that approve `subject` at `revision`.
+/// The approvers of `approvals` that approve `subject` at `revision`, given at or before `by`
+/// (seconds since 1970-01-01T00:00:00Z).
 fn approvers<'a>(
     approvals: impl Iterator<Item = &'a Approval>,
     subject: &ApprovalSubject,
     revision: &str,
+    by: i64,
 ) -> BTreeSet<&'a str> {
     approvals
-        .filter(|a| &a.subject == subject && a.revision == revision)
+        .filter(|a| {
+            &a.subject == subject
+                && a.revision == revision
+                && parse_time(&a.approved_at).is_some_and(|at| at <= by)
+        })
         .map(|a| a.approver.as_str())
         .collect()
 }
 
-/// Every exception of `resolved` that has expired at `now` (seconds since 1970-01-01T00:00:00Z),
-/// and every approval its rule requires that it does not reference: an approval of the exception
-/// by the owner, at the revision the exception was created at. Sorted by code, path and message.
-pub fn exceptions(resolved: &Resolved, now: i64) -> Vec<Finding> {
+/// What a TS015 finding says is missing of an exception.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Lack {
+    /// It has expired: its `expiry` is not after the time of the run.
+    Expired,
+    /// No approval by `owner` counts; `digest` is the revision one must name.
+    Approval { owner: String, digest: String },
+}
+
+/// One TS015 finding of an exception: the exception, what it lacks, and the line `topospec
+/// validate` prints.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExceptionFinding {
+    pub exception: String,
+    pub lack: Lack,
+    pub finding: Finding,
+}
+
+/// Every TS015 finding of the exceptions of `resolved` at `now` (seconds since
+/// 1970-01-01T00:00:00Z), sorted by code, path and message: each exception that has expired, and
+/// each approval its rule requires that it does not reference. An approval counts when the
+/// exception references it, it is by the owner, its subject is the exception, its revision is
+/// [`exception_digest`], and it was given at or before `now` and at or before the expiry.
+pub fn exception_findings(resolved: &Resolved, now: i64) -> Vec<ExceptionFinding> {
     let mut findings = Vec::new();
     for exception in &resolved.topology.exceptions {
         let at = format!("$.exceptions[{}]", exception.id);
-        if parse_time(&exception.expiry).is_some_and(|expiry| expiry <= now) {
-            findings.push(Finding {
-                code: TS015,
-                path: format!("{at}.expiry"),
-                message: format!(
-                    "exception `{}` expired at {}; an expired exception fails strict validation (design § 9.4)",
-                    exception.id, exception.expiry
-                ),
+        let expiry = parse_time(&exception.expiry);
+        if expiry.is_some_and(|expiry| expiry <= now) {
+            findings.push(ExceptionFinding {
+                exception: exception.id.clone(),
+                lack: Lack::Expired,
+                finding: Finding {
+                    code: TS015,
+                    path: format!("{at}.expiry"),
+                    message: format!(
+                        "exception `{}` expired at {}; an expired exception fails strict validation (design § 9.4)",
+                        exception.id, exception.expiry
+                    ),
+                },
             });
         }
         let referenced = resolved
@@ -222,36 +312,54 @@ pub fn exceptions(resolved: &Resolved, now: i64) -> Vec<Finding> {
             kind: ApprovalSubjectKind::Exception,
             id: exception.id.clone(),
         };
-        let given = approvers(referenced, &subject, &exception.created_revision);
+        let digest = exception_digest(exception);
+        let by = expiry.map_or(now, |expiry| expiry.min(now));
+        let given = approvers(referenced, &subject, &digest, by);
         let affected = affected_by(resolved, exception);
         for required in required(resolved, ApprovalSubjectKind::Exception, &affected) {
             if given.contains(required.owner.as_str()) {
                 continue;
             }
-            findings.push(Finding {
-                code: TS015,
-                path: format!("{at}.approval"),
-                message: format!(
-                    "exception `{}` has no approval by {} whose subject is `{{kind: exception, id: {}}}` and revision its created revision `{}`; the ecosystem's approval rule for exceptions requires one",
-                    exception.id,
-                    who(&required),
-                    exception.id,
-                    exception.created_revision
-                ),
+            findings.push(ExceptionFinding {
+                exception: exception.id.clone(),
+                finding: Finding {
+                    code: TS015,
+                    path: format!("{at}.approval"),
+                    message: format!(
+                        "exception `{}` has no approval by {} whose subject is `{{kind: exception, id: {}}}` and revision the exception's digest `{digest}`, given by the time of the run and by its expiry; the ecosystem's approval rule for exceptions requires one",
+                        exception.id,
+                        who(&required),
+                        exception.id,
+                    ),
+                },
+                lack: Lack::Approval {
+                    owner: required.owner,
+                    digest: digest.clone(),
+                },
             });
         }
     }
-    findings.sort();
+    findings.sort_by(|a, b| a.finding.cmp(&b.finding));
     findings
+}
+
+/// The TS015 lines of [`exception_findings`], in its order.
+pub fn exceptions(resolved: &Resolved, now: i64) -> Vec<Finding> {
+    exception_findings(resolved, now)
+        .into_iter()
+        .map(|f| f.finding)
+        .collect()
 }
 
 /// Every operation of `change` that lacks an approval the rule of `resolved`'s ecosystem for its
 /// kind requires: an approval held in the change, of the change's ID and the operation's kind
-/// (`transition` for a transition, `change` for a relocation), at its base revision, by each
+/// (`transition` for a transition, `change` for a relocation), at the change's digest
+/// ([`change_digest`]), given at or before `now` (seconds since 1970-01-01T00:00:00Z), by each
 /// owner the rule names for the system the operation moves. In order of operation, then owner.
 /// `resolved` is the topology the change applies to, so the owner is the one at the base.
-pub fn change(resolved: &Resolved, change: &Change) -> Vec<Finding> {
+pub fn change(resolved: &Resolved, change: &Change, now: i64) -> Vec<Finding> {
     let mut findings = Vec::new();
+    let digest = change_digest(change);
     for (index, operation) in change.operations.iter().enumerate() {
         let (kind, system, what) = match operation {
             Operation::Transition(t) => (ApprovalSubjectKind::Transition, &t.system, "transition"),
@@ -262,7 +370,7 @@ pub fn change(resolved: &Resolved, change: &Change) -> Vec<Finding> {
             kind,
             id: change.id.clone(),
         };
-        let given = approvers(change.approvals.iter(), &subject, &change.base_revision);
+        let given = approvers(change.approvals.iter(), &subject, &digest, now);
         for required in required(resolved, kind, &affected) {
             if given.contains(required.owner.as_str()) {
                 continue;
@@ -271,11 +379,10 @@ pub fn change(resolved: &Resolved, change: &Change) -> Vec<Finding> {
                 code: TS013,
                 path: format!("$.change.operations[{index}]"),
                 message: format!(
-                    "the {what} of system `{}` has no approval by {} whose subject is `{{kind: {kind}, id: {}}}` and revision the base revision `{}`; the ecosystem's approval rule for {kind}s requires one",
+                    "the {what} of system `{}` has no approval by {} whose subject is `{{kind: {kind}, id: {}}}` and revision the change's digest `{digest}`, given by the time of the run; the ecosystem's approval rule for {kind}s requires one",
                     affected.first().map_or(system.as_str(), String::as_str),
                     who(&required),
                     change.id,
-                    change.base_revision
                 ),
             });
         }

@@ -12,6 +12,8 @@ use topospec_core::resolve::{Resolved, resolve};
 const HEAD_ALPHA: &str = "a000000000000000000000000000000000000001";
 const HEAD_BETA: &str = "b000000000000000000000000000000000000001";
 const HEAD_GAMMA: &str = "c000000000000000000000000000000000000001";
+/// The time of a run, 2026-11-30T12:00:00Z; these topologies declare no exception.
+const NOW: i64 = 1_796_040_000;
 const T1: &str = "2026-11-30T12:00:00Z";
 
 /// Three systems bound to their repositories, the relationships `(id, type, source, target)`
@@ -95,7 +97,7 @@ fn run(resolved: &Resolved, records: &[String], coverage: Vec<Coverage>, strict:
         observations: observations(records),
         coverage,
     };
-    check(resolved, Some(&evidence), strict, &LocalPredicates)
+    check(resolved, Some(&evidence), strict, &LocalPredicates, NOW)
 }
 
 /// A repository observation of the GitHub adapter says nothing about a system's dependencies, so
@@ -171,7 +173,7 @@ fn build_cycle_count_counts_every_ts003_finding_of_the_answer() {
             "{id: demo:acyclic-build, select: {edge_types: [build_depends_on, generated_from]}, assert: {graph: acyclic}, severity: error, mode: report, explanation: No build cycle.}",
         ],
     );
-    let report = check(&topology, None, false, &LocalPredicates);
+    let report = check(&topology, None, false, &LocalPredicates, NOW);
     let ts003 = report
         .violations
         .iter()

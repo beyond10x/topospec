@@ -169,18 +169,16 @@ impl fmt::Display for ConsumerReference {
 }
 
 /// A change applied: the post-state, its diff from the pre-state, the consumer references of the
-/// locators it relocated, in order of relationship, side and locator, each transition the
-/// ecosystem's lifecycle does not list (TS-LIFECYCLE-TRANSITION), in order of operation, and each
-/// operation that lacks an approval the ecosystem's rule requires (TS013).
+/// locators it relocated, in order of relationship, side and locator, and each transition the
+/// ecosystem's lifecycle does not list (TS-LIFECYCLE-TRANSITION), in order of operation. The
+/// approvals of the change are judged at the time of a run, which the core does not read:
+/// `crate::approval::change` (TS013).
 #[derive(Debug, Clone)]
 pub struct Applied {
     pub resolved: Resolved,
     pub diff: Diff,
     pub references: Vec<ConsumerReference>,
     pub transitions: Vec<lifecycle::Finding>,
-    /// Each operation that lacks an approval its rule requires (TS013, `crate::approval::change`),
-    /// in order of operation.
-    pub approvals: Vec<lifecycle::Finding>,
 }
 
 /// The bindings, systems and edges that differ between two topologies, each list sorted.
@@ -335,13 +333,11 @@ pub fn apply(
     after.system_files = resolved.system_files.clone();
     let diff = diff(resolved, &after, predicates);
     let references = consumer_references(&after.topology, change);
-    let approvals = crate::approval::change(resolved, change);
     Ok(Applied {
         resolved: after,
         diff,
         references,
         transitions,
-        approvals,
     })
 }
 

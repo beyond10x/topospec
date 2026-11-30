@@ -3,7 +3,8 @@
 # which the ecosystem's rule for exceptions requires. `topospec validate --strict` exits 1. The
 # twin pass-TS015-approved.yaml differs in the approver alone. The exception authorizes a
 # deviation ahead of the edge that would need it; exceptions are not applied to findings yet. It
-# was created, and approved, at the digest of this file without its exceptions and approvals.
+# was created at the digest of this file without its exceptions and approvals; the approval names
+# the exception's digest (`topospec approval digest --spec`).
 schema: topospec/0.1
 ecosystem:
   id: demo
@@ -38,5 +39,5 @@ approvals:
   - id: demo:alpha-may-build-up/approval
     approver: demo:stewards
     subject: {kind: exception, id: demo:alpha-may-build-up}
-    revision: sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4
-    approved_at: 2026-11-30T12:00:00Z
+    revision: sha256:fc7ee1a02189d17c52a02610e4a1a8b3d6ce9c330bbfa4251a769d741384c17c
+    approved_at: 2026-11-30T10:00:00Z

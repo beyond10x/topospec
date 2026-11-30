@@ -74,6 +74,8 @@ fn observations(records: &[String]) -> Vec<Observation> {
         .to_vec()
 }
 
+/// The time of a run, 2026-11-30T12:00:00Z; these topologies declare no exception.
+const NOW: i64 = 1_796_040_000;
 const T1: &str = "2026-11-30T12:00:00Z";
 const T2: &str = "2026-11-30T13:00:00Z";
 
@@ -91,7 +93,7 @@ fn run(resolved: &Resolved, records: &[String], coverage: Vec<Coverage>, strict:
         observations: observations(records),
         coverage,
     };
-    check(resolved, Some(&evidence), strict, &LocalPredicates)
+    check(resolved, Some(&evidence), strict, &LocalPredicates, NOW)
 }
 
 fn types(findings: &[topospec_core::conform::Finding]) -> Vec<String> {
@@ -304,7 +306,7 @@ fn a_build_cycle_names_its_smallest_link_id_as_its_subject() {
 #[test]
 fn without_observations_the_comparison_does_not_run_and_the_verdict_is_unknown() {
     let topology = resolved(&[]);
-    let report = check(&topology, None, true, &LocalPredicates);
+    let report = check(&topology, None, true, &LocalPredicates, NOW);
     assert_eq!(report.not_run, ["TS006", "TS017"]);
     assert!(report.violations.is_empty() && report.warnings.is_empty());
     assert!(report.valid);
