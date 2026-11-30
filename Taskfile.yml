@@ -149,12 +149,16 @@ tasks:
     desc: >-
       The slow lane, never run by task check (design § 22 R5, R28), one step after another: the
       benchmark of design § 16, the whole of validate --strict --digest as the command runs it, its
-      lines and digest written to a sink, over 1,000 systems and 20,000 relationships within 5 s in
-      the test profile, once over a clean topology and once with an upward chain through all 1,000
-      systems, printing the time of each phase (crates/topospec-core/tests/load_speed.rs); then
-      the ESS mutation audit of spec/ (slow:audit).
+      lines and digest written to a sink, over 1,000 systems and 20,000 relationships in the test
+      profile, once over a clean topology and once with an upward chain through all 1,000 systems,
+      its heap allocations and allocated bytes bounded by the committed baseline and its margin,
+      and the same run with work added expected over the bound; it prints the wall time, CPU time,
+      allocations and bytes of each phase, the wall time against the 5 s target, not asserted
+      (load_speed::the_work_bound_holds_and_fails_on_added_work in
+      crates/topospec-core/tests/load_speed.rs, design § 22 R28 (8)); then the ESS mutation audit
+      of spec/ (slow:audit).
     cmds:
-      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture -E 'test(=load_speed::validate_of_1000_systems_and_20000_relationships_ends_within_5_s)'
+      - cargo nextest run -p topospec-core --locked --run-ignored only --no-capture -E 'test(=load_speed::the_work_bound_holds_and_fails_on_added_work)'
       - task: slow:audit
 
   slow:audit:
