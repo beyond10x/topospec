@@ -2,11 +2,22 @@
 format: aep.planning-md/3
 id: story:prose-read-by-tests
 kind: story
-status: draft
+status: active
 title: 'M2: a Markdown file the tests read is not prose to the CI skip'
 relations:
 - decomposes: epic:m2-semantic-mvp
-revision: 1
+- serves: vision:topospec
+scope:
+- confidence: cited
+  path: ci/prose-only.sh
+- confidence: cited
+  path: ci/prose-paths.txt
+- confidence: cited
+  path: crates/topospec-cli/tests/prose_paths.rs
+revision: 7
+transitions:
+- {from: "draft", to: "proposed", at: "2026-11-30T08:29:12Z", actor: "human:operator", revision: 6}
+- {from: "proposed", to: "active", at: "2026-11-30T08:29:13Z", actor: "human:operator", revision: 7}
 ---
 ## Outcome
 
@@ -22,12 +33,14 @@ The prose skip is right only for files no test reads.
 
 ## Scope
 
-- `ci/prose-paths.txt`, `ci/prose-only.sh`: a Markdown file that a test reads is not prose.
+- `ci/prose-paths.txt`, `ci/prose-only.sh`: a Markdown file that a test reads is not prose; a change
+  to `.engineering/planning/story/load-speed.md` alone stays prose.
 - A test that derives the list of Markdown files the suites read (from the test sources) and fails when
-  one of them is classified as prose.
+  one of them is classified as prose; it fails on a planted test that reads a Markdown file the
+  classifier calls prose.
+- `crates/topospec-cli/tests/prose_paths.rs`.
 
 ## Acceptance
 
-`ci/prose-only.sh` classifies a change to `docs/kpis.md` alone as code and a change to
-`.engineering/planning/story/load-speed.md` alone as prose, and the derived-list test fails on a
-planted test that reads a Markdown file the classifier calls prose.
+`ci/prose-only.sh` classifies a change to `docs/kpis.md` alone as code, where today it classifies it
+as prose and the pull request skips the tests that read it.

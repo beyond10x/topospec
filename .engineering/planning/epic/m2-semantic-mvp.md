@@ -7,7 +7,7 @@ title: 'M2: semantic MVP: model, resolver, typed edges and graph validation'
 relations:
 - serves: vision:topospec
 - depends_on: epic:m0-foundation-review
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T01:00:47Z", actor: "human:operator", revision: 3, decided_on: {"recorded":{"review_outcome":1}}}
 - {from: "proposed", to: "active", at: "2026-11-30T01:30:48Z", actor: "human:operator", revision: 4, decided_on: {"recorded":{"review_outcome":1}}}
@@ -35,6 +35,9 @@ runtime. Serves objectives 1 and 2 of `vision:topospec`.
   with `<code>`.
 - A compatibility gate on the specification: a breaking change to `spec/` fails the gate until it
   is acknowledged (ESS hardening technique 7).
+- The § 16 performance target, 1,000 systems and 20,000 relationships validated within 5 s, measured
+  in a `slow` lane outside the test step (§ 22 R5), and the mutation audit of `spec/` made once per
+  change of its sources, not per test run (the repository's test budget).
 
 ## Out of Scope
 

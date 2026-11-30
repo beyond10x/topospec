@@ -658,7 +658,7 @@ The main risk is building a sophisticated specification framework before validat
 7. Which stability/version schemes already exist in the projects?
 8. Who approves cross-system changes, exceptions and graduation decisions?
 9. Which existing project-owned catalog manifests should be migrated or referenced?
-10. Is TopoSpec an available name and namespace? Branding/trademark clearance remains unperformed.
+10. Is TopoSpec an available name and namespace? Branding/trademark clearance remains unperformed. Decided 2026-11-30 by the owner: the name stays; a trademark search runs before the first release tag. The crate name `topospec` was unused on crates.io that day.
 
 ## 21. Recommended decision
 

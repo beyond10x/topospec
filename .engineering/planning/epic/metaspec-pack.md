@@ -6,7 +6,7 @@ status: proposed
 title: 'TopoSpec as a MetaSpec pack: layered blocks, KPI catalogue, parts/links document and check tool'
 relations:
 - serves: vision:topospec
-revision: 5
+revision: 6
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T03:28:46Z", actor: "human:operator", revision: 2}
 ---
@@ -41,6 +41,9 @@ from its tag or default branch with `cargo install` (no release binaries yet).
   the docs site.
 - `story:pack-tool`: the manifest's `tool` section over the `topospec-check/1` answer of
   `story:conformance-report`, and a render that draws a finding.
+- `story:example-sources`: `topospec check --projection` finds each example's own source, so the
+  example class holds several example documents, each checked against its own source (the MetaSpec
+  session's first gap as a consumer, 2026-11-30: its KPI measures read each document's own answer).
 
 Related work in `epic:m2-semantic-mvp`, not part of this epic: `story:spec-review-fixes` and
 `story:spec-diff-gate` (ESS hardening).
@@ -53,6 +56,6 @@ Any change in the MetaSpec repository; those are requests to its owner. A studio
 
 The epic is done only when all three hold, each with `metaspec` built from tag 0.2.0: `metaspec docs
 build` over `ci/pack-manifest.yaml` exits 0 (`story:pack-manifest`); after `metaspec trust`, `metaspec
-render` prints `check ran` for the b10x projection and the example document (`story:pack-tool`); and
+render` prints `check ran` for the b10x projection and every example document (`story:pack-tool`, `story:example-sources`); and
 `metaspec pack check` over the complete manifest prints `valid: true` and `warnings: []`
 (`docs/pack-check.json`, `story:pack-tool`).
