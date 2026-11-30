@@ -11,6 +11,7 @@ relations:
 - depends_on: story:audit-once
 - depends_on: story:declared-lifecycle
 - depends_on: story:approval-records
+- depends_on: story:audit-in-parts
 scope:
 - confidence: cited
   path: Cargo.lock
@@ -22,7 +23,7 @@ scope:
   path: crates/topospec-core/tests/load_speed.rs
 - confidence: cited
   path: docs/design/topospec-v0.1.md
-revision: 9
+revision: 10
 transitions:
 - {from: "draft", to: "proposed", at: "2026-11-30T09:28:41Z", actor: "human:operator", revision: 8}
 ---
@@ -63,7 +64,8 @@ process to count its own user-space instructions (`perf_event_paranoid` 2).
   dev-dependency is added.
 - Ordering: after `story:audit-once` (the `slow` task it changed) and after
   `story:declared-lifecycle`, which also edits the design document's § 22, and after
-  `story:approval-records`, which changes the loader whose work the baseline counts.
+  `story:approval-records`, which changes the loader whose work the baseline counts, and after
+  `story:audit-in-parts`, which edits the `slow:audit` task beside the `slow` task in `Taskfile.yml`.
 
 ## Out of Scope
 
@@ -72,8 +74,4 @@ wall time; CI, where the benchmark does not run.
 
 ## Acceptance
 
-The ignored test `load_speed::the_work_bound_holds_under_load_and_fails_on_added_work`, run by
-`task slow` with 40 busy loops on the host (`sh -c 'while :; do :; done'`, 40 times, for the whole
-run), passes when the measured validate stays within the committed baseline's margin and the same
-run with a fixed amount of added work above the margin exceeds it, where at f1d6f82 no test bounds
-the work of the run and the benchmark bounds only wall time.
+The ignored test `load_speed::the_work_bound_holds_and_fails_on_added_work`, run by `task slow`, passes when the measured validate stays within the committed baseline's margin and the same run with a fixed amount of added work above the margin exceeds it, where at f1d6f82 no test bounds the work of the run and the benchmark bounds only wall time.

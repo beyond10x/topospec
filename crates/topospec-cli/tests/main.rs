@@ -3,6 +3,7 @@
 //! subcommands the `topospec` command registers.
 
 mod approval;
+mod approval_adversary;
 mod change;
 mod change_adversary;
 mod conform;

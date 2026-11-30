@@ -1,7 +1,8 @@
 //! `topospec check --spec <file> [--projection <file>] [--observations <file>...] [--strict]
 //! [--format json|text]`: loads, normalizes and resolves a declaration file as `topospec validate`
-//! does, checks it as `topospec validate` does (`policy::check`) and compares it with the
-//! observations (`topospec_core::conform`, `docs/conformance.md`). It prints the answer
+//! does, checks it as `topospec validate` does (`policy::check`; with `--strict` also its
+//! exceptions at the time of the run, `approval::exceptions`, each TS015 finding a violation) and
+//! compares it with the observations (`topospec_core::conform`, `docs/conformance.md`). It prints the answer
 //! `topospec-check/1` (JSON) or its text form on stdout and exits by the verdict: 0 PASS, 1 FAIL,
 //! 3 UNKNOWN (design § 10.5, § 12.2). `--projection` reads a `topospec-graph/1` projection and checks
 //! its source: `--spec`, or else the first that exists of `src/<name>.yaml` beside a projection
@@ -402,7 +403,13 @@ pub fn run(args: &[String]) -> ExitCode {
             Err(message) => return refuse(format, &message),
         }
     };
-    let report = conform::check(&resolved, evidence.as_ref(), args.strict, &LocalPredicates);
+    let report = conform::check(
+        &resolved,
+        evidence.as_ref(),
+        args.strict,
+        &LocalPredicates,
+        super::validate::now(),
+    );
     let text = match format {
         Format::Json => report.to_json(),
         Format::Text => report.to_text(),

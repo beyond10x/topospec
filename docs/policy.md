@@ -152,9 +152,9 @@ but does not make the policy refused.
 
 Design § 9.4, § 14, § 20 item 8, § 22 R31. An exception authorizes a deviation from one policy
 for one system or one edge, until its expiry. An approval is a record: an owner approves a
-decision at a topology revision, at a time. An ecosystem's approval rules say, per kind of
-decision, whose approval it needs. The mechanism is TopoSpec's; the rule is each ecosystem's
-data.
+decision at the digest of the decision as written, at a time. An ecosystem's approval rules say,
+per kind of decision, whose approval it needs. The mechanism is TopoSpec's; the rule is each
+ecosystem's data.
 
 ```yaml
 ecosystem:
@@ -170,13 +170,13 @@ exceptions:                                  # optional, in the ecosystem file
     scope: {kind: system, id: demo:alpha}    # required: a system (or alias) or a relationship
     rationale: Alpha builds up until its interface moves down   # required, text
     approval: [demo:alpha-may-build-up/approval]   # optional, declared approvals (TS002)
-    created_revision: sha256:<hex>           # required: the revision it was created at
+    created_revision: sha256:<hex>           # required: the topology revision it was created at
     expiry: 2027-06-30T00:00:00Z             # required, UTC, YYYY-MM-DDTHH:MM:SSZ
 approvals:                                   # optional, in the ecosystem file
   - id: demo:alpha-may-build-up/approval     # required, an ID (one namespace, TS001)
     approver: demo:maintainers               # required, an owner as a system's `owner` names one
     subject: {kind: exception, id: demo:alpha-may-build-up}   # a declared exception (TS002)
-    revision: sha256:<hex>                   # required: the revision approved
+    revision: sha256:<hex>                   # required: the digest of the exception (below)
     approved_at: 2026-11-30T12:00:00Z        # required, UTC, YYYY-MM-DDTHH:MM:SSZ
 ```
 
@@ -198,19 +198,56 @@ approvals:                                   # optional, in the ecosystem file
 - Exceptions are not applied to the findings of policies yet: an exception authorizes a
   deviation, and its finding stays printed (§ 9.4: an exception never suppresses evidence).
 
+### The digest an approval names
+
+An approval binds to its subject as written: its `revision` is a digest TopoSpec computes over the
+subject, so editing the subject takes its approvals away (design § 22 R31 (11)). The author's
+`created_revision` and `base_revision` are part of what is digested, not what is approved.
+
+- Input. For an exception: the JSON object of its fields as the file writes them, without its
+  `approval` list: `id`, `policy_id`, `scope` (`kind`, `id`), `rationale`, `created_revision`,
+  `expiry`. An alias in the scope stays the alias. Editing any of these, the expiry among them,
+  needs a new approval; adding an approval to the list does not. For a change: the change without
+  its `approvals`: `id`, `base_revision`, `actor` and `operations`, each operation `{op: relocate,
+  system, from, to}` or `{op: transition, system, to}` with its values as written, in their order.
+  One digest serves the approvals of the change's transitions and of its other operations; the
+  `subject.kind` tells them apart.
+- Algorithm and encoding. The canonical JSON of that object, the form of a topology's digest:
+  object keys in byte order, no white space, strings escaped as JSON; its SHA-256, written
+  `sha256:` and 64 lowercase hex digits.
+- `topospec approval digest --spec <file>` prints one line `exception <id> <digest>` per exception
+  of a declaration file, in order of ID; `topospec approval digest --change <file>` prints `change
+  <id> <digest>` for a change file. Exit 2 on bad arguments or a file that does not load, with the
+  loader's lines on stderr.
+
+```console
+$ topospec approval digest --spec fixtures/approval/pass-TS015-approved.yaml
+exception demo:alpha-may-build-up sha256:fc7ee1a02189d17c52a02610e4a1a8b3d6ce9c330bbfa4251a769d741384c17c
+```
+
+An approval also counts only when it was given (`approved_at`) at or before the time of the run;
+an approval of an exception only when given at or before the exception's `expiry` too. The time
+of the run is the clock the expiry is judged against: the command reads it and passes it to the
+core, which reads none.
+
+### TS015
+
 `topospec validate` then checks each exception against the time of the run and the rule for
 exceptions, and prints its findings after the lifecycle findings, sorted by code, path and
-message. With `--strict` a `TS015` finding exits 1 (§ 9.4: "Expired exceptions fail strict
+message: for an exception both unapproved and expired, its `approval` lines come before its
+`expiry` line. With `--strict` a `TS015` finding exits 1 (§ 9.4: "Expired exceptions fail strict
 validation"); without it the finding is printed and does not fail the run, as a finding of a
-`mode: report` policy. `topospec change validate` prints the post-state's `TS015` lines in the same
-place and, having no `--strict`, does not fail on them.
+`mode: report` policy. `topospec check --strict` runs the same checks, each finding a violation of
+its answer ([`conformance.md`](conformance.md)); `topospec check` without `--strict` does not run
+them. `topospec change validate` prints the post-state's `TS015` lines in the same place as
+`validate` and, having no `--strict`, does not fail on them.
 
 | code | finding |
 |---|---|
-| `TS015` | an exception has expired: its `expiry` is not after the time of the run (`$.exceptions[<id>].expiry`); or it references no approval by an owner its rule requires of the subject `{kind: exception, id: <its ID>}` at its `created_revision` (`$.exceptions[<id>].approval`, one line per owner) |
+| `TS015` | an exception has expired: its `expiry` is not after the time of the run (`$.exceptions[<id>].expiry`); or it references no approval by an owner its rule requires of the subject `{kind: exception, id: <its ID>}` at the exception's digest, given by the time of the run and by its expiry (`$.exceptions[<id>].approval`, one line per owner) |
 
 ```text
-TS015 $.exceptions[demo:alpha-may-build-up].approval: exception `demo:alpha-may-build-up` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: exception, id: demo:alpha-may-build-up}` and revision its created revision `sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4`; the ecosystem's approval rule for exceptions requires one
+TS015 $.exceptions[demo:alpha-may-build-up].approval: exception `demo:alpha-may-build-up` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: exception, id: demo:alpha-may-build-up}` and revision the exception's digest `sha256:fc7ee1a02189d17c52a02610e4a1a8b3d6ce9c330bbfa4251a769d741384c17c`, given by the time of the run and by its expiry; the ecosystem's approval rule for exceptions requires one
 ```
 
 [`../fixtures/approval/`](../fixtures/approval/) holds the cases: `fail-TS015-unapproved.yaml`, an

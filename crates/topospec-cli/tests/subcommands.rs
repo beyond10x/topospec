@@ -4,7 +4,9 @@
 
 use std::process::{Command, Output};
 
-const SUBCOMMANDS: &[&str] = &["validate", "graph", "change", "discover", "check"];
+const SUBCOMMANDS: &[&str] = &[
+    "validate", "graph", "change", "discover", "check", "approval",
+];
 
 fn topospec(args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_topospec"))

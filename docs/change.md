@@ -24,8 +24,8 @@ change:
     - id: b10x:relocate-weft-example/approval
       approver: b10x:maintainers
       subject: {kind: change, id: b10x:relocate-weft-example}
-      revision: sha256:7507d5f073aab5b32f90c293758517c39619d843f86e54b2ba67c694968ce4be
-      approved_at: 2026-11-30T12:00:00Z
+      revision: sha256:eb388f036bee227975d30b03a93320b5a9e3b93ae440e5b51c13e6a3cb9c9739
+      approved_at: 2026-11-30T10:00:00Z
 ```
 
 | field | meaning |
@@ -111,7 +111,7 @@ Then each operation that lacks an approval its ecosystem's rule requires (see "A
 line per operation and owner, in order of operation, exit 1, an enforced violation (§ 12.2):
 
 ```text
-TS013 $.change.operations[0]: the transition of system `demo:alpha` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: transition, id: demo:graduate-alpha}` and revision the base revision `sha256:ec4c77b91d4fd67dbf9af8af01ad281d2224c32e3304b44437e47e1040f01b30`; the ecosystem's approval rule for transitions requires one
+TS013 $.change.operations[0]: the transition of system `demo:alpha` has no approval by `demo:maintainers`, the owner of `demo:alpha`, whose subject is `{kind: transition, id: demo:graduate-alpha}` and revision the change's digest `sha256:175190f95201b61a495e9cf7e070b0e8715bcc7f9d2a463e5fdf2bcd1ae64f2c`, given by the time of the run; the ecosystem's approval rule for transitions requires one
 ```
 
 Then the change's consumer references (§ 11.2 Relocate: "verify redirects and consumer
@@ -138,10 +138,15 @@ a change's operations: the rule for `transition` governs each `transition` (a gr
 the rule for `change` each other operation, today `relocate`. An operation needs, for each owner
 its rule requires (the owner of the system it moves for `owner_of_each_affected_system`, in the
 topology at the base; a named `owner`), an approval in the change's `approvals` by that owner,
-whose `subject` is `{kind: <transition or change>, id: <the change's ID>}` and whose `revision` is
-the change's `base_revision`. An approval of another change, kind or revision does not count. A
-change file's approval of another subject kind is `TS-SCHEMA`, and an approval ID given twice in
-it is `TS001`. Without a rule for the kind, an operation needs no approval.
+whose `subject` is `{kind: <transition or change>, id: <the change's ID>}`, whose `revision` is
+the change's digest and whose `approved_at` is not after the time of the run. The digest is
+computed over the change without its approvals (its `id`, `base_revision`, `actor` and
+operations, as written; [`policy.md`](policy.md) "The digest an approval names"), so an edit of
+the change, its base revision among it, takes its approvals away; `topospec approval digest
+--change <file>` prints it. An approval of another change, kind or revision does not count, nor
+the change's `base_revision` as a revision. A change file's approval of another subject kind is
+`TS-SCHEMA`, and an approval ID given twice in it is `TS001`. Without a rule for the kind, an
+operation needs no approval.
 
 The `graduate` operation of § 11.4 and the operations that touch several systems at once (extract,
 split, consolidate) are not read yet; the rule and the record already name their subject kinds

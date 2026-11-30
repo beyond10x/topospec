@@ -262,8 +262,9 @@ pub struct Approval {
     /// An owner, as a system's `owner` names one.
     pub approver: String,
     pub subject: ApprovalSubject,
-    /// The topology revision the approval was given at: an exception's `created_revision`, a
-    /// change's `base_revision`.
+    /// The revision of the subject approved: the digest of the exception
+    /// (`crate::approval::exception_digest`) or of the change (`crate::approval::change_digest`).
+    /// Another revision is no approval.
     pub revision: String,
     /// When it was given, `YYYY-MM-DDTHH:MM:SSZ`.
     pub approved_at: String,
@@ -464,7 +465,7 @@ impl Topology {
 }
 
 /// Writes `value` with object keys in byte order, whatever order the JSON map keeps.
-fn write_canonical(value: &serde_json::Value, out: &mut String) {
+pub(crate) fn write_canonical(value: &serde_json::Value, out: &mut String) {
     match value {
         serde_json::Value::Object(map) => {
             let mut keys: Vec<&String> = map.keys().collect();

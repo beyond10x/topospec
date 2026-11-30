@@ -71,7 +71,7 @@ approvals:                           # optional; the approvals of the exceptions
   - id: demo:alpha-may-build-up/approval
     approver: demo:maintainers
     subject: {kind: exception, id: demo:alpha-may-build-up}
-    revision: sha256:<hex>
+    revision: sha256:<hex>          # the exception's digest, `topospec approval digest --spec`
     approved_at: 2026-11-30T12:00:00Z
 ```
 

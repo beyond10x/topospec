@@ -93,11 +93,13 @@ pub fn run(args: &[String]) -> ExitCode {
 
     let checked = check(&applied.resolved, &LocalPredicates);
     let states = lifecycle::check(&applied.resolved);
-    let exceptions = approval::exceptions(&applied.resolved, super::validate::now());
+    let now = super::validate::now();
+    let exceptions = approval::exceptions(&applied.resolved, now);
+    let approvals = approval::change(&resolved, &change, now);
     let failed = checked.failed(false)
         || !states.is_empty()
         || !applied.transitions.is_empty()
-        || !applied.approvals.is_empty()
+        || !approvals.is_empty()
         || !applied.references.is_empty();
     let text = format!(
         "{}{}{}{}{}{}",
@@ -105,7 +107,7 @@ pub fn run(args: &[String]) -> ExitCode {
         lines(&states),
         lines(&exceptions),
         lines(&applied.transitions),
-        lines(&applied.approvals),
+        lines(&approvals),
         lines(&applied.references)
     );
     let mut stderr = io::stderr().lock();

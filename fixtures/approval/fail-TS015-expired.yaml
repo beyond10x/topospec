@@ -1,8 +1,10 @@
 # An exception approved by the owner of its system that expired on 2026-01-01 (TS015,
 # docs/policy.md; design § 9.4: "Expired exceptions fail strict validation").
 # `topospec validate --strict` exits 1. The twin pass-TS015-unexpired.yaml differs in the expiry
-# alone. Exceptions are not applied to findings yet. It was created, and approved, at the digest
-# of this file without its exceptions and approvals.
+# and in the approval's revision, the exception's digest, which the expiry is part of.
+# Exceptions are not applied to findings yet. It was created at the digest of this file without
+# its exceptions and approvals, and approved before its expiry at the exception's digest
+# (`topospec approval digest --spec`).
 schema: topospec/0.1
 ecosystem:
   id: demo
@@ -37,5 +39,5 @@ approvals:
   - id: demo:alpha-may-build-up/approval
     approver: demo:maintainers
     subject: {kind: exception, id: demo:alpha-may-build-up}
-    revision: sha256:3e1b8e2019d9812670040d28d7bf4b3bb4324acf73fd7bba70fa105387ded7b4
+    revision: sha256:9c4614b992c2d79d559bceb37012f2b74637c2b3521313b02221d1cf0b4ca2cc
     approved_at: 2025-11-30T12:00:00Z
