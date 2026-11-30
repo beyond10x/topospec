@@ -18,9 +18,9 @@ with findings exits 2 with them on stderr, and output that cannot be written exi
 is no reason to refuse: a projection is no check.
 
 [`../fixtures/b10x/generated/b10x.topospec-graph.yaml`](../fixtures/b10x/generated/b10x.topospec-graph.yaml)
-is the projection of the b10x fixture, written by the command above from the repository's root.
-Two tests compare it byte for byte with a fresh projection: one through the library, one through
-the command.
+is the projection of the b10x fixture, written by the command above. Tests compare it byte for
+byte with a fresh projection: one through the library, and through the command with the file named
+by a relative, a `./`-prefixed and an absolute path from several directories.
 
 ## The document
 
@@ -31,13 +31,17 @@ The keys, in this order:
 | `format` | `topospec-graph/1` |
 | `ecosystem` | the ecosystem's `name`, or its ID when it has none; MetaSpec's name key |
 | `summary` | the ecosystem's `purpose`; absent when it has none |
-| `source` | `path`, the `--spec` argument as given, and `digest`, the digest of the merged topology that `topospec validate --digest` prints (§ 22 R12 (3)) |
+| `source` | `digest`, the digest of the merged topology that `topospec validate --digest` prints (§ 22 R12 (3)) |
 | `parts` | every system, capability and contract, keyed by ID, in byte order of the IDs |
 | `links` | one link per relationship, in byte order of the relationship IDs |
 
-`source.path` is the argument as given, so the bytes depend on the directory the command runs in.
-The committed projection is written from the repository's root, which is the pack directory
-MetaSpec reads (§ 22 R13 (4)), so the path names the ecosystem file inside the pack.
+The document holds no path. The digest identifies the topology, so the bytes do not depend on how
+`--spec` names the file (relative, `./`-prefixed or absolute) or on the directory the command runs
+in, and no local path reaches a committed projection.
+
+A policy ([`policy.md`](policy.md)) is neither a part nor a link: the projection draws parts and
+links. The digest is the digest of the whole topology, policies included, so a changed policy
+changes `source.digest` and nothing else.
 
 ### Parts
 
@@ -61,12 +65,14 @@ A link is `from`, `to`, `carries` (the edge type), `status` (absent when the rel
 none) and `relationship`, the relationship's own TopoSpec ID (§ 22 R9). Its `justification` is not
 carried; the relationship ID addresses it in the authored file.
 
-`from` and `to` are plain IDs. A `system` end named by an alias is the ID of the system the alias
-resolves to, so it lands on that system's part. A `capability` or `contract` end is its own part.
-An `authority`, `infrastructure` or `artifact` end belongs to another specification and stays its
-plain ID: a ghost end, a name no part has (answer 4). A ghost end whose ID is also the ID of a part
-(an artifact `demo:alpha` beside the system `demo:alpha`, which `TS001` allows, `graph.md`) is
-drawn on that part: a link end holds no kind. The endpoint kinds stay in the authored file.
+An end that names a part of its own endpoint kind is that part's ID: a `system` end, after the
+alias that names it resolves to its system, and a `capability` or `contract` end. Every other end is
+not a part and is written `<kind> <id>`, as [`graph.md`](graph.md) labels a node: an `authority`,
+`infrastructure` or `artifact` end, which belongs to another specification, for example
+`artifact demo:alpha`, and a capability or contract that is not drawn as a part. No ID holds a space,
+so such an end is the key of no part, even when its ID is also a part's ID (an artifact
+`demo:alpha` beside the system `demo:alpha`, which `TS001` allows), and MetaSpec draws it as an
+outside end, a ghost end (answer 4).
 
 ## Link IDs
 
@@ -87,5 +93,5 @@ Two relationships of one type between the same two ends share a text, for exampl
 files, and an unchanged topology keeps its link IDs. A relationship added or removed before
 another of the same text renumbers the later ones. `topospec_core::project::derived_link_ids`
 computes the IDs of a list of links, and `GraphDocument::link_ids` maps each relationship ID to its
-derived link ID. No ID holds `->`, `#` or `?` (`TS-ID-CHARS`, § 22 R9, R11), so a derived ID splits
-back into its ends without ambiguity.
+derived link ID. No ID and no endpoint kind holds `->`, `#` or `?` (`TS-ID-CHARS`, § 22 R9, R11), so
+a derived ID splits back into its ends without ambiguity, `artifact demo:alpha` included.

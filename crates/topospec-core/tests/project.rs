@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 use topospec_core::load::{load_and_resolve_file, load_str};
+use topospec_core::model::EndpointKind;
 use topospec_core::project::{FORMAT, GraphDocument, derived_link_ids};
 use topospec_core::resolve::{Resolved, resolve};
 
@@ -73,7 +74,7 @@ relationships:
 /// `#3`, and the first none, as MetaSpec numbers a repeat.
 #[test]
 fn links_sharing_a_derived_id_are_numbered() {
-    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS), "demo.yaml");
+    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS));
     let relationships: Vec<&str> = document
         .links
         .iter()
@@ -108,8 +109,8 @@ fn derived_link_ids_do_not_depend_on_the_authored_order() {
         .replace("demo:r3", "demo:rX")
         .replace("demo:r5", "demo:r3");
     let reordered = reordered.replace("demo:rX", "demo:r5");
-    let a = GraphDocument::project(&resolved_text(TWO_SYSTEMS), "demo.yaml");
-    let b = GraphDocument::project(&resolved_text(&reordered), "demo.yaml");
+    let a = GraphDocument::project(&resolved_text(TWO_SYSTEMS));
+    let b = GraphDocument::project(&resolved_text(&reordered));
     assert_eq!(derived_link_ids(&a.links), derived_link_ids(&b.links));
     assert_eq!(a.to_yaml(), b.to_yaml());
 }
@@ -119,7 +120,7 @@ fn derived_link_ids_do_not_depend_on_the_authored_order() {
 #[test]
 fn the_b10x_projection_is_the_committed_file() {
     let resolved = resolved_file("b10x/ecosystem.yaml");
-    let fresh = GraphDocument::project(&resolved, "fixtures/b10x/ecosystem.yaml").to_yaml();
+    let fresh = GraphDocument::project(&resolved).to_yaml();
     let committed =
         std::fs::read_to_string(fixtures().join("b10x/generated/b10x.topospec-graph.yaml"))
             .expect("fixtures/b10x/generated/b10x.topospec-graph.yaml");
@@ -129,7 +130,7 @@ fn the_b10x_projection_is_the_committed_file() {
 #[test]
 fn the_document_names_its_format_ecosystem_summary_and_source() {
     let resolved = resolved_file("b10x/ecosystem.yaml");
-    let document = GraphDocument::project(&resolved, "fixtures/b10x/ecosystem.yaml");
+    let document = GraphDocument::project(&resolved);
     let value = parsed(&document);
     assert_eq!(FORMAT, "topospec-graph/1");
     assert_eq!(value["format"], json!("topospec-graph/1"));
@@ -140,7 +141,7 @@ fn the_document_names_its_format_ecosystem_summary_and_source() {
     );
     assert_eq!(
         value["source"],
-        json!({"path": "fixtures/b10x/ecosystem.yaml", "digest": resolved.topology.digest()})
+        json!({"digest": resolved.topology.digest()})
     );
     let text = document.to_yaml();
     let keys: Vec<&str> = text
@@ -164,7 +165,7 @@ fn the_document_names_its_format_ecosystem_summary_and_source() {
 /// An ecosystem without a name is named by its ID; one without a purpose has no summary.
 #[test]
 fn an_unnamed_ecosystem_is_named_by_its_id_and_has_no_summary() {
-    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS), "demo.yaml");
+    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS));
     let value = parsed(&document);
     assert_eq!(value["ecosystem"], json!("demo"));
     assert!(value.get("summary").is_none(), "{value}");
@@ -172,13 +173,12 @@ fn an_unnamed_ecosystem_is_named_by_its_id_and_has_no_summary() {
 
 /// Every part block, the provider as `in`, every field of a part, and the ends of links: an alias
 /// is the system it names, a capability or contract its own part, and an endpoint of another
-/// specification its plain ID (a ghost end).
+/// specification `<kind> <id>`, an end no part has.
 #[test]
 fn parts_and_links_carry_blocks_providers_fields_and_plain_ends() {
-    let value = parsed(&GraphDocument::project(
-        &resolved_file("validate/pass-references.yaml"),
-        "fixtures/validate/pass-references.yaml",
-    ));
+    let value = parsed(&GraphDocument::project(&resolved_file(
+        "validate/pass-references.yaml",
+    )));
     assert_eq!(
         value["parts"],
         json!({
@@ -219,9 +219,9 @@ fn parts_and_links_carry_blocks_providers_fields_and_plain_ends() {
         value["links"],
         json!([
             {"from": "demo:beta", "to": "demo:alpha", "carries": "runtime_calls", "relationship": "demo:beta-calls-alpha"},
-            {"from": "demo:beta", "to": "cloud:cluster-a", "carries": "deploys_on", "relationship": "demo:beta-deploys"},
-            {"from": "pkg:beta-client", "to": "demo:beta", "carries": "generated_from", "relationship": "demo:beta-generated"},
-            {"from": "demo:beta", "to": "org:platform-board", "carries": "governed_by", "relationship": "demo:beta-governed"},
+            {"from": "demo:beta", "to": "infrastructure cloud:cluster-a", "carries": "deploys_on", "relationship": "demo:beta-deploys"},
+            {"from": "artifact pkg:beta-client", "to": "demo:beta", "carries": "generated_from", "relationship": "demo:beta-generated"},
+            {"from": "demo:beta", "to": "authority org:platform-board", "carries": "governed_by", "relationship": "demo:beta-governed"},
             {"from": "demo:beta", "to": "demo:alpha/confined-execution", "carries": "requires_capability", "relationship": "demo:beta-requires-confinement"},
             {"from": "demo:beta", "to": "demo:alpha/api", "carries": "uses_contract", "relationship": "demo:beta-uses-alpha-api"},
         ])
@@ -232,7 +232,7 @@ fn parts_and_links_carry_blocks_providers_fields_and_plain_ends() {
 /// model's order; `from`, `to`, `carries`, `status`, `relationship`.
 #[test]
 fn keys_come_in_a_fixed_order() {
-    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS), "demo.yaml");
+    let document = GraphDocument::project(&resolved_text(TWO_SYSTEMS));
     let text = document.to_yaml();
     assert!(
         text.contains(
@@ -284,10 +284,9 @@ fn text_that_yaml_would_misread_reads_back_unchanged() {
         );
         let topology = load_str(&yaml).unwrap_or_else(|d| panic!("{text:?}: {d:?}"));
         let resolved = resolve(&topology).expect("resolves");
-        let value = parsed(&GraphDocument::project(&resolved, text));
+        let value = parsed(&GraphDocument::project(&resolved));
         assert_eq!(value["ecosystem"], json!(text), "{text:?}");
         assert_eq!(value["summary"], json!(text), "{text:?}");
-        assert_eq!(value["source"]["path"], json!(text), "{text:?}");
         assert_eq!(value["parts"]["demo:a"]["name"], json!(text), "{text:?}");
         assert_eq!(value["parts"]["demo:a"]["purpose"], json!(text), "{text:?}");
     }
@@ -296,10 +295,9 @@ fn text_that_yaml_would_misread_reads_back_unchanged() {
 /// A system with bindings carries them as a field, each with its ID, kind and locator.
 #[test]
 fn a_systems_bindings_are_a_field_of_its_part() {
-    let value = parsed(&GraphDocument::project(
-        &resolved_file("b10x/ecosystem.yaml"),
-        "fixtures/b10x/ecosystem.yaml",
-    ));
+    let value = parsed(&GraphDocument::project(&resolved_file(
+        "b10x/ecosystem.yaml",
+    )));
     assert_eq!(
         value["parts"]["b10x:cloudspec"]["bindings"],
         json!([{
@@ -308,4 +306,75 @@ fn a_systems_bindings_are_a_field_of_its_part() {
             "locator": "https://github.com/beyond10x/cloudspec",
         }])
     );
+}
+
+/// A policy is neither a part nor a link: the projection draws the topology's parts and links, and
+/// only its digest, the digest of the whole topology, covers the policies.
+#[test]
+fn policies_are_no_parts_or_links_and_only_the_digest_covers_them() {
+    let resolved = resolved_file("b10x/ecosystem.yaml");
+    assert!(
+        !resolved.topology.policies.is_empty(),
+        "the b10x fixture holds policies"
+    );
+    let mut without = resolved.clone();
+    without.topology.policies.clear();
+    let with = GraphDocument::project(&resolved);
+    let bare = GraphDocument::project(&without);
+    assert_eq!(with.parts, bare.parts);
+    assert_eq!(with.links, bare.links);
+    assert_eq!(with.source.digest, resolved.topology.digest());
+    assert_ne!(with.source.digest, bare.source.digest);
+}
+
+/// The class of `project_adversary`: a link end is a plain ID only when it names a part of its own
+/// endpoint kind (a system end after its aliases); every other end is `<kind> <id>`, which holds a
+/// space and so is the key of no part. Every endpoint kind is tried against the ID of every part
+/// block, an alias and an ID nothing declares. `resolve` refuses some of these ends (TS002), so the
+/// topology is changed after it.
+#[test]
+fn a_link_end_is_a_part_only_when_the_part_has_its_kind() {
+    let base = resolved_file("validate/pass-references.yaml");
+    let ids = [
+        "demo:alpha",
+        "demo:alpha/confined-execution",
+        "demo:alpha/api",
+        "alpha",
+        "demo:outside",
+    ];
+    for &kind in EndpointKind::ALL {
+        for id in ids {
+            let mut resolved = base.clone();
+            let r = &mut resolved.topology.relationships[0];
+            r.target.kind = kind;
+            r.target.id = id.to_string();
+            let relationship = r.id.clone();
+            let document = GraphDocument::project(&resolved);
+            let value = parsed(&document);
+            let named = match kind {
+                EndpointKind::System => resolved.aliases.get(id).map_or(id, String::as_str),
+                _ => id,
+            };
+            let expected = if value["parts"][named]["block"] == json!(kind.as_str()) {
+                named.to_string()
+            } else {
+                format!("{kind} {id}")
+            };
+            let link = document
+                .links
+                .iter()
+                .find(|l| l.relationship == relationship)
+                .expect("the changed link");
+            assert_eq!(link.to, expected, "{kind} {id}");
+            for l in &document.links {
+                for end in [&l.from, &l.to] {
+                    assert_eq!(
+                        document.parts.contains_key(end.as_str()),
+                        !end.contains(' '),
+                        "{kind} {id}: end {end}"
+                    );
+                }
+            }
+        }
+    }
 }
