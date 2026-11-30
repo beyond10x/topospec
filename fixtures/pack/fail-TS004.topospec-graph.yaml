@@ -1,0 +1,31 @@
+format: topospec-graph/1
+ecosystem: upward
+summary: Show an upward build edge as MetaSpec draws it
+source:
+  digest: sha256:9306b152d959c335d8dd96322a188f8610e0d95d43ab582e6b8053bfbca5f9be
+parts:
+  upward:engine:
+    block: system
+    name: Engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: upward:maintainers
+    purpose: Schedule the work
+    bindings: []
+  upward:kernel:
+    block: system
+    name: Kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: upward:maintainers
+    purpose: Run the nouns
+    bindings: []
+links:
+- from: upward:kernel
+  to: upward:engine
+  carries: build_depends_on
+  relationship: upward:kernel-builds-on-engine

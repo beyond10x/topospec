@@ -11,7 +11,7 @@
     "kpis": 19,
     "planned_blocks": 0,
     "document_classes": 2,
-    "documents": 2
+    "documents": 4
   },
   "layers": [
     {
@@ -75,7 +75,7 @@
     {
       "class": "example",
       "shape": "parts-links/1",
-      "documents": 1
+      "documents": 3
     }
   ],
   "tool": {

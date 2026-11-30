@@ -1,0 +1,45 @@
+format: topospec-graph/1
+ecosystem: layered
+summary: Show build edges that keep to the layers
+source:
+  digest: sha256:2aca03b0c93013d5144e684c736ba1172c427d7fccfa23e17f67bafdb84239ed
+parts:
+  layered:engine:
+    block: system
+    name: Engine
+    kind: runtime
+    domain: systems
+    layer: execution
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Schedule the work
+    bindings: []
+  layered:kernel:
+    block: system
+    name: Kernel
+    kind: runtime
+    domain: systems
+    layer: primitives
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Run the nouns
+    bindings: []
+  layered:nouns:
+    block: system
+    name: Nouns
+    kind: specification
+    domain: systems
+    layer: semantics
+    lifecycle: experimental
+    owner: layered:maintainers
+    purpose: Name the nouns
+    bindings: []
+links:
+- from: layered:engine
+  to: layered:kernel
+  carries: build_depends_on
+  relationship: layered:engine-builds-on-kernel
+- from: layered:kernel
+  to: layered:nouns
+  carries: build_depends_on
+  relationship: layered:kernel-builds-on-nouns
